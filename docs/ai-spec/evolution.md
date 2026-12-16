@@ -2,8 +2,10 @@
 
 ## Current state
 
-The repository contains a provisional `.ai-spec` for its own product definition.
-This is a practical seed, not the final standard.
+This repository contains conceptual guidance and provisional schemas for
+`.ai-spec`; it does not define a final standard or require a particular
+project-local `.ai-spec` layout. The [Getting Started guide](getting-started.md)
+offers an illustrative adoption path.
 
 ## Expected evolution topics
 
@@ -16,4 +18,5 @@ This is a practical seed, not the final standard.
 
 ## Decision rule
 
-Changes that make `.ai-spec` harder to use outside the SaaS should be treated as architectural regressions unless explicitly justified.
+Changes that make `.ai-spec` harder to use independently of a hosted service
+should be treated as architectural regressions unless explicitly justified.
