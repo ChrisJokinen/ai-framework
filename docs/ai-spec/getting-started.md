@@ -1,0 +1,119 @@
+# Getting Started with `.ai-spec`
+
+This guide is a practical starting point for applying the AI Framework ideas
+to an existing repository. The format and file layout below are illustrative:
+the framework has not yet defined a final `.ai-spec` standard or shipped a
+validator.
+
+## Start with one change
+
+Adopt the workflow incrementally. Pick one upcoming feature or risky change
+and try the full loop before documenting the whole codebase:
+
+1. **Discover.** Read the relevant source documents, code, and tests. Record
+   what is observed separately from requirements, inferences, and unknowns.
+2. **Ask.** Turn unresolved requirements into explicit questions. Pause work
+   on blocking questions until a person answers them.
+3. **Specify.** Write the feature's intent, applicable rules, and acceptance
+   criteria before implementation.
+4. **Plan and implement.** Name the tests and smallest change that satisfies
+   the specification. Keep the spec, code, and tests together in the change.
+5. **Verify.** Run the relevant checks and record the commands and actual
+   results. A skipped or unavailable check is missing evidence, not a pass.
+6. **Synchronize.** Update traceability and record new conflicts or
+   decisions. Do not silently rewrite an authoritative rule to match code.
+
+The maintainer or designated owner should approve changes to authoritative
+business, security, or architecture rules and resolve blocking questions.
+The assistant can propose those changes, but should not make them silently.
+
+## Keep the first spec small
+
+Keep the existing charter, architecture documents, and ADRs as the human-facing
+sources of truth. Use `.ai-spec` to index them, capture stable rule IDs, and
+record work state; avoid copying whole documents into a second place where
+they can drift.
+
+A small project may begin with:
+
+```text
+.ai-spec/
+├── README.md                 # purpose, authority, and links to canonical docs
+├── rules/
+│   └── architecture.yaml     # stable rules with evidence locators
+├── features/
+│   └── FEATURE-001.yaml      # one proposed or active feature
+└── questions/
+    └── open.yaml             # unresolved decisions, especially blockers
+```
+
+Add evidence, conflict, traceability, and execution-state files only when
+they solve a real need. Define the allowed statuses and required fields in
+your project documentation; this example is not a framework schema.
+
+For example, a rule can point to the source paragraph instead of duplicating
+it:
+
+```yaml
+- id: ARCH-001
+  statement: Public API changes preserve the documented compatibility policy.
+  evidence:
+    - path: docs/architecture/api.md
+      locator: "#compatibility"
+```
+
+A feature record can link that rule to behavior and verification:
+
+```yaml
+id: FEATURE-001
+title: Add a settings export
+status: proposed
+applicable_rules:
+  - ARCH-001
+acceptance_criteria:
+  - Exported settings can be imported without losing supported fields.
+verification:
+  - command: "<project test command>"
+    proves: "The exported settings round-trip successfully."
+```
+
+Replace the example paths, commands, fields, and status values with choices
+that fit your repository. Keep IDs stable once other records refer to them.
+
+## Make evidence and uncertainty visible
+
+- Cite the file and, where useful, a heading or symbol for each rule's source.
+- Treat code and tests as evidence of current behavior, not automatic proof of
+  intended behavior.
+- Label conclusions as observed, inferred, uncertain, or unknown using a
+  vocabulary your project defines.
+- Record conflicting evidence as a conflict for a person to resolve; do not
+  choose whichever source best fits the current change.
+- If a check cannot run, say what was not checked rather than reporting the
+  surface as clean.
+
+## Make verification reproducible
+
+For each feature, identify acceptance criteria and the checks that provide
+evidence for them. After running verification, record the command, outcome,
+and any skipped or errored checks. Report pass, fail, skip, and error
+separately, and do not call the work verified if a required criterion has no
+passing evidence.
+
+When possible, have someone other than the implementer review the result.
+Human review is an additional decision point, not a replacement for tests or
+evidence.
+
+## Add automation after the conventions settle
+
+Once the project has stable IDs and file conventions, add a structural check
+for duplicate IDs, broken evidence links, and invalid references. Run the
+same check locally and in CI. The AI Framework repository currently provides
+provisional schemas and guidance, but no `.ai-spec` bootstrap command or
+structural checker.
+
+For a real-world example of these patterns, see OpenApprentice's
+[`.ai-spec` overview](https://github.com/ChrisJokinen/OpenApprentice/blob/main/.ai-spec/README.md)
+and [workflow](https://github.com/ChrisJokinen/OpenApprentice/blob/main/.ai-spec/WORKFLOW.md).
+Its exact layout, status vocabulary, and scripts are specific to that project,
+not requirements for adopters.

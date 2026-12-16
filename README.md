@@ -6,6 +6,8 @@ An open foundation for AI-native, spec-driven software development. The project 
 
 This repository currently contains architectural documentation, provisional schemas, and package boundaries. It does not yet include a production runtime, repository analyzer, or semantic reasoning engine.
 
+For a practical first adoption workflow and illustrative `.ai-spec` layout, see the [Getting Started guide](docs/ai-spec/getting-started.md).
+
 ## Principles
 
 - Keep `.ai-spec` vendor-neutral and usable without a hosted service.
