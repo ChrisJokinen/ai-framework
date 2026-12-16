@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/semantic/change-contract.schema.json",
+  "title": "Semantic Change Contract",
+  "$comment": "Provisional shape for semantic change analysis outputs. Field semantics are intentionally not final.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["change", "summary_confidence"],
+  "properties": {
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intent"],
+      "properties": {
+        "intent": { "type": "string" },
+        "affected_features": { "type": "array", "items": { "type": "string" } },
+        "affected_services": { "type": "array", "items": { "type": "string" } },
+        "affected_business_rules": { "type": "array", "items": { "type": "string" } },
+        "affected_architecture": { "type": "array", "items": { "type": "string" } },
+        "affected_security": { "type": "array", "items": { "type": "string" } },
+        "blast_radius": { "type": "array", "items": { "type": "string" } },
+        "risk": { "type": "string" },
+        "required_acknowledgements": { "type": "array", "items": { "type": "string" } },
+        "verification": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "summary_confidence": {
+      "type": "string",
+      "enum": ["known", "inferred", "uncertain", "unknown"]
+    },
+    "impact_confidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "affected_features": { "type": "string", "enum": ["known", "inferred", "uncertain", "unknown"] },
+        "affected_services": { "type": "string", "enum": ["known", "inferred", "uncertain", "unknown"] },
+        "affected_business_rules": { "type": "string", "enum": ["known", "inferred", "uncertain", "unknown"] },
+        "affected_architecture": { "type": "string", "enum": ["known", "inferred", "uncertain", "unknown"] },
+        "affected_security": { "type": "string", "enum": ["known", "inferred", "uncertain", "unknown"] },
+        "blast_radius": { "type": "string", "enum": ["known", "inferred", "uncertain", "unknown"] },
+        "risk": { "type": "string", "enum": ["known", "inferred", "uncertain", "unknown"] },
+        "required_acknowledgements": { "type": "string", "enum": ["known", "inferred", "uncertain", "unknown"] },
+        "verification": { "type": "string", "enum": ["known", "inferred", "uncertain", "unknown"] }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

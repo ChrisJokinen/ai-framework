@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/domain/knowledge-record.schema.json",
+  "title": "Repository Knowledge Record",
+  "$comment": "Provisional shape for investigation findings and developer-confirmed knowledge. Records are append-only: a correction is a new record that names the one it supersedes, never an edit. Evidence is bound to the revision it was read at, so a record's validity is a function of those revisions (see ADR-006).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "subject", "classification", "status"],
+  "oneOf": [
+    {
+      "required": ["status"],
+      "properties": {
+        "status": { "const": "observed" }
+      },
+      "not": {
+        "anyOf": [
+          { "required": ["question"] },
+          { "required": ["answer"] },
+          { "required": ["decision"] }
+        ]
+      }
+    },
+    {
+      "required": ["status"],
+      "properties": {
+        "status": { "const": "questioned" }
+      },
+      "required": ["question"],
+      "not": {
+        "anyOf": [
+          { "required": ["answer"] },
+          { "required": ["decision"] }
+        ]
+      }
+    },
+    {
+      "required": ["status"],
+      "properties": {
+        "status": { "const": "answered" }
+      },
+      "required": ["question", "answer"],
+      "not": {
+        "anyOf": [
+          { "required": ["decision"] }
+        ]
+      }
+    },
+    {
+      "required": ["status"],
+      "properties": {
+        "status": { "const": "decided" }
+      },
+      "required": ["question", "answer", "decision"]
+    }
+  ],
+  "allOf": [
+    {
+      "$comment": "RULE-002: a record may not claim to be known without evidence read at a stated revision.",
+      "if": {
+        "required": ["classification"],
+        "properties": { "classification": { "const": "known" } }
+      },
+      "then": {
+        "required": ["evidence"],
+        "properties": {
+          "evidence": {
+            "minItems": 1,
+            "contains": { "required": ["revision"] }
+          }
+        }
+      }
+    },
+    {
+      "$comment": "An expired or withdrawn record must say why.",
+      "if": {
+        "required": ["validity"],
+        "properties": { "validity": { "enum": ["expired", "withdrawn"] } }
+      },
+      "then": { "required": ["validity_reason"] }
+    }
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "subject": { "type": "string" },
+    "aliases": {
+      "$comment": "Other labels the same subject or question is known by, so one question asked under two names is not treated as two.",
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "classification": {
+      "type": "string",
+      "enum": ["known", "inferred", "uncertain", "unknown"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["observed", "questioned", "answered", "decided"]
+    },
+    "validity": {
+      "$comment": "current: may be built on. expired: a revision its evidence was read at has been superseded by a change that touches its locator. withdrawn: the record was wrong; a superseding record should exist.",
+      "type": "string",
+      "enum": ["current", "expired", "withdrawn"],
+      "default": "current"
+    },
+    "validity_reason": { "type": "string" },
+    "supersedes": {
+      "$comment": "The id of the record this one corrects or replaces.",
+      "type": "string"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "summary"],
+        "properties": {
+          "source": {
+            "$comment": "What was consulted: a path, a command, a document, or a person.",
+            "type": "string"
+          },
+          "summary": { "type": "string" },
+          "claim_type": {
+            "$comment": "Sets the evidence bar. existence/quantity: an enumeration with the searched surface named (absence needs the surface). state: a fresh read. behavior: an execution. causality: a toggle or a traced mechanism. freshness: a re-derivation and diff. attribution: a quoted passage with a locator. capability: a probe or a schema read.",
+            "type": "string",
+            "enum": ["existence", "quantity", "state", "behavior", "causality", "freshness", "attribution", "capability"]
+          },
+          "surface": {
+            "$comment": "Which side of the spec/code relationship the evidence comes from. Drift detection compares specification evidence against code or test evidence about the same subject.",
+            "type": "string",
+            "enum": ["specification", "code", "test", "runtime", "human", "external"]
+          },
+          "basis": {
+            "$comment": "measured: the evidence is the direct output of a read, enumeration, or execution. inferred: the evidence is a conclusion drawn from measured evidence.",
+            "type": "string",
+            "enum": ["measured", "inferred"]
+          },
+          "locator": {
+            "$comment": "Where within the source: a path and line range, a spec document id and field, a query.",
+            "type": "string"
+          },
+          "revision": {
+            "$comment": "The version of the source the evidence was read at, such as a commit id or a document version. Evidence without a revision cannot support a known classification.",
+            "type": "string"
+          },
+          "observed_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "question": { "type": "string" },
+    "answer": { "type": "string" },
+    "decision": { "type": "string" }
+  }
+}
