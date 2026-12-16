@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/ai-spec/document-envelope.schema.json",
+  "title": "AI Spec Document Envelope",
+  "$comment": "Provisional repository-local schema. Not the final .ai-spec standard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "id", "status", "title", "payload"],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "description": "Logical artifact kind such as project, feature, rule, security-requirement, or decision."
+    },
+    "id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["implemented", "scaffolded", "designed", "proposed", "unknown"]
+    },
+    "title": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Document-specific content carried by the envelope.",
+      "$comment": "Intentionally unvalidated extension point until per-kind document payload schemas are defined.",
+      "additionalProperties": true
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "target"],
+        "properties": {
+          "type": { "type": "string" },
+          "target": { "type": "string" },
+          "confidence": {
+            "type": "string",
+            "enum": ["known", "inferred", "uncertain", "unknown"]
+          }
+        }
+      }
+    }
+  }
+}
