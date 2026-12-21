@@ -1,33 +1,118 @@
 # AI Framework
 
-An open foundation for AI-native, spec-driven software development. The project is developing a vendor-neutral `.ai-spec` ecosystem, reusable domain contracts, and local-first workflows for understanding software intent and evaluating the semantic impact of changes.
+**AI Framework is an open, vendor-independent foundation for keeping software intent, evidence, and change context alongside a project—so people and AI coding agents can work from explicit requirements rather than scattered conversation history.**
 
-## Status
+This repository is currently an architecture and documentation foundation. It includes provisional schemas and workflow guidance, but **does not yet ship a runtime, command-line tool, repository analyzer, validator, or agent integration**.
 
-This repository currently contains architectural documentation, provisional schemas, and package boundaries. It does not yet include a production runtime, repository analyzer, or semantic reasoning engine.
+## The problem: generating code is only part of software development
 
-For a practical first adoption workflow and illustrative `.ai-spec` layout, see the [Getting Started guide](docs/ai-spec/getting-started.md).
+A code change also needs to fit the project’s requirements, business rules, architecture, security constraints, and existing behavior. Those details are often spread across documentation, code, tests, and team knowledge. When they are not made explicit, a developer or coding agent may have to infer intent, leave questions unresolved, or miss which checks provide evidence for a change.
 
-## Principles
+AI Framework is intended to help teams preserve that context in reviewable, project-owned artifacts. It does not guarantee correct code, prevent hallucinations, or independently establish that software is correct.
 
-- Keep `.ai-spec` vendor-neutral and usable without a hosted service.
-- Treat business rules, evidence, and uncertainty as first-class concepts.
-- Keep AI providers and source-control integrations replaceable.
-- Require human review for consequential findings.
+## What AI Framework is
 
-## Repository structure
+AI Framework describes a vendor-neutral, local-first approach to **spec-driven development (SDD)**: capture the intent and constraints for a change, connect them to implementation and verification, and keep unresolved questions and uncertainty visible.
 
-```text
-.
-├── docs/          # Architecture, specification, and SDD documentation
-├── integrations/  # Source-control and CI integration boundaries
-├── packages/      # Reusable domain and capability boundaries
-├── schemas/       # Provisional machine-readable contracts
-└── tests/         # Planned test organization
-```
+Its central idea is `.ai-spec`: a project-owned place to index rules, feature intent, evidence, questions, and change state. Canonical project documents remain authoritative; `.ai-spec` can link to them rather than duplicate them. The format and example layout are still provisional, and projects may adapt the guidance to their needs.
 
-The hosted SaaS product is maintained separately and may build on versioned releases of this framework. The framework remains usable independently of that product.
+AI Framework is intended to **complement AI coding agents**, not replace them. The agent can help investigate, plan, implement, and test; the framework’s intended role is to give that work durable project context and a more disciplined process.
 
-## License
+## Practical benefits the approach aims to provide
 
-Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+- **Less reliance on prompt history:** keep stable rules, decisions, and feature intent in the repository so work can be resumed or handed off.
+- **Earlier clarification:** record unknowns and ask blocking questions before implementation rather than silently choosing an interpretation.
+- **More reviewable changes:** connect a feature’s acceptance criteria to relevant rules, code, tests, and evidence.
+- **Clearer verification reports:** record which checks ran and what they showed; a skipped or unavailable check is missing evidence, not a pass.
+- **Visible uncertainty:** distinguish observed facts from inferences and unresolved conflicts instead of presenting guesses as project knowledge.
+- **A path to better impact analysis:** the architecture describes how changes could be related to requirements and verification, but that analysis is not implemented here.
+
+These are intended outcomes of the documented workflow, not guarantees or features currently enforced by this repository.
+
+## How the intended workflow works
+
+The guidance recommends adopting the approach one change at a time:
+
+1. **Discover** relevant source documents, code, and tests; separate observations from requirements and unknowns.
+2. **Ask** explicit questions about unresolved requirements; pause on questions that block the work.
+3. **Specify** the change’s intent, applicable rules, and acceptance criteria.
+4. **Plan and implement** the smallest change that satisfies the specification, naming the tests or checks that matter.
+5. **Verify** by running relevant checks and recording commands and actual results. Report skipped or failed checks honestly.
+6. **Synchronize** the specification and traceability records, and raise conflicts or proposed rule changes for human review.
+
+This is guidance for people and agents to follow. AI Framework does not currently run or enforce these steps.
+
+## Architecture and core concepts
+
+The architecture separates several concerns:
+
+- **`.ai-spec`** — project-owned intent and specification artifacts, designed to remain usable without a hosted service.
+- **Domain concepts** — requirements, business rules, decisions, questions, evidence, and verification obligations.
+- **Investigation and orchestration** — proposed boundaries for gathering repository evidence and organizing work through the lifecycle.
+- **Semantic analysis and verification** — proposed capabilities for assessing change impact and relating requirements to checks.
+- **Integrations and AI providers** — replaceable boundaries intended to keep shared concepts independent of a particular source-control host or AI provider.
+
+The design favors repository-local canonical files, with derived indexes only when useful. It does not require a hosted service or graph database as a starting point. The repository currently documents these boundaries and includes provisional machine-readable schemas; it does not implement the end-to-end flow.
+
+See the [system overview](docs/architecture/system-overview.md), [domain boundaries](docs/architecture/domain-boundaries.md), [local-versus-SaaS boundary](docs/architecture/local-vs-saas.md), and [repository structure](docs/development/repository-structure.md).
+
+## AI agents and integrations
+
+**There are no executable AI-agent integrations or supported-agent list in this repository today.** The provider, GitHub, and GitLab directories describe planned boundaries only; no provider adapter or source-control integration is implemented.
+
+The design aims to keep `.ai-spec` independent of any particular agent or hosted product. That is an architectural direction, not evidence that the current repository has been tested with specific agents or providers.
+
+## OpenApprentice: a project using the approach
+
+[OpenApprentice](https://github.com/ChrisJokinen/OpenApprentice) is a separate project with a concrete, project-specific `.ai-spec` workflow. Its specification includes rules, features, questions, evidence, traceability, and execution records; its workflow describes discovery, human decision points, implementation, verification, and synchronization. It also documents a structural check run locally and in CI.
+
+This makes OpenApprentice a useful example of applying the ideas—not a runtime or integration supplied by AI Framework. Its layout, validator, commands, and status vocabulary belong to OpenApprentice and are not a finalized AI Framework standard.
+
+- [OpenApprentice `.ai-spec` overview](https://github.com/ChrisJokinen/OpenApprentice/blob/main/.ai-spec/README.md)
+- [OpenApprentice workflow](https://github.com/ChrisJokinen/OpenApprentice/blob/main/.ai-spec/WORKFLOW.md)
+- [AI Framework `.ai-spec` getting-started guide](docs/ai-spec/getting-started.md)
+
+## How it compares with other approaches
+
+| Approach | What it provides | How AI Framework relates |
+| --- | --- | --- |
+| **Use an AI coding agent directly** | The agent works from the context and instructions supplied to it, alongside the project’s existing files and tools. | AI Framework proposes repository-owned records for intent, evidence, questions, and change state. Those records can give people and agents durable context, but no tooling currently automates or enforces the process. |
+| **GitHub Spec Kit** | [Spec Kit](https://github.com/github/spec-kit) is an installable toolkit with documented processes, templates, and agent integrations. | Both address structured specification-driven work. AI Framework’s documented direction emphasizes a shared, vendor-independent model for project intent, evidence, uncertainty, and future change analysis. This repository is not currently an installable alternative to Spec Kit; the two approaches are not presented as mutually exclusive. |
+
+## Current capabilities and direction
+
+**Present in this repository**
+
+- Architecture, SDD, and `.ai-spec` guidance.
+- Provisional JSON Schemas for a document envelope, knowledge records, and semantic change contracts.
+- Documented package and integration boundaries.
+- An illustrative adoption workflow and a link to OpenApprentice as an external example.
+
+**Not implemented**
+
+- A finalized `.ai-spec` standard or required project layout.
+- A runtime, CLI, bootstrap command, or structural validator.
+- Repository or language analyzers.
+- Semantic change-impact analysis.
+- Verification execution, traceability queries, or workflow gates.
+- AI-provider, GitHub, GitLab, or CI integrations.
+- An executable test suite for this framework.
+
+**Future direction**
+
+Architecture and roadmap documents propose expanding the shared model, defining specification identity and lifecycle, formalizing verification and review records, and adding traceability and impact analysis. These are proposals, not delivery commitments or current behavior. See the [architecture audit and enhancement proposals](docs/architecture/architecture-audit-enhancements.md), [proposed enhancement architecture](docs/architecture/enhancement-architecture.md), and [proposed roadmap](docs/architecture/enhancement-roadmap.md).
+
+## Getting started
+
+There is currently **nothing to install or run from this repository**. To try the approach, use the [`.ai-spec` getting-started guide](docs/ai-spec/getting-started.md) to apply its illustrative workflow manually to one change in an existing project. It includes example records and explains how to keep canonical documents authoritative.
+
+The example fields, paths, and statuses are not a published schema, and the guide’s suggested checks are not a framework validator. OpenApprentice’s scripts are specific to that project.
+
+## Documentation and contribution
+
+- [`.ai-spec` overview](docs/ai-spec/overview.md) · [principles](docs/ai-spec/principles.md) · [evolution](docs/ai-spec/evolution.md)
+- [SDD overview](docs/sdd/overview.md) · [lifecycle](docs/sdd/lifecycle.md)
+- [Schemas](schemas/) · [package boundaries](packages/) · [integrations](integrations/)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)
+
+The project is in an architecture-foundation phase. Contributions should preserve vendor-neutral and local-first boundaries and clearly distinguish implemented, scaffolded, designed, proposed, and unknown capabilities. See [Contributing](CONTRIBUTING.md) before proposing implementation work.
