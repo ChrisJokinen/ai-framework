@@ -1,0 +1,42 @@
+# Foundational rules for AI Framework. IDs are stable: ADRs, schemas, and other
+# projects cite them. Each entry fits schemas/ai-spec/document-envelope.schema.json.
+- kind: rule
+  id: RULE-001
+  status: designed
+  title: Vendor-neutral specification
+  payload:
+    severity: critical
+    rule: >-
+      The `.ai-spec` format must not be coupled to a single AI provider,
+      SCM platform, programming language, or SaaS database model.
+
+- kind: rule
+  id: RULE-002
+  status: designed
+  title: Explicit uncertainty
+  payload:
+    severity: high
+    rule: >-
+      Repository investigation must distinguish known, inferred, uncertain,
+      and unknown knowledge and must not fabricate certainty.
+
+- kind: rule
+  id: RULE-003
+  status: designed
+  title: Local/private viability
+  payload:
+    severity: critical
+    rule: >-
+      Core repository understanding and specification workflows must remain
+      possible in a local/private mode without assuming full source upload.
+
+- kind: rule
+  id: RULE-004
+  status: designed
+  title: Human approval on consequential changes
+  payload:
+    severity: critical
+    rule: >-
+      Consequential semantic findings such as business-rule impact,
+      architecture impact, security impact, or drift must require explicit
+      human acknowledgement or workflow resolution.

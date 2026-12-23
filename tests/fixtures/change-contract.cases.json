@@ -1,0 +1,63 @@
+{
+  "valid": [
+    {
+      "name": "minimal",
+      "record": {
+        "change": {
+          "intent": "Add export"
+        },
+        "summary_confidence": "uncertain"
+      }
+    },
+    {
+      "name": "bound to revisions",
+      "record": {
+        "schema_version": "0.2",
+        "change": {
+          "intent": "Add export",
+          "base_revision": "2fe9223",
+          "head_revision": "00cbca6"
+        },
+        "summary_confidence": "inferred"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "head without base",
+      "base": "bound to revisions",
+      "change": {
+        "change": {
+          "base_revision": null
+        }
+      }
+    },
+    {
+      "name": "base without head",
+      "base": "bound to revisions",
+      "change": {
+        "change": {
+          "head_revision": null
+        }
+      }
+    },
+    {
+      "name": "empty intent",
+      "base": "minimal",
+      "change": {
+        "change": {
+          "intent": ""
+        }
+      }
+    },
+    {
+      "name": "unknown field",
+      "base": "minimal",
+      "change": {
+        "change": {
+          "sumary": "typo"
+        }
+      }
+    }
+  ]
+}

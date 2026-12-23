@@ -1,0 +1,195 @@
+{
+  "valid": [
+    {
+      "name": "minimal, without version or lifecycle",
+      "record": {
+        "kind": "feature",
+        "id": "FEATURE-001",
+        "status": "proposed",
+        "title": "Add a settings export",
+        "payload": {}
+      }
+    },
+    {
+      "name": "versioned draft",
+      "record": {
+        "kind": "feature",
+        "id": "FEATURE-001",
+        "status": "proposed",
+        "title": "Add a settings export",
+        "payload": {},
+        "schema_version": "0.2",
+        "lifecycle": "draft"
+      }
+    },
+    {
+      "name": "approved, not yet implemented",
+      "record": {
+        "kind": "feature",
+        "id": "FEATURE-001",
+        "status": "proposed",
+        "title": "Add a settings export",
+        "payload": {},
+        "lifecycle": "approved",
+        "approval": {
+          "approved_by": "Maintainer",
+          "approved_at": "2026-12-23",
+          "rationale": "Reviewed with the export design."
+        }
+      }
+    },
+    {
+      "name": "withdrawn with a reason",
+      "record": {
+        "kind": "feature",
+        "id": "FEATURE-001",
+        "status": "proposed",
+        "title": "Add a settings export",
+        "payload": {},
+        "lifecycle": "withdrawn",
+        "lifecycle_reason": "Replaced by a plug-in."
+      }
+    },
+    {
+      "name": "typed relationship",
+      "record": {
+        "kind": "feature",
+        "id": "FEATURE-001",
+        "status": "proposed",
+        "title": "Add a settings export",
+        "payload": {},
+        "relationships": [
+          {
+            "type": "derived_from",
+            "target": "RULE-001",
+            "target_version": "1",
+            "confidence": "known"
+          }
+        ]
+      }
+    },
+    {
+      "name": "namespaced extensions",
+      "record": {
+        "kind": "acme:playbook",
+        "id": "FEATURE-001",
+        "status": "proposed",
+        "title": "Add a settings export",
+        "payload": {},
+        "relationships": [
+          {
+            "type": "acme:reviewed_with",
+            "target": "FEATURE-002"
+          }
+        ]
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "misspelled kind",
+      "base": "minimal, without version or lifecycle",
+      "change": {
+        "kind": "feture"
+      }
+    },
+    {
+      "name": "misspelled relationship type",
+      "base": "typed relationship",
+      "change": {
+        "relationships": [
+          {
+            "type": "derivd_from",
+            "target": "RULE-001"
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty relationship target",
+      "base": "typed relationship",
+      "change": {
+        "relationships": [
+          {
+            "type": "derived_from",
+            "target": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty id",
+      "base": "minimal, without version or lifecycle",
+      "change": {
+        "id": ""
+      }
+    },
+    {
+      "name": "blank title",
+      "base": "minimal, without version or lifecycle",
+      "change": {
+        "title": "  "
+      }
+    },
+    {
+      "name": "malformed schema version",
+      "base": "versioned draft",
+      "change": {
+        "schema_version": "latest"
+      }
+    },
+    {
+      "name": "approved without an approval",
+      "base": "approved, not yet implemented",
+      "change": {
+        "approval": null
+      }
+    },
+    {
+      "name": "approval without an approver",
+      "base": "approved, not yet implemented",
+      "change": {
+        "approval": {
+          "approved_by": null
+        }
+      }
+    },
+    {
+      "name": "approval date that is not a date",
+      "base": "approved, not yet implemented",
+      "change": {
+        "approval": {
+          "approved_at": "last week"
+        }
+      }
+    },
+    {
+      "name": "draft carrying an approval",
+      "base": "approved, not yet implemented",
+      "change": {
+        "lifecycle": "draft"
+      }
+    },
+    {
+      "name": "approval without a lifecycle",
+      "base": "approved, not yet implemented",
+      "change": {
+        "lifecycle": null
+      }
+    },
+    {
+      "name": "withdrawn without a reason",
+      "base": "withdrawn with a reason",
+      "change": {
+        "lifecycle_reason": null
+      }
+    },
+    {
+      "name": "approval used as an implementation status",
+      "base": "minimal, without version or lifecycle",
+      "change": {
+        "status": "approved"
+      }
+    }
+  ]
+}

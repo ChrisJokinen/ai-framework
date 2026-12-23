@@ -7,7 +7,7 @@
 
 The system should detect both spec-to-code and code-to-spec drift and route the outcome through explicit workflows.
 
-Two business rules constrain the design:
+Two [foundational rules](../../../.ai-spec/rules/foundation.yaml) constrain the design:
 - RULE-002 requires investigation to separate known, inferred, uncertain, and unknown knowledge and never to fabricate certainty.
 - RULE-004 requires drift, like other consequential findings, to get explicit human acknowledgement or workflow resolution.
 
@@ -68,7 +68,7 @@ Every blocking candidate appears in the semantic change contract's `required_ack
 
 ### 6. Workflow outcomes
 
-Each candidate ends in exactly one outcome, recorded as a `decided` record that supersedes the candidate:
+Each candidate ends in exactly one outcome, recorded as a `decided` record that supersedes the candidate, with the outcome in its `outcome` field and the person who acknowledged it in `decided_by`:
 
 | Outcome | Meaning | Effect |
 |---|---|---|
@@ -81,7 +81,7 @@ Accepted drift is recorded back into `.ai-spec` only through a reviewed change. 
 
 ## Consequences
 
-- Evidence without a `revision` cannot support a `known` classification. The schema enforces this.
+- Evidence cannot support a `known` classification without a `revision` and a `measured` basis, or when it only shows where an idea came from. The schema enforces this.
 - Drift detection depends on investigation recording `surface`, `locator`, and `revision` for evidence. Investigation output that leaves them out produces fewer drift candidates. It does not produce false confidence.
 - Fail-closed gating will block more merges at first, while coverage is incomplete. That is intended: an unchecked surface is reported, not hidden.
 - The append-only history makes it possible to audit why a drift was accepted and when that acceptance expires.
@@ -89,6 +89,6 @@ Accepted drift is recorded back into `.ai-spec` only through a reviewed change. 
 ## Open questions
 
 - How are subjects matched across specification and code evidence: exact ids, aliases, or AI-assisted matching? This affects how often contradictions are found. See ADR-005 on deterministic versus AI-assisted impacts.
-- What expiry conditions should `accept-divergence` support (a revision, a date, a named change)?
+- What expiry conditions should `accept-divergence` support (a revision, a date, a named change)? Until this is settled, the schema requires `revisit_when` as free text.
 - Should `high`-severity business rules block, or only request follow-up, in local mode where no CI gate exists?
 - Where do knowledge records live: in `.ai-spec`, in a separate local store, or both?

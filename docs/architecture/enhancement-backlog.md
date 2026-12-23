@@ -421,6 +421,19 @@ Validate:
 - No scenario relies on assumed, unimplemented OpenApprentice behavior.
 - Any compatibility gaps feed back into the format and migration design.
 
+### Later candidates from SecondStart
+
+[SecondStart](https://github.com/ChrisJokinen/SecondStart) applies the approach to a program
+blueprint with no application code. It suggests three items, not yet scheduled:
+
+- **AF-B23, evidence gates (depends on AF-B09, AF-B11):** a check passes only with evidence, a
+  date, and a named confirmer. An unanswered check counts as failed, and a passed check reopens
+  when it stops being true.
+- **AF-B24, layered specifications (depends on AF-B02, AF-B04):** a general core with narrower
+  profiles on top. A profile may add stricter rules but may not weaken a core rule.
+- **AF-B25, expiring external facts (depends on AF-B03, AF-B11):** facts with no commit to track
+  record who can confirm them and when they were last checked.
+
 ## Dependency summary
 
 ```text

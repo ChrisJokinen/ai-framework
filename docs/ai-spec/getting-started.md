@@ -49,13 +49,22 @@ A small project may begin with:
 
 Add evidence, conflict, traceability, and execution-state files only when
 they solve a real need. Define the allowed statuses and required fields in
-your project documentation; this example is not a framework schema.
+your project documentation; this layout is not a framework standard.
+
+The examples below fit the provisional
+[document envelope](../../schemas/ai-spec/document-envelope.schema.json). The
+envelope checks the outer fields only: everything under `payload` is yours to
+define.
 
 For example, a rule can point to the source paragraph instead of duplicating
 it:
 
 ```yaml
-- id: ARCH-001
+kind: rule
+id: ARCH-001
+title: API compatibility
+status: implemented
+payload:
   statement: Public API changes preserve the documented compatibility policy.
   evidence:
     - path: docs/architecture/api.md
@@ -65,17 +74,25 @@ it:
 A feature record can link that rule to behavior and verification:
 
 ```yaml
+kind: feature
 id: FEATURE-001
 title: Add a settings export
 status: proposed
-applicable_rules:
-  - ARCH-001
-acceptance_criteria:
-  - Exported settings can be imported without losing supported fields.
-verification:
-  - command: "<project test command>"
-    proves: "The exported settings round-trip successfully."
+lifecycle: draft
+relationships:
+  - type: derived_from
+    target: ARCH-001
+payload:
+  acceptance_criteria:
+    - Exported settings can be imported without losing supported fields.
+  verification:
+    - command: "<project test command>"
+      proves: "The exported settings round-trip successfully."
 ```
+
+`status` says how far the work is implemented; `lifecycle` says what authority
+the document has. Moving to `lifecycle: approved` requires an `approval` naming
+who approved it and when.
 
 Replace the example paths, commands, fields, and status values with choices
 that fit your repository. Keep IDs stable once other records refer to them.
@@ -89,6 +106,16 @@ that fit your repository. Keep IDs stable once other records refer to them.
   vocabulary your project defines.
 - Record conflicting evidence as a conflict for a person to resolve; do not
   choose whichever source best fits the current change.
+- Separate where an idea came from from evidence that it is true. A citation
+  to a proposal or draft shows only its origin.
+- Separate direction from approval. An owner's working position can guide
+  drafting, but it is not an approved decision. If a figure has no source, say so.
+- For each open question, name who can settle it. For each assumption, name
+  what would validate it.
+
+The provisional [knowledge record](../../schemas/domain/knowledge-record.schema.json)
+has fields for each of these, and
+[tests/fixtures](../../tests/fixtures/README.md) has examples.
 - If a check cannot run, say what was not checked rather than reporting the
   surface as clean.
 
@@ -109,7 +136,7 @@ evidence.
 Once the project has stable IDs and file conventions, add a structural check
 for duplicate IDs, broken evidence links, and invalid references. Run the
 same check locally and in CI. The AI Framework repository currently provides
-provisional schemas and guidance, but no `.ai-spec` bootstrap command or
+provisional schemas, tests for those schemas, and guidance, but no `.ai-spec` bootstrap command or
 structural checker.
 
 For a real-world example of these patterns, see OpenApprentice's

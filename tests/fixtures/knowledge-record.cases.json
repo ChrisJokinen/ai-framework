@@ -1,0 +1,404 @@
+{
+  "valid": [
+    {
+      "name": "known from measured evidence",
+      "record": {
+        "id": "K-001",
+        "subject": "settings export",
+        "classification": "known",
+        "status": "observed",
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured"
+          }
+        ],
+        "schema_version": "0.2"
+      }
+    },
+    {
+      "name": "inferred without evidence",
+      "record": {
+        "id": "K-003",
+        "subject": "s",
+        "classification": "inferred",
+        "status": "observed"
+      }
+    },
+    {
+      "name": "known with origin evidence alongside support",
+      "record": {
+        "id": "K-001",
+        "subject": "settings export",
+        "classification": "known",
+        "status": "observed",
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured"
+          },
+          {
+            "source": "notes.md",
+            "summary": "Where the idea came from.",
+            "role": "origin"
+          }
+        ]
+      }
+    },
+    {
+      "name": "question with an owner",
+      "record": {
+        "id": "K-002",
+        "subject": "export format",
+        "classification": "unknown",
+        "status": "questioned",
+        "question": "Which format is required?",
+        "settled_by": "Data owner"
+      }
+    },
+    {
+      "name": "decided, approver not recorded",
+      "record": {
+        "id": "K-002",
+        "subject": "export format",
+        "classification": "uncertain",
+        "status": "decided",
+        "question": "Which format is required?",
+        "answer": "JSON.",
+        "decision": "Export as JSON."
+      }
+    },
+    {
+      "name": "owner direction without a source",
+      "record": {
+        "id": "K-002",
+        "subject": "export format",
+        "classification": "uncertain",
+        "status": "decided",
+        "question": "Which format is required?",
+        "answer": "JSON.",
+        "decision": "Export as JSON.",
+        "decision_status": "direction",
+        "decision_basis": "owner-direction",
+        "decided_by": "Project owner",
+        "decided_at": "2026-12-22"
+      }
+    },
+    {
+      "name": "approved decision",
+      "record": {
+        "id": "K-002",
+        "subject": "export format",
+        "classification": "uncertain",
+        "status": "decided",
+        "question": "Which format is required?",
+        "answer": "JSON.",
+        "decision": "Export as JSON.",
+        "decision_status": "approved",
+        "decided_by": "Board",
+        "decided_at": "2026-12-22T10:00:00Z"
+      }
+    },
+    {
+      "name": "decision based on evidence",
+      "record": {
+        "id": "K-002",
+        "subject": "export format",
+        "classification": "uncertain",
+        "status": "decided",
+        "question": "Which format is required?",
+        "answer": "JSON.",
+        "decision": "Export as JSON.",
+        "decision_basis": "evidence",
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured"
+          }
+        ]
+      }
+    },
+    {
+      "name": "drift resolved by fixing code",
+      "record": {
+        "id": "K-009",
+        "subject": "export format",
+        "classification": "uncertain",
+        "status": "decided",
+        "question": "Which format is required?",
+        "answer": "JSON.",
+        "decision": "Export as JSON.",
+        "supersedes": "K-008",
+        "decided_by": "Maintainer",
+        "outcome": "fix-code"
+      }
+    },
+    {
+      "name": "divergence accepted for now",
+      "record": {
+        "id": "K-009",
+        "subject": "export format",
+        "classification": "uncertain",
+        "status": "decided",
+        "question": "Which format is required?",
+        "answer": "JSON.",
+        "decision": "Export as JSON.",
+        "supersedes": "K-008",
+        "decided_by": "Maintainer",
+        "outcome": "accept-divergence",
+        "revisit_when": [
+          "The next major release"
+        ]
+      }
+    },
+    {
+      "name": "assumption",
+      "record": {
+        "id": "A-001",
+        "subject": "users",
+        "classification": "uncertain",
+        "status": "assumed",
+        "needed_validation": "Survey of current users"
+      }
+    },
+    {
+      "name": "conflict",
+      "record": {
+        "id": "C-001",
+        "subject": "retention",
+        "classification": "uncertain",
+        "status": "conflicting",
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured"
+          }
+        ],
+        "conflict": {
+          "positions": [
+            "The charter says 30 days.",
+            "The policy says 90 days."
+          ],
+          "impact": "Data may be deleted too early.",
+          "resolution_path": "The data owner decides."
+        }
+      }
+    },
+    {
+      "name": "expired with a reason",
+      "record": {
+        "id": "K-001",
+        "subject": "settings export",
+        "classification": "known",
+        "status": "observed",
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured"
+          }
+        ],
+        "validity": "expired",
+        "validity_reason": "src/export.py changed."
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "known without evidence",
+      "base": "known from measured evidence",
+      "change": {
+        "evidence": null
+      }
+    },
+    {
+      "name": "known from inferred evidence only",
+      "base": "known from measured evidence",
+      "change": {
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "inferred"
+          }
+        ]
+      }
+    },
+    {
+      "name": "known without a stated basis",
+      "base": "known from measured evidence",
+      "change": {
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab"
+          }
+        ]
+      }
+    },
+    {
+      "name": "known with an empty revision",
+      "base": "known from measured evidence",
+      "change": {
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "",
+            "basis": "measured"
+          }
+        ]
+      }
+    },
+    {
+      "name": "known from where an idea came from",
+      "base": "known from measured evidence",
+      "change": {
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured",
+            "role": "origin"
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty id",
+      "base": "known from measured evidence",
+      "change": {
+        "id": ""
+      }
+    },
+    {
+      "name": "observed record carrying a decision",
+      "base": "known from measured evidence",
+      "change": {
+        "decision": "d"
+      }
+    },
+    {
+      "name": "observed record carrying a decider",
+      "base": "known from measured evidence",
+      "change": {
+        "decided_by": "Maintainer"
+      }
+    },
+    {
+      "name": "question already carrying an answer",
+      "base": "question with an owner",
+      "change": {
+        "answer": "JSON."
+      }
+    },
+    {
+      "name": "approved by nobody",
+      "base": "approved decision",
+      "change": {
+        "decided_by": null
+      }
+    },
+    {
+      "name": "approved without a date",
+      "base": "approved decision",
+      "change": {
+        "decided_at": null
+      }
+    },
+    {
+      "name": "evidence basis without evidence",
+      "base": "decision based on evidence",
+      "change": {
+        "evidence": null
+      }
+    },
+    {
+      "name": "drift outcome acknowledged by nobody",
+      "base": "drift resolved by fixing code",
+      "change": {
+        "decided_by": null
+      }
+    },
+    {
+      "name": "drift outcome without the candidate it resolves",
+      "base": "drift resolved by fixing code",
+      "change": {
+        "supersedes": null
+      }
+    },
+    {
+      "name": "unknown drift outcome",
+      "base": "drift resolved by fixing code",
+      "change": {
+        "outcome": "ignore"
+      }
+    },
+    {
+      "name": "accepted divergence never revisited",
+      "base": "divergence accepted for now",
+      "change": {
+        "revisit_when": null
+      }
+    },
+    {
+      "name": "assumption without needed validation",
+      "base": "assumption",
+      "change": {
+        "needed_validation": null
+      }
+    },
+    {
+      "name": "assumption claimed as known",
+      "base": "assumption",
+      "change": {
+        "classification": "known",
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured"
+          }
+        ]
+      }
+    },
+    {
+      "name": "conflict without its positions",
+      "base": "conflict",
+      "change": {
+        "conflict": null
+      }
+    },
+    {
+      "name": "conflict with one position",
+      "base": "conflict",
+      "change": {
+        "conflict": {
+          "positions": [
+            "The charter says 30 days."
+          ]
+        }
+      }
+    },
+    {
+      "name": "expired without a reason",
+      "base": "expired with a reason",
+      "change": {
+        "validity_reason": null
+      }
+    }
+  ]
+}

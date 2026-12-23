@@ -1,0 +1,109 @@
+{
+  "source": {
+    "repository": "https://github.com/ChrisJokinen/SecondStart",
+    "revision": "db1afd1b8df0a247610236dd63c00221939e504d",
+    "format": "Markdown tables"
+  },
+  "unmapped": [
+    "Table columns with no field, such as 'Related areas' and the decision-area links (D###), are not carried over."
+  ],
+  "records": [
+    {
+      "schema": "document-envelope",
+      "preserves": "Each host community must have a panel that may veto any proposed placement for a written reason, except on race, religion, disability, or another protected trait; the person remains in the program.",
+      "source_text": "| SS-RGT-009 | Each host community must have a panel that may veto any proposed placement for a written reason, except on race, religion, disability, or another protected trait; the person remains in the program. | Owner direction | Proposed |",
+      "record": {
+        "schema_version": "0.2",
+        "kind": "requirement",
+        "id": "SS-RGT-009",
+        "status": "proposed",
+        "lifecycle": "draft",
+        "title": "Host community placement veto",
+        "payload": {
+          "statement": "Each host community must have a panel that may veto any proposed placement for a written reason, except on race, religion, disability, or another protected trait; the person remains in the program.",
+          "basis": "owner-direction"
+        },
+        "relationships": [
+          {
+            "type": "derived_from",
+            "target": "P005"
+          },
+          {
+            "type": "derived_from",
+            "target": "P006"
+          },
+          {
+            "type": "derived_from",
+            "target": "P027"
+          }
+        ]
+      }
+    },
+    {
+      "schema": "knowledge-record",
+      "preserves": "Every site will operate on a voluntary, non-coercive model.",
+      "source_text": "| A001 | Every site will operate on a voluntary, non-coercive model. | Approved charter and participant terms |",
+      "record": {
+        "schema_version": "0.2",
+        "id": "A001",
+        "subject": "Every site will operate on a voluntary, non-coercive model.",
+        "classification": "uncertain",
+        "status": "assumed",
+        "needed_validation": "Approved charter and participant terms"
+      }
+    },
+    {
+      "schema": "knowledge-record",
+      "preserves": "Who must report suspected abuse in each state, to whom, and by when, and which roles need background checks?",
+      "source_text": "| Q036 | Who must report suspected abuse in each state, to whom, and by when, and which roles need background checks? | Open | — | State counsel | Safeguarding |",
+      "record": {
+        "schema_version": "0.2",
+        "id": "Q036",
+        "subject": "Abuse reporting and background checks",
+        "classification": "unknown",
+        "status": "questioned",
+        "question": "Who must report suspected abuse in each state, to whom, and by when, and which roles need background checks?",
+        "settled_by": "State counsel"
+      }
+    },
+    {
+      "schema": "knowledge-record",
+      "preserves": "From day one, two people approve spending above $5,000 and the board approves spending above $25,000. The board reviews these amounts with the first budget. Any insider deal needs board approval without the insider voting.",
+      "source_text": "| P025 | From day one, two people approve spending above $5,000 and the board approves spending above $25,000. The board reviews these amounts with the first budget. Any insider deal needs board approval without the insider voting. | D005 | Q024 |",
+      "record": {
+        "schema_version": "0.2",
+        "id": "P025",
+        "subject": "Spending thresholds",
+        "classification": "uncertain",
+        "status": "decided",
+        "question": "What spending, procurement, and conflict thresholds apply?",
+        "answer": "From day one, two people approve spending above $5,000 and the board approves spending above $25,000. The board reviews these amounts with the first budget. Any insider deal needs board approval without the insider voting.",
+        "decision": "From day one, two people approve spending above $5,000 and the board approves spending above $25,000. The board reviews these amounts with the first budget. Any insider deal needs board approval without the insider voting.",
+        "decision_status": "direction",
+        "decision_basis": "owner-direction",
+        "decided_by": "Project owner",
+        "decided_at": "2026-12-22"
+      }
+    },
+    {
+      "schema": "knowledge-record",
+      "preserves": "Limits may be too tight or too loose at first.",
+      "source_text": "| G018 | P025 sets dollar limits before any operator has a budget. E021 §20 says thresholds should follow the first budget. | Limits may be too tight or too loose at first. | The board reviews them when it approves the first budget. |",
+      "record": {
+        "schema_version": "0.2",
+        "id": "G018",
+        "subject": "Spending thresholds",
+        "classification": "uncertain",
+        "status": "conflicting",
+        "conflict": {
+          "positions": [
+            "P025 sets dollar limits before any operator has a budget.",
+            "E021 §20 says thresholds should follow the first budget."
+          ],
+          "impact": "Limits may be too tight or too loose at first.",
+          "resolution_path": "The board reviews them when it approves the first budget."
+        }
+      }
+    }
+  ]
+}

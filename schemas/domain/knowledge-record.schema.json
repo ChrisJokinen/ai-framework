@@ -1,11 +1,25 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.com/schemas/domain/knowledge-record.schema.json",
+  "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/domain/knowledge-record.schema.json",
   "title": "Repository Knowledge Record",
-  "$comment": "Provisional shape for investigation findings and developer-confirmed knowledge. Records are append-only: a correction is a new record that names the one it supersedes, never an edit. Evidence is bound to the revision it was read at, so a record's validity is a function of those revisions (see ADR-006).",
+  "$comment": "Provisional schema, version 0.2. Shape for investigation findings and developer-confirmed knowledge. Records are append-only: a correction is a new record that names the one it supersedes, never an edit. Evidence is bound to the revision it was read at, so a record's validity is a function of those revisions (see ADR-006).",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "subject", "classification", "status"],
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "schemaVersion": {
+      "$comment": "The schema version the record was written against. Optional while the schemas are provisional.",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "dateOrTime": {
+      "anyOf": [
+        { "type": "string", "format": "date" },
+        { "type": "string", "format": "date-time" }
+      ]
+    }
+  },
   "oneOf": [
     {
       "required": ["status"],
@@ -51,11 +65,50 @@
         "status": { "const": "decided" }
       },
       "required": ["question", "answer", "decision"]
+    },
+    {
+      "$comment": "Relied on for now without proof, so it can never be 'known'. Confirming it takes a new record.",
+      "properties": {
+        "status": { "const": "assumed" },
+        "classification": { "not": { "const": "known" } }
+      },
+      "required": ["needed_validation"],
+      "not": {
+        "anyOf": [
+          { "required": ["answer"] },
+          { "required": ["decision"] }
+        ]
+      }
+    },
+    {
+      "$comment": "Two or more claims that cannot all hold. A decided record that supersedes this one resolves it.",
+      "properties": {
+        "status": { "const": "conflicting" }
+      },
+      "required": ["conflict"],
+      "not": {
+        "anyOf": [
+          { "required": ["answer"] },
+          { "required": ["decision"] }
+        ]
+      }
     }
   ],
+  "dependentRequired": {
+    "decision_status": ["decision"],
+    "decision_basis": ["decision"],
+    "decided_by": ["decision"],
+    "decided_at": ["decision"],
+    "outcome": ["decision", "decided_by", "supersedes"],
+    "revisit_when": ["decision"]
+  },
+  "dependentSchemas": {
+    "needed_validation": { "properties": { "status": { "const": "assumed" } } },
+    "conflict": { "properties": { "status": { "const": "conflicting" } } }
+  },
   "allOf": [
     {
-      "$comment": "RULE-002: a record may not claim to be known without evidence read at a stated revision.",
+      "$comment": "RULE-002: a record may not claim to be known unless evidence was measured at a stated revision and supports the claim. An inference, or a source that only shows where an idea came from, is not enough.",
       "if": {
         "required": ["classification"],
         "properties": { "classification": { "const": "known" } }
@@ -65,7 +118,13 @@
         "properties": {
           "evidence": {
             "minItems": 1,
-            "contains": { "required": ["revision"] }
+            "contains": {
+              "required": ["revision", "basis"],
+              "properties": {
+                "basis": { "const": "measured" },
+                "role": { "const": "support" }
+              }
+            }
           }
         }
       }
@@ -77,11 +136,34 @@
         "properties": { "validity": { "enum": ["expired", "withdrawn"] } }
       },
       "then": { "required": ["validity_reason"] }
+    },
+    {
+      "$comment": "RULE-004: approval names who gave it and when.",
+      "if": {
+        "required": ["decision_status"],
+        "properties": { "decision_status": { "const": "approved" } }
+      },
+      "then": { "required": ["decided_by", "decided_at"] }
+    },
+    {
+      "if": {
+        "required": ["decision_basis"],
+        "properties": { "decision_basis": { "const": "evidence" } }
+      },
+      "then": { "required": ["evidence"], "properties": { "evidence": { "minItems": 1 } } }
+    },
+    {
+      "if": {
+        "required": ["outcome"],
+        "properties": { "outcome": { "const": "accept-divergence" } }
+      },
+      "then": { "required": ["revisit_when"] }
     }
   ],
   "properties": {
-    "id": { "type": "string" },
-    "subject": { "type": "string" },
+    "schema_version": { "$ref": "#/$defs/schemaVersion" },
+    "id": { "$ref": "#/$defs/text" },
+    "subject": { "$ref": "#/$defs/text" },
     "aliases": {
       "$comment": "Other labels the same subject or question is known by, so one question asked under two names is not treated as two.",
       "type": "array",
@@ -94,7 +176,7 @@
     },
     "status": {
       "type": "string",
-      "enum": ["observed", "questioned", "answered", "decided"]
+      "enum": ["observed", "questioned", "answered", "decided", "assumed", "conflicting"]
     },
     "validity": {
       "$comment": "current: may be built on. expired: a revision its evidence was read at has been superseded by a change that touches its locator. withdrawn: the record was wrong; a superseding record should exist.",
@@ -102,10 +184,10 @@
       "enum": ["current", "expired", "withdrawn"],
       "default": "current"
     },
-    "validity_reason": { "type": "string" },
+    "validity_reason": { "$ref": "#/$defs/text" },
     "supersedes": {
       "$comment": "The id of the record this one corrects or replaces.",
-      "type": "string"
+      "$ref": "#/$defs/text"
     },
     "evidence": {
       "type": "array",
@@ -119,6 +201,12 @@
             "type": "string"
           },
           "summary": { "type": "string" },
+          "role": {
+            "$comment": "support: the source is evidence that the claim is true. origin: the source only shows where the idea came from.",
+            "type": "string",
+            "enum": ["support", "origin"],
+            "default": "support"
+          },
           "claim_type": {
             "$comment": "Sets the evidence bar. existence/quantity: an enumeration with the searched surface named (absence needs the surface). state: a fresh read. behavior: an execution. causality: a toggle or a traced mechanism. freshness: a re-derivation and diff. attribution: a quoted passage with a locator. capability: a probe or a schema read.",
             "type": "string",
@@ -140,14 +228,63 @@
           },
           "revision": {
             "$comment": "The version of the source the evidence was read at, such as a commit id or a document version. Evidence without a revision cannot support a known classification.",
-            "type": "string"
+            "$ref": "#/$defs/text"
           },
           "observed_at": { "type": "string", "format": "date-time" }
         }
       }
     },
-    "question": { "type": "string" },
-    "answer": { "type": "string" },
-    "decision": { "type": "string" }
+    "question": { "$ref": "#/$defs/text" },
+    "settled_by": {
+      "$comment": "The person, role, or body able to settle the question, assumption, or conflict.",
+      "$ref": "#/$defs/text"
+    },
+    "needed_validation": {
+      "$comment": "What would confirm or refute an assumption.",
+      "$ref": "#/$defs/text"
+    },
+    "conflict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["positions", "impact", "resolution_path"],
+      "properties": {
+        "positions": {
+          "$comment": "The claims that cannot all hold. They may come from specifications, code, or any other source.",
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "impact": { "$ref": "#/$defs/text" },
+        "resolution_path": { "$ref": "#/$defs/text" }
+      }
+    },
+    "answer": { "$ref": "#/$defs/text" },
+    "decision": { "$ref": "#/$defs/text" },
+    "decision_status": {
+      "$comment": "direction: a working position that guides work but is not approved. approved: given by someone with authority. When absent, treat the decision as direction.",
+      "type": "string",
+      "enum": ["direction", "approved"]
+    },
+    "decision_basis": {
+      "$comment": "owner-direction: chosen by the owner with no supporting source, so its figures must not be presented as findings.",
+      "type": "string",
+      "enum": ["evidence", "owner-direction"]
+    },
+    "decided_by": {
+      "$comment": "The person or body that decided. A tool or agent never acknowledges on a person's behalf.",
+      "$ref": "#/$defs/text"
+    },
+    "decided_at": { "$ref": "#/$defs/dateOrTime" },
+    "outcome": {
+      "$comment": "How a drift candidate was resolved (ADR-006). 'supersedes' names the candidate.",
+      "type": "string",
+      "enum": ["update-spec", "fix-code", "accept-divergence", "dismiss"]
+    },
+    "revisit_when": {
+      "$comment": "Conditions that reopen the decision. Free text until ADR-006 settles which kinds are supported.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/text" }
+    }
   }
 }

@@ -1,18 +1,33 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.com/schemas/semantic/change-contract.schema.json",
+  "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/semantic/change-contract.schema.json",
   "title": "Semantic Change Contract",
-  "$comment": "Provisional shape for semantic change analysis outputs. Field semantics are intentionally not final.",
+  "$comment": "Provisional schema, version 0.2. Shape for semantic change analysis outputs. Field semantics are intentionally not final.",
   "type": "object",
   "additionalProperties": false,
   "required": ["change", "summary_confidence"],
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "schemaVersion": {
+      "$comment": "The schema version the record was written against. Optional while the schemas are provisional.",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    }
+  },
   "properties": {
+    "schema_version": { "$ref": "#/$defs/schemaVersion" },
     "change": {
       "type": "object",
       "additionalProperties": false,
       "required": ["intent"],
+      "dependentRequired": {
+        "base_revision": ["head_revision"],
+        "head_revision": ["base_revision"]
+      },
       "properties": {
-        "intent": { "type": "string" },
+        "intent": { "$ref": "#/$defs/text" },
+        "base_revision": { "$ref": "#/$defs/text" },
+        "head_revision": { "$ref": "#/$defs/text" },
         "affected_features": { "type": "array", "items": { "type": "string" } },
         "affected_services": { "type": "array", "items": { "type": "string" } },
         "affected_business_rules": { "type": "array", "items": { "type": "string" } },

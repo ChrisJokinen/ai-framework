@@ -2,3 +2,38 @@
 
 This directory holds provisional machine-readable contracts.
 They define shape, not final product behavior.
+
+| Schema | Describes |
+| --- | --- |
+| [Document envelope](ai-spec/document-envelope.schema.json) | Common outer fields for a rule, feature, requirement, or other document |
+| [Knowledge record](domain/knowledge-record.schema.json) | An observation, question, assumption, conflict, or decision, with its evidence |
+| [Change contract](semantic/change-contract.schema.json) | The semantic impact of a change |
+
+Valid and invalid examples are in [`tests/fixtures`](../tests/fixtures/README.md).
+
+Use a JSON Schema 2020-12 validator with format checking turned on. Many validators
+ignore `format` by default, which would let malformed dates through.
+
+A schema checks one record at a time. It cannot tell whether an ID is unique, whether
+a link target exists, or whether the person named in an approval really gave it.
+
+## Changes in 0.2
+
+New optional fields:
+
+- **All schemas:** `schema_version`.
+- **Envelope:** `lifecycle`, `lifecycle_reason`, `approval`, and `target_version` on relationships.
+- **Knowledge record:** statuses `assumed` and `conflicting`, with `needed_validation` and
+  `conflict`; `settled_by`; `decision_status`, `decision_basis`, `decided_by`, `decided_at`;
+  `outcome` and `revisit_when`; and `role` on evidence.
+- **Change contract:** `base_revision` and `head_revision`, used together.
+
+Records that were valid before and are now rejected:
+
+| Record | How to fix it |
+| --- | --- |
+| Custom `kind` or relationship `type` | Prefix it with a namespace, such as `acme:playbook` |
+| `known` without supporting evidence that has a revision and `basis: measured` | State the basis, or use `inferred` |
+| Empty or blank IDs, titles, subjects, relationship targets, questions, answers, decisions, validity reasons, `supersedes`, revisions, or change intents | Fill them in |
+
+The `$id` values also changed from `example.com` placeholders to this repository's URLs.

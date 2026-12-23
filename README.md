@@ -85,6 +85,8 @@ This makes OpenApprentice a useful example of applying the ideas—not a runtime
 
 - Architecture, SDD, and `.ai-spec` guidance.
 - Provisional JSON Schemas for a document envelope, knowledge records, and semantic change contracts.
+- Contract tests for those schemas, with examples mapped from two real projects.
+- This project's own [foundational rules](.ai-spec/README.md).
 - Documented package and integration boundaries.
 - An illustrative adoption workflow and a link to OpenApprentice as an external example.
 
@@ -96,7 +98,7 @@ This makes OpenApprentice a useful example of applying the ideas—not a runtime
 - Semantic change-impact analysis.
 - Verification execution, traceability queries, or workflow gates.
 - AI-provider, GitHub, GitLab, or CI integrations.
-- An executable test suite for this framework.
+- Tests of framework behavior, since there is no runtime. The existing tests cover only the schemas, rules, and documentation.
 
 **Future direction**
 
@@ -106,7 +108,7 @@ Architecture and roadmap documents propose expanding the shared model, defining 
 
 There is currently **nothing to install or run from this repository**. To try the approach, use the [`.ai-spec` getting-started guide](docs/ai-spec/getting-started.md) to apply its illustrative workflow manually to one change in an existing project. It includes example records and explains how to keep canonical documents authoritative.
 
-The example fields, paths, and statuses are not a published schema, and the guide’s suggested checks are not a framework validator. OpenApprentice’s scripts are specific to that project.
+The examples fit the provisional document envelope, but the layout and payload fields are illustrative, and the guide’s suggested checks are not a framework validator. OpenApprentice’s scripts are specific to that project.
 
 ## Documentation and contribution
 
