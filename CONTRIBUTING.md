@@ -20,8 +20,9 @@ Before adding implementation code:
 - keep local-first/private execution viable
 
 When changing a schema, add valid and invalid cases in `tests/fixtures/` and list any
-newly rejected records in `schemas/README.md`. Run the [contract tests](tests/README.md)
-before opening a pull request.
+newly rejected records in `schemas/README.md`. When changing the checker, add a case to
+`tests/fixtures/checker.cases.json`. Run the [tests](tests/README.md) before opening a pull
+request.
 
 ## Out of scope for early phases
 

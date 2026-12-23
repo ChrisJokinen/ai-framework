@@ -26,7 +26,7 @@ Developer
 
 ## Current implementation state
 
-- **Present:** architecture and SDD documentation, provisional schemas, documented package and integration boundaries
+- **Present:** architecture and SDD documentation, provisional schemas, a structural checker for specification records, documented package and integration boundaries
 - **Proposed:** final `.ai-spec` standard, semantic change contract, local tooling and runtime
 - **Designed:** semantic review, orchestration, drift workflows, and local-versus-hosted separation
 - **Unknown:** final runtime stack, persistence model, auth model, execution topology

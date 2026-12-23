@@ -2,7 +2,7 @@
 
 **AI Framework is an open, vendor-independent foundation for keeping software intent, evidence, and change context alongside a project—so people and AI coding agents can work from explicit requirements rather than scattered conversation history.**
 
-This repository is currently an architecture and documentation foundation. It includes provisional schemas and workflow guidance, but **does not yet ship a runtime, command-line tool, repository analyzer, validator, or agent integration**.
+This repository is mainly an architecture and documentation foundation. It includes provisional schemas, workflow guidance, and one tool: [`ai-spec-check`](packages/ai-spec/README.md), a local structural checker for specification records. It **does not yet ship a runtime, repository analyzer, or agent integration**.
 
 ## The problem: generating code is only part of software development
 
@@ -27,7 +27,7 @@ AI Framework is intended to **complement AI coding agents**, not replace them. T
 - **Visible uncertainty:** distinguish observed facts from inferences and unresolved conflicts instead of presenting guesses as project knowledge.
 - **A path to better impact analysis:** the architecture describes how changes could be related to requirements and verification, but that analysis is not implemented here.
 
-These are intended outcomes of the documented workflow, not guarantees or features currently enforced by this repository.
+These are intended outcomes of the documented workflow, not guarantees. The checker enforces only the structure of the records.
 
 ## How the intended workflow works
 
@@ -40,7 +40,7 @@ The guidance recommends adopting the approach one change at a time:
 5. **Verify** by running relevant checks and recording commands and actual results. Report skipped or failed checks honestly.
 6. **Synchronize** the specification and traceability records, and raise conflicts or proposed rule changes for human review.
 
-This is guidance for people and agents to follow. AI Framework does not currently run or enforce these steps.
+This is guidance for people and agents to follow. AI Framework does not run these steps; `ai-spec-check` can only confirm that the records they produce are consistent.
 
 ## Architecture and core concepts
 
@@ -76,8 +76,8 @@ This makes OpenApprentice a useful example of applying the ideas—not a runtime
 
 | Approach | What it provides | How AI Framework relates |
 | --- | --- | --- |
-| **Use an AI coding agent directly** | The agent works from the context and instructions supplied to it, alongside the project’s existing files and tools. | AI Framework proposes repository-owned records for intent, evidence, questions, and change state. Those records can give people and agents durable context, but no tooling currently automates or enforces the process. |
-| **GitHub Spec Kit** | [Spec Kit](https://github.com/github/spec-kit) is an installable toolkit with documented processes, templates, and agent integrations. | Both address structured specification-driven work. AI Framework’s documented direction emphasizes a shared, vendor-independent model for project intent, evidence, uncertainty, and future change analysis. This repository is not currently an installable alternative to Spec Kit; the two approaches are not presented as mutually exclusive. |
+| **Use an AI coding agent directly** | The agent works from the context and instructions supplied to it, alongside the project’s existing files and tools. | AI Framework proposes repository-owned records for intent, evidence, questions, and change state. Those records can give people and agents durable context, but tooling currently checks only the structure of those records. |
+| **GitHub Spec Kit** | [Spec Kit](https://github.com/github/spec-kit) is an installable toolkit with documented processes, templates, and agent integrations. | Both address structured specification-driven work. AI Framework’s documented direction emphasizes a shared, vendor-independent model for project intent, evidence, uncertainty, and future change analysis. Apart from a structural checker, this repository is not an installable alternative to Spec Kit; the two approaches are not presented as mutually exclusive. |
 
 ## Current capabilities and direction
 
@@ -85,6 +85,7 @@ This makes OpenApprentice a useful example of applying the ideas—not a runtime
 
 - Architecture, SDD, and `.ai-spec` guidance.
 - Provisional JSON Schemas for a document envelope, knowledge records, and semantic change contracts.
+- [`ai-spec-check`](packages/ai-spec/README.md), which checks IDs, references, evidence links, and coverage in a project's own layout.
 - Contract tests for those schemas, with examples mapped from two real projects.
 - This project's own [foundational rules](.ai-spec/README.md).
 - Documented package and integration boundaries.
@@ -93,12 +94,11 @@ This makes OpenApprentice a useful example of applying the ideas—not a runtime
 **Not implemented**
 
 - A finalized `.ai-spec` standard or required project layout.
-- A runtime, CLI, bootstrap command, or structural validator.
+- A runtime or bootstrap command.
 - Repository or language analyzers.
 - Semantic change-impact analysis.
-- Verification execution, traceability queries, or workflow gates.
+- Verification execution, traceability queries beyond the checker's coverage check, or workflow gates.
 - AI-provider, GitHub, GitLab, or CI integrations.
-- Tests of framework behavior, since there is no runtime. The existing tests cover only the schemas, rules, and documentation.
 
 **Future direction**
 
@@ -106,9 +106,9 @@ Architecture and roadmap documents propose expanding the shared model, defining 
 
 ## Getting started
 
-There is currently **nothing to install or run from this repository**. To try the approach, use the [`.ai-spec` getting-started guide](docs/ai-spec/getting-started.md) to apply its illustrative workflow manually to one change in an existing project. It includes example records and explains how to keep canonical documents authoritative.
+To try the approach, use the [`.ai-spec` getting-started guide](docs/ai-spec/getting-started.md) to apply its illustrative workflow manually to one change in an existing project. It includes example records and explains how to keep canonical documents authoritative. Once you have a few records with stable IDs, [`ai-spec-check`](packages/ai-spec/README.md) can check them.
 
-The examples fit the provisional document envelope, but the layout and payload fields are illustrative, and the guide’s suggested checks are not a framework validator. OpenApprentice’s scripts are specific to that project.
+The examples fit the provisional document envelope, but the layout and payload fields are illustrative, and the guide’s suggested checks go beyond what the checker covers. OpenApprentice’s scripts are specific to that project.
 
 ## Documentation and contribution
 

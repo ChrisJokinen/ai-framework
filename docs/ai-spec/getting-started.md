@@ -2,8 +2,7 @@
 
 This guide is a practical starting point for applying the AI Framework ideas
 to an existing repository. The format and file layout below are illustrative:
-the framework has not yet defined a final `.ai-spec` standard or shipped a
-validator.
+the framework has not yet defined a final `.ai-spec` standard.
 
 ## Start with one change
 
@@ -135,9 +134,9 @@ evidence.
 
 Once the project has stable IDs and file conventions, add a structural check
 for duplicate IDs, broken evidence links, and invalid references. Run the
-same check locally and in CI. The AI Framework repository currently provides
-provisional schemas, tests for those schemas, and guidance, but no `.ai-spec` bootstrap command or
-structural checker.
+same check locally and in CI. [`ai-spec-check`](../../packages/ai-spec/README.md) does
+this from a small configuration file that describes your own layout. There is no
+`.ai-spec` bootstrap command.
 
 For a real-world example of these patterns, see OpenApprentice's
 [`.ai-spec` overview](https://github.com/ChrisJokinen/OpenApprentice/blob/main/.ai-spec/README.md)

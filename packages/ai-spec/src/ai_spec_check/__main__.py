@@ -1,0 +1,42 @@
+"""Command line entry point. Exit codes: 0 passed, 1 problems found, 2 could not check."""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from . import __version__
+from .checker import ConfigError, check, load_config
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="ai-spec-check",
+        description="Check a project's specification records. Reads files only; changes nothing.",
+        epilog="Exit codes: 0 passed, 1 problems found, 2 the check could not run.",
+    )
+    parser.add_argument("root", nargs="?", default=".", type=Path, help="project folder (default: current)")
+    parser.add_argument("--config", type=Path, help="configuration file (default: ROOT/.ai-spec/checker.yaml)")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    options = parser.parse_args(argv)
+    try:
+        if not options.root.is_dir():
+            raise ConfigError(f"{options.root} is not a folder")
+        report = check(options.root, load_config(options.config or options.root / ".ai-spec/checker.yaml"))
+    except ConfigError as exc:
+        print(f"ai-spec-check could not run: {exc}", file=sys.stderr)
+        return 2
+    print("Checked")
+    for line in report.summary:
+        print(f"  {line}")
+    for title, findings in (("Warnings", report.warnings), ("Problems", report.errors)):
+        if findings:
+            print(f"\n{title}: {len(findings)}")
+            for finding in sorted(findings):
+                print(f"  {finding.where}: {finding.message} [{finding.code}]")
+    print(f"\n{'FAILED' if report.errors else 'PASSED'}: {len(report.errors)} problems, {len(report.warnings)} warnings")
+    return 1 if report.errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

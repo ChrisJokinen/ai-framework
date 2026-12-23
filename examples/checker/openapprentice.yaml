@@ -1,0 +1,104 @@
+# Example: OpenApprentice keeps its records in YAML files under .ai-spec/.
+# Written for https://github.com/ChrisJokinen/OpenApprentice at 3c957ae.
+version: "0.1"
+sets:
+  manifest:
+    files: [.ai-spec/manifest.yaml]
+    paths: [{field: authoritative}, {field: state}]
+  business_rules: &rules
+    files: [.ai-spec/rules/business/BUSINESS.yaml]
+    records: rules
+    id: {field: id, pattern: 'BUSINESS-\d{3}'}
+    fields:
+      title: {required: true}
+      statement: {required: true}
+      severity: {required: true, values: [critical, high, medium, low]}
+      confidence: {required: true, values: &confidence [authoritative, confirmed, observed, inferred, unknown, conflicting]}
+      evidence: {required: true}
+    paths: [{field: evidence}]
+  security_rules:
+    <<: *rules
+    files: [.ai-spec/rules/security/SECURITY.yaml]
+    id: {field: id, pattern: 'SECURITY-\d{3}'}
+  architecture_rules:
+    <<: *rules
+    files: [.ai-spec/rules/architecture/ARCHITECTURE.yaml]
+    id: {field: id, pattern: 'ARCH-\d{3}'}
+  open_questions:
+    files: [.ai-spec/questions/open.yaml]
+    records: questions
+    id: {field: id, pattern: 'Q-\d{3}'}
+    fields:
+      question: {required: true}
+      why: {required: true}
+      needed_from: {required: true}
+      blocking: {required: true, values: [true, false]}
+    references: [{field: blocks, to: [work, features, delivered_features]}]
+    paths: [{field: refs}]
+  resolved_questions:
+    files: [.ai-spec/questions/resolved.yaml]
+    records: questions
+    id: {field: id, pattern: 'Q-\d{3}'}
+    fields:
+      question: {required: true}
+      answer: {required: true}
+      decided_by: {required: true}
+      date: {required: true}
+  conflicts:
+    files: [.ai-spec/evidence/conflicts.yaml]
+    records: conflicts
+    id: {field: id, pattern: 'C-\d{3}'}
+    fields:
+      status: {required: true, values: [open, resolved, update-spec, fix-code, accept-divergence, dismiss]}
+      proposed_outcome: {values: [update-spec, fix-code, accept-divergence, dismiss]}
+      evidence: {required: true}
+    references: [{field: question, to: [open_questions, resolved_questions]}]
+    paths: [{field: evidence}]
+  facts:
+    files: [.ai-spec/evidence/observed.yaml]
+    records: facts
+    id: {field: id, pattern: 'F-\d{3}'}
+    fields:
+      confidence: {required: true, values: *confidence}
+      evidence: {required: true}
+    references: [{field: relates_to, to: [business_rules, security_rules, architecture_rules]}]
+    paths: [{field: evidence}]
+  delivered_features:
+    files: [.ai-spec/features/index.yaml]
+    records: features
+    id: {field: id, pattern: 'FEATURE-\d{3}'}
+    fields:
+      status: {required: true, values: [draft, approved, implemented, delivered, dropped]}
+    references:
+      - {field: applicable_rules, to: [business_rules, security_rules, architecture_rules]}
+    paths: [{field: specification}, {field: decisions}]
+  features:
+    files: [".ai-spec/features/FEATURE-*.yaml"]
+    id: {field: id, pattern: 'FEATURE-\d{3}'}
+    fields:
+      status: {required: true, values: [draft, approved, implemented, delivered, dropped]}
+    references:
+      - {field: applicable_rules, to: [business_rules, security_rules, architecture_rules]}
+      - {field: blocking_questions, to: [open_questions, resolved_questions]}
+  work:
+    files: [.ai-spec/work/backlog.yaml]
+    records: items
+    id: {field: id, pattern: 'WORK-\d{3}'}
+    fields:
+      status: {required: true, values: [proposed, ready, in_progress, done, dropped]}
+    references:
+      - {field: blocked_by, to: [open_questions, resolved_questions]}
+      - {field: depends_on, to: [work]}
+      - {field: rules, to: [business_rules, security_rules, architecture_rules]}
+  traceability:
+    files: [.ai-spec/traceability/matrix.yaml]
+    records: links
+    fields:
+      status: {required: true, values: [planned, partial, implemented, delivered]}
+      code: {required: true}
+      tests: {required: true}
+    references: [{field: feature, to: [delivered_features, features]}]
+    paths: [{field: code}, {field: tests}]
+coverage:
+  - {every: delivered_features, in: traceability, field: feature, where: {field: status, values: [implemented, delivered]}}
+  - {every: features, in: traceability, field: feature, where: {field: status, values: [implemented, delivered]}}

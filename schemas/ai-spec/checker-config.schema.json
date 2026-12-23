@@ -1,0 +1,348 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/checker-config.schema.json",
+  "title": "AI Spec Checker Configuration",
+  "$comment": "Provisional, version 0.1. Tells ai-spec-check where a project keeps its records, so the project keeps its own layout, IDs, and vocabulary. Patterns are Python regular expressions; id and field patterns must match the whole value.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "sets"
+  ],
+  "properties": {
+    "version": {
+      "const": "0.1"
+    },
+    "sets": {
+      "description": "Named groups of records.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/set"
+      }
+    },
+    "coverage": {
+      "description": "Every record of one set must be referenced by a field of another.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "every",
+          "in",
+          "field"
+        ],
+        "properties": {
+          "every": {
+            "$ref": "#/$defs/text"
+          },
+          "in": {
+            "$ref": "#/$defs/text"
+          },
+          "field": {
+            "description": "A field listed in the references of 'in'.",
+            "$ref": "#/$defs/text"
+          },
+          "where": {
+            "description": "Only records whose field has one of these values.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "values"
+            ],
+            "properties": {
+              "field": {
+                "$ref": "#/$defs/text"
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "registered_files": {
+      "description": "Every matching file must be named by a paths field.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "files",
+          "in",
+          "field"
+        ],
+        "properties": {
+          "files": {
+            "$ref": "#/$defs/globs"
+          },
+          "exclude": {
+            "$ref": "#/$defs/globs"
+          },
+          "in": {
+            "$ref": "#/$defs/text"
+          },
+          "field": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "numbered_sections": {
+      "description": "Citations such as 'E023 §9' must name a numbered heading in the file that record points to.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "set",
+          "field",
+          "heading",
+          "citation",
+          "files"
+        ],
+        "properties": {
+          "set": {
+            "$ref": "#/$defs/text"
+          },
+          "field": {
+            "description": "The paths field that names the source file.",
+            "$ref": "#/$defs/text"
+          },
+          "heading": {
+            "description": "Matches a heading line; its one group is the section number.",
+            "$ref": "#/$defs/text"
+          },
+          "citation": {
+            "description": "Matches a citation, with groups named id and section.",
+            "$ref": "#/$defs/text"
+          },
+          "files": {
+            "$ref": "#/$defs/globs"
+          },
+          "exclude": {
+            "$ref": "#/$defs/globs"
+          }
+        }
+      }
+    },
+    "mentions": {
+      "description": "Any ID of these sets that appears in these files must be defined.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "files",
+          "sets"
+        ],
+        "properties": {
+          "files": {
+            "$ref": "#/$defs/globs"
+          },
+          "exclude": {
+            "$ref": "#/$defs/globs"
+          },
+          "sets": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        }
+      }
+    },
+    "links": {
+      "description": "Relative Markdown links in these files must resolve, including headings.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files"
+      ],
+      "properties": {
+        "files": {
+          "$ref": "#/$defs/globs"
+        },
+        "exclude": {
+          "$ref": "#/$defs/globs"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "globs": {
+      "description": "Glob patterns relative to the project folder.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).*\\S"
+      }
+    },
+    "set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files"
+      ],
+      "properties": {
+        "files": {
+          "$ref": "#/$defs/globs"
+        },
+        "exclude": {
+          "$ref": "#/$defs/globs"
+        },
+        "table": {
+          "description": "Read Markdown tables whose header has all of these columns.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "records": {
+          "description": "Dotted path to the list of records in a YAML or JSON file. Without it, the file is one record or a list of them.",
+          "$ref": "#/$defs/text"
+        },
+        "id": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "field",
+            "pattern"
+          ],
+          "properties": {
+            "field": {
+              "$ref": "#/$defs/text"
+            },
+            "pattern": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "schema": {
+          "description": "document-envelope, knowledge-record, change-contract, or a project-relative .json file.",
+          "type": "string",
+          "anyOf": [
+            {
+              "enum": [
+                "document-envelope",
+                "knowledge-record",
+                "change-contract"
+              ]
+            },
+            {
+              "pattern": "\\.json$"
+            }
+          ]
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "items": {}
+              },
+              "pattern": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "minProperties": 1
+          }
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "to"
+            ],
+            "properties": {
+              "field": {
+                "$ref": "#/$defs/text"
+              },
+              "to": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "separator": {
+                "description": "Split text values on this, for example a comma in a table cell.",
+                "type": "string",
+                "minLength": 1
+              },
+              "none": {
+                "description": "Values that mean 'nothing here', such as a dash.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "paths": {
+          "description": "Fields holding project files, with an optional #heading.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field"
+            ],
+            "properties": {
+              "field": {
+                "$ref": "#/$defs/text"
+              },
+              "base": {
+                "description": "Folder the paths are relative to.",
+                "$ref": "#/$defs/text"
+              },
+              "separator": {
+                "description": "Split text values on this, for example a comma in a table cell.",
+                "type": "string",
+                "minLength": 1
+              },
+              "none": {
+                "description": "Values that mean 'nothing here', such as a dash.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "not": {
+        "required": [
+          "table",
+          "records"
+        ]
+      }
+    }
+  }
+}

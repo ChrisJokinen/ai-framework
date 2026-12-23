@@ -12,7 +12,9 @@ This keeps the shared foundation independent of any hosted product while allowin
 - `schemas/` holds provisional machine-readable contracts decoupled from any single implementation.
 - `integrations/` holds source-control and CI boundaries that should not leak into domain definitions.
 - `.ai-spec/` holds the rules this repository applies to itself.
-- `tests/` holds contract tests and fixtures for the schemas. Their Python tooling is for testing only and does not choose a framework runtime.
+- `examples/` holds sample checker configurations.
+- `tests/` holds contract tests for the schemas and behavior tests for the checker.
+- `pyproject.toml` packages `ai-spec-check` only. Python was chosen for that tool, not as a framework runtime; see [ADR-009](../architecture/adr/ADR-009-checker-language-and-configuration.md).
 - `docs/` records the architecture, specification, and SDD model.
 - Hosted application and multi-tenant implementation details belong in the separate SaaS repository.
 

@@ -1,0 +1,121 @@
+{
+  "valid": [
+    {
+      "name": "minimal",
+      "record": {
+        "version": "0.1",
+        "sets": {
+          "rules": {
+            "files": [
+              "rules.yaml"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "R\\d+"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "table",
+      "record": {
+        "version": "0.1",
+        "sets": {
+          "a": {
+            "files": [
+              "a.md"
+            ],
+            "table": [
+              "ID"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "misspelled option",
+      "base": "minimal",
+      "change": {
+        "mention": []
+      }
+    },
+    {
+      "name": "no sets",
+      "base": "minimal",
+      "change": {
+        "sets": {
+          "rules": null
+        }
+      }
+    },
+    {
+      "name": "set without files",
+      "base": "minimal",
+      "change": {
+        "sets": {
+          "rules": {
+            "files": null
+          }
+        }
+      }
+    },
+    {
+      "name": "files outside the project",
+      "base": "minimal",
+      "change": {
+        "sets": {
+          "rules": {
+            "files": [
+              "../x.yaml"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "absolute path",
+      "base": "minimal",
+      "change": {
+        "sets": {
+          "rules": {
+            "files": [
+              "/etc/x.yaml"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown version",
+      "base": "minimal",
+      "change": {
+        "version": "9.9"
+      }
+    },
+    {
+      "name": "both table and records",
+      "base": "table",
+      "change": {
+        "sets": {
+          "a": {
+            "records": "rows"
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown built-in schema",
+      "base": "minimal",
+      "change": {
+        "sets": {
+          "rules": {
+            "schema": "document-envelop"
+          }
+        }
+      }
+    }
+  ]
+}

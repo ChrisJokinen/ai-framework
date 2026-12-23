@@ -1,0 +1,519 @@
+{
+  "config": "version: \"0.1\"\nsets:\n  rules:\n    files: [spec/rules.yaml]\n    records: rules\n    id: {field: id, pattern: 'RULE-\\d{3}'}\n    fields:\n      severity: {required: true, values: [high, low]}\n    paths: [{field: evidence}]\n  features:\n    files: [spec/features/*.json]\n    id: {field: id, pattern: 'FEATURE-\\d{3}'}\n    schema: document-envelope\n    references: [{field: relationships.target, to: [rules]}]\n  sources:\n    files: [spec/sources.md]\n    table: [ID, File]\n    id: {field: ID, pattern: 'E\\d{3}'}\n    paths: [{field: File, base: notes}]\n  trace:\n    files: [spec/trace.md]\n    table: [Rule, Features]\n    references:\n      - {field: Rule, to: [rules]}\n      - {field: Features, to: [features], separator: \",\", none: [\"—\"]}\ncoverage:\n  - {every: rules, in: trace, field: Rule, where: {field: severity, values: [high]}}\nregistered_files:\n  - {files: [notes/*.md], in: sources, field: File}\nnumbered_sections:\n  - set: sources\n    field: File\n    heading: '## (\\d+)\\. '\n    citation: '(?P<id>E\\d{3}) §(?P<section>\\d+)'\n    files: [docs/*.md]\nmentions:\n  - {files: [docs/*.md], sets: [rules, features]}\nlinks: {files: [docs/*.md]}\n",
+  "files": {
+    "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+    "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}]}",
+    "spec/sources.md": "| ID | File |\n| --- | --- |\n| E001 | `a.md` |\n",
+    "spec/trace.md": "| Rule | Features |\n| --- | --- |\n| RULE-001 | FEATURE-001 |\n| RULE-002 | — |\n",
+    "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n",
+    "notes/a.md": "# A\n\n## 1. First\n\n## 2. Second\n"
+  },
+  "cases": [
+    {
+      "name": "clean project",
+      "change": {},
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "duplicate id",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-001\n    severity: low\n    evidence: [docs/]\n"
+      },
+      "errors": [
+        [
+          "duplicate-id",
+          "spec/rules.yaml RULE-001"
+        ],
+        [
+          "unknown-id",
+          "spec/trace.md:4"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "malformed id",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-2\n    severity: low\n    evidence: [docs/]\n"
+      },
+      "errors": [
+        [
+          "bad-id",
+          "spec/rules.yaml RULE-2"
+        ],
+        [
+          "unknown-id",
+          "spec/trace.md:4"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "reference to an undefined id",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-009\"}]}"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "typo in one of several table references",
+      "change": {
+        "spec/trace.md": "| Rule | Features |\n| --- | --- |\n| RULE-001 | FEATURE-001, FEATURE-01 |\n| RULE-002 | — |\n"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/trace.md:3"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "evidence file missing",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/gone.md]\n"
+      },
+      "errors": [
+        [
+          "missing-file",
+          "spec/rules.yaml RULE-002"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "evidence heading missing",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limit, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n"
+      },
+      "errors": [
+        [
+          "missing-heading",
+          "spec/rules.yaml RULE-001"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "evidence outside the project",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [../secret.md]\n"
+      },
+      "errors": [
+        [
+          "missing-file",
+          "spec/rules.yaml RULE-002"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "evidence locator that cannot be checked",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [spec/rules.yaml#line-3]\n"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "unchecked",
+          "spec/rules.yaml RULE-002"
+        ]
+      ]
+    },
+    {
+      "name": "external evidence is not claimed as checked",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [\"https://example.com/a\"]\n"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "unchecked",
+          "spec/rules.yaml RULE-002"
+        ]
+      ]
+    },
+    {
+      "name": "high rule not traced",
+      "change": {
+        "spec/trace.md": "| Rule | Features |\n| --- | --- |\n| RULE-002 | — |\n"
+      },
+      "errors": [
+        [
+          "not-covered",
+          "spec/rules.yaml RULE-001"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "low rule may be untraced",
+      "change": {
+        "spec/trace.md": "| Rule | Features |\n| --- | --- |\n| RULE-001 | FEATURE-001 |\n"
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "source file not registered",
+      "change": {
+        "notes/b.md": "# B\n"
+      },
+      "errors": [
+        [
+          "unregistered-file",
+          "notes/b.md"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "cited section missing",
+      "change": {
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §7. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n"
+      },
+      "errors": [
+        [
+          "missing-section",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "cited section is ambiguous",
+      "change": {
+        "notes/a.md": "# A\n\n## 1. First\n\n## 1. Second\n"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "ambiguous-section",
+          "docs/guide.md:5"
+        ]
+      ]
+    },
+    {
+      "name": "cited source undefined",
+      "change": {
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E404 §1. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "undefined id in prose",
+      "change": {
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-404-based follows E001 §1. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "broken relative link",
+      "change": {
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1. See [limits](#limits) and [notes](../notes/z.md).\n\n```text\n[not a link](missing.md)\n```\n"
+      },
+      "errors": [
+        [
+          "broken-link",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "link to a missing heading",
+      "change": {
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1. See [limits](#limit) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n"
+      },
+      "errors": [
+        [
+          "missing-heading",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "required field missing",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    evidence: [docs/]\n"
+      },
+      "errors": [
+        [
+          "missing-field",
+          "spec/rules.yaml RULE-002"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "value outside the vocabulary",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: medium\n    evidence: [docs/]\n"
+      },
+      "errors": [
+        [
+          "bad-value",
+          "spec/rules.yaml RULE-002"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "record does not fit its schema",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"approved\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}]}"
+      },
+      "errors": [
+        [
+          "schema",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "date-time is really checked",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}], \"lifecycle\": \"approved\", \"approval\": {\"approved_by\": \"M\", \"approved_at\": \"2026-13-40T10:00:00Z\"}}"
+      },
+      "errors": [
+        [
+          "schema",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "unreadable YAML is a failure",
+      "change": {
+        "spec/rules.yaml": "rules: [\n"
+      },
+      "errors": [
+        [
+          "unreadable",
+          "spec/rules.yaml"
+        ],
+        [
+          "unknown-id",
+          "spec/features/one.json FEATURE-001"
+        ],
+        [
+          "unknown-id",
+          "spec/trace.md:3"
+        ],
+        [
+          "unknown-id",
+          "spec/trace.md:4"
+        ],
+        [
+          "unknown-id",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": [
+        [
+          "empty-set",
+          "sets.rules"
+        ]
+      ]
+    },
+    {
+      "name": "repeated YAML key is a failure",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    severity: high\n    evidence: [docs/]\n"
+      },
+      "errors": [
+        [
+          "unreadable",
+          "spec/rules.yaml"
+        ],
+        [
+          "unknown-id",
+          "spec/features/one.json FEATURE-001"
+        ],
+        [
+          "unknown-id",
+          "spec/trace.md:3"
+        ],
+        [
+          "unknown-id",
+          "spec/trace.md:4"
+        ],
+        [
+          "unknown-id",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": [
+        [
+          "empty-set",
+          "sets.rules"
+        ]
+      ]
+    },
+    {
+      "name": "repeated JSON key is a failure",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"kind\": \"rule\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}]}"
+      },
+      "errors": [
+        [
+          "unreadable",
+          "spec/features/one.json"
+        ],
+        [
+          "unknown-id",
+          "spec/trace.md:3"
+        ]
+      ],
+      "warnings": [
+        [
+          "empty-set",
+          "sets.features"
+        ]
+      ]
+    },
+    {
+      "name": "renamed record list is a failure",
+      "change": {
+        "spec/rules.yaml": "rule:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n"
+      },
+      "errors": [
+        [
+          "unreadable",
+          "spec/rules.yaml"
+        ],
+        [
+          "unknown-id",
+          "spec/features/one.json FEATURE-001"
+        ],
+        [
+          "unknown-id",
+          "spec/trace.md:3"
+        ],
+        [
+          "unknown-id",
+          "spec/trace.md:4"
+        ],
+        [
+          "unknown-id",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": [
+        [
+          "empty-set",
+          "sets.rules"
+        ]
+      ]
+    },
+    {
+      "name": "renamed table column is a failure",
+      "change": {
+        "spec/sources.md": "| ID | Path |\n| --- | --- |\n| E001 | `a.md` |\n"
+      },
+      "errors": [
+        [
+          "unreadable",
+          "spec/sources.md"
+        ],
+        [
+          "unregistered-file",
+          "notes/a.md"
+        ],
+        [
+          "unknown-id",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": [
+        [
+          "empty-set",
+          "sets.sources"
+        ]
+      ]
+    },
+    {
+      "name": "table row with a missing cell is a failure",
+      "change": {
+        "spec/sources.md": "| ID | File |\n| --- | --- |\n| E001 | `a.md` |\n| E002 |\n"
+      },
+      "errors": [
+        [
+          "unreadable",
+          "spec/sources.md"
+        ],
+        [
+          "unregistered-file",
+          "notes/a.md"
+        ],
+        [
+          "unknown-id",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": [
+        [
+          "empty-set",
+          "sets.sources"
+        ]
+      ]
+    },
+    {
+      "name": "pattern matching no files is a failure",
+      "change": {
+        "spec/features/one.json": null
+      },
+      "errors": [
+        [
+          "no-files",
+          "sets.features"
+        ],
+        [
+          "unknown-id",
+          "spec/trace.md:3"
+        ]
+      ],
+      "warnings": [
+        [
+          "empty-set",
+          "sets.features"
+        ]
+      ]
+    },
+    {
+      "name": "reference field that never appears",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}}"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "field-never-used",
+          "sets.features"
+        ]
+      ]
+    }
+  ]
+}
