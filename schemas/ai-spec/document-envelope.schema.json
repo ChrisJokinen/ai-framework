@@ -1,29 +1,67 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.com/schemas/ai-spec/document-envelope.schema.json",
+  "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/document-envelope.schema.json",
   "title": "AI Spec Document Envelope",
-  "$comment": "Provisional repository-local schema. Not the final .ai-spec standard.",
+  "$comment": "Provisional schema, version 0.2. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
   "type": "object",
   "additionalProperties": false,
   "required": ["kind", "id", "status", "title", "payload"],
-  "properties": {
-    "kind": {
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "schemaVersion": {
+      "$comment": "The schema version the record was written against. Optional while the schemas are provisional.",
       "type": "string",
-      "description": "Logical artifact kind such as project, feature, rule, security-requirement, or decision."
+      "pattern": "^[0-9]+\\.[0-9]+$"
     },
-    "id": {
-      "type": "string"
+    "dateOrTime": {
+      "anyOf": [
+        { "type": "string", "format": "date" },
+        { "type": "string", "format": "date-time" }
+      ]
+    }
+  },
+  "properties": {
+    "schema_version": { "$ref": "#/$defs/schemaVersion" },
+    "kind": {
+      "description": "Logical artifact kind. Projects add their own as 'namespace:kind', so a misspelled built-in kind is not mistaken for an extension.",
+      "type": "string",
+      "anyOf": [
+        {
+          "enum": [
+            "project", "architecture", "feature", "requirement", "rule", "security-requirement",
+            "decision", "question", "assumption", "conflict"
+          ]
+        },
+        { "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9_-]*$" }
+      ]
     },
+    "id": { "$ref": "#/$defs/text" },
     "status": {
+      "description": "Implementation status.",
       "type": "string",
       "enum": ["implemented", "scaffolded", "designed", "proposed", "unknown"]
     },
-    "title": {
-      "type": "string"
+    "lifecycle": {
+      "description": "Authority of the document. When absent, no authority is claimed.",
+      "type": "string",
+      "enum": ["draft", "approved", "superseded", "deprecated", "withdrawn"]
     },
-    "summary": {
-      "type": "string"
+    "lifecycle_reason": { "$ref": "#/$defs/text" },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approved_by", "approved_at"],
+      "properties": {
+        "approved_by": {
+          "$comment": "The person or body with authority to approve. An agent may propose but not approve.",
+          "$ref": "#/$defs/text"
+        },
+        "approved_at": { "$ref": "#/$defs/dateOrTime" },
+        "rationale": { "$ref": "#/$defs/text" }
+      }
     },
+    "title": { "$ref": "#/$defs/text" },
+    "summary": { "type": "string" },
     "payload": {
       "type": "object",
       "description": "Document-specific content carried by the envelope.",
@@ -37,8 +75,21 @@
         "additionalProperties": false,
         "required": ["type", "target"],
         "properties": {
-          "type": { "type": "string" },
-          "target": { "type": "string" },
+          "type": {
+            "description": "The initial vocabulary from the enhancement architecture. Projects add their own as 'namespace:type'.",
+            "type": "string",
+            "anyOf": [
+              {
+                "enum": [
+                  "derived_from", "constrains", "satisfies", "implemented_by", "verified_by",
+                  "supported_by", "supersedes", "conflicts_with", "affected_by", "disposition_of"
+                ]
+              },
+              { "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9_-]*$" }
+            ]
+          },
+          "target": { "$ref": "#/$defs/text" },
+          "target_version": { "$ref": "#/$defs/text" },
           "confidence": {
             "type": "string",
             "enum": ["known", "inferred", "uncertain", "unknown"]
@@ -46,5 +97,26 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["lifecycle"], "properties": { "lifecycle": { "const": "approved" } } },
+      "then": { "required": ["approval"] }
+    },
+    {
+      "$comment": "A document that was approved keeps its approval when it is later superseded, deprecated, or withdrawn.",
+      "if": { "required": ["approval"] },
+      "then": {
+        "required": ["lifecycle"],
+        "properties": { "lifecycle": { "not": { "const": "draft" } } }
+      }
+    },
+    {
+      "if": {
+        "required": ["lifecycle"],
+        "properties": { "lifecycle": { "enum": ["deprecated", "withdrawn"] } }
+      },
+      "then": { "required": ["lifecycle_reason"] }
+    }
+  ]
 }

@@ -19,6 +19,10 @@ Before adding implementation code:
 - prefer deterministic processing for non-reasoning tasks
 - keep local-first/private execution viable
 
+When changing a schema, add valid and invalid cases in `tests/fixtures/` and list any
+newly rejected records in `schemas/README.md`. Run the [contract tests](tests/README.md)
+before opening a pull request.
+
 ## Out of scope for early phases
 
 Do not add:

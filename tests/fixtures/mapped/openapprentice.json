@@ -1,0 +1,57 @@
+{
+  "source": {
+    "repository": "https://github.com/ChrisJokinen/OpenApprentice",
+    "revision": "3c957ae40bd5ebe646d79a397fe36960d975e7a1",
+    "format": "YAML"
+  },
+  "unmapped": [
+    "The rule's 'confidence: authoritative' has no matching field; it is kept in payload.",
+    "The rule does not say whether it is implemented, so status is 'unknown'.",
+    "F-002's later 'note' is not carried over; under append-only records it would be a superseding record."
+  ],
+  "records": [
+    {
+      "schema": "document-envelope",
+      "preserves": "Progression depends on demonstrated competency, not on lesson completion or time spent alone. Students must not be forced through material they have already demonstrated they understand.",
+      "source_text": "- id: BUSINESS-001\n  title: Evidence-based progression\n  severity: critical\n  statement: >\n    Progression depends on demonstrated competency, not on lesson completion or time spent alone. Students must not be forced through material they have already demonstrated they understand.\n  evidence:\n    - docs/PROJECT_CHARTER.md#operating-principles\n    - docs/PROJECT_CHARTER.md#learning-modes\n  confidence: authoritative\n",
+      "record": {
+        "schema_version": "0.2",
+        "kind": "rule",
+        "id": "BUSINESS-001",
+        "status": "unknown",
+        "title": "Evidence-based progression",
+        "payload": {
+          "severity": "critical",
+          "statement": "Progression depends on demonstrated competency, not on lesson completion or time spent alone. Students must not be forced through material they have already demonstrated they understand.",
+          "confidence": "authoritative",
+          "evidence": [
+            "docs/PROJECT_CHARTER.md#operating-principles",
+            "docs/PROJECT_CHARTER.md#learning-modes"
+          ]
+        }
+      }
+    },
+    {
+      "schema": "knowledge-record",
+      "preserves": "The bundled Go curriculum has status `generated` (not approved) and 56 objectives.",
+      "source_text": "metadata:\n  observed_on: \"2026-12-08\"\n  base_commit: 77048ab\nfacts:\n  - id: F-002\n    statement: >-\n      The bundled Go curriculum has status `generated` (not approved) and 56 objectives.\n    evidence: [src/open_apprentice/curricula/go-go1-27.json]\n    confidence: observed\n    how: \"`apprentice curriculum show go-go1-27-curriculum`, 2026-12-07.\"\n",
+      "record": {
+        "schema_version": "0.2",
+        "id": "F-002",
+        "subject": "Bundled Go curriculum",
+        "classification": "known",
+        "status": "observed",
+        "evidence": [
+          {
+            "source": "src/open_apprentice/curricula/go-go1-27.json",
+            "summary": "The bundled Go curriculum has status `generated` (not approved) and 56 objectives.",
+            "surface": "runtime",
+            "basis": "measured",
+            "locator": "`apprentice curriculum show go-go1-27-curriculum`",
+            "revision": "77048ab"
+          }
+        ]
+      }
+    }
+  ]
+}
