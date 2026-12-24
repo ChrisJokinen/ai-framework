@@ -2,7 +2,13 @@
 # projects cite them. Each entry fits schemas/ai-spec/document-envelope.schema.json.
 - kind: rule
   id: RULE-001
+  version: "1"
   status: designed
+  lifecycle: approved
+  approval:
+    approved_by: Chris Jokinen
+    approved_at: "2026-12-24"
+    version: "1"
   title: Vendor-neutral specification
   payload:
     severity: critical
@@ -12,7 +18,13 @@
 
 - kind: rule
   id: RULE-002
+  version: "1"
   status: designed
+  lifecycle: approved
+  approval:
+    approved_by: Chris Jokinen
+    approved_at: "2026-12-24"
+    version: "1"
   title: Explicit uncertainty
   payload:
     severity: high
@@ -22,7 +34,13 @@
 
 - kind: rule
   id: RULE-003
+  version: "1"
   status: designed
+  lifecycle: approved
+  approval:
+    approved_by: Chris Jokinen
+    approved_at: "2026-12-24"
+    version: "1"
   title: Local/private viability
   payload:
     severity: critical
@@ -32,7 +50,13 @@
 
 - kind: rule
   id: RULE-004
+  version: "1"
   status: designed
+  lifecycle: approved
+  approval:
+    approved_by: Chris Jokinen
+    approved_at: "2026-12-24"
+    version: "1"
   title: Human approval on consequential changes
   payload:
     severity: critical

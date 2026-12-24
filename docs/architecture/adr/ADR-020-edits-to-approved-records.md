@@ -54,8 +54,7 @@ The checker reports:
 ## What already follows this
 
 - `ai-spec-check --since` reports every problem in the table.
-- This repository's CI runs it on each pull request. None of its records are approved yet, so the
-  check has nothing to compare here for now.
+- This repository's CI runs it on each pull request, to protect RULE-001 to RULE-004.
 
 ## Alternatives
 

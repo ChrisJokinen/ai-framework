@@ -65,7 +65,8 @@ use unless it is itself superseded, deprecated, or withdrawn.
 - The envelope requires a version on every approval, and accepts a `scope`.
 - `ai-spec-check` reports every problem in the table.
 
-No project uses approvals in this format yet, so they have been tested only on sample projects.
+This repository's four foundation rules are approved this way. No other project uses approvals in this
+format yet.
 
 ## Alternatives
 
