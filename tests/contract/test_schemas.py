@@ -125,7 +125,7 @@ class ReleasedFormatTests(unittest.TestCase):
         project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         version = re.search(r'^version = "(.+)"', project, re.M)[1]
         self.assertEqual(version, __version__, "pyproject.toml and ai_spec_check/__init__.py differ")
-        self.assertIn(f"v{version}", self.RELEASED, "run python3 tests/store_release.py")
+        self.assertIn(f"v{version}", sorted(self.RELEASED), "run python3 tests/store_release.py")
 
     def test_the_checker_knows_every_released_format(self):
         formats = {release["format_version"] for release in self.RELEASED.values()}

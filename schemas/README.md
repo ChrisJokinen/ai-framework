@@ -28,7 +28,7 @@ version if they still fit, and otherwise points here. See
 
 ## Changes in 0.4
 
-Not released yet.
+Released in `v0.3.0`.
 
 **Envelope**, from [ADR-016](../docs/architecture/adr/ADR-016-relationship-types.md):
 
