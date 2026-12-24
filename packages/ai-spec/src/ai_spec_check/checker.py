@@ -200,6 +200,8 @@ class Checker:
         self.cited_files: dict[tuple[str, str], set[Path]] = {}
         # relationship type -> ID -> the IDs it points to, for the types that may not form a loop
         self.links: dict[str, dict[str, list[str]]] = {kind: {} for kind in NO_LOOPS}
+        self.corrected: set[str] = set()  # IDs of results that a later one corrects, in any set
+        self.old_results: dict[str, set[int]] = {}  # set -> positions of results for an earlier version
         self.texts: dict[Path, str | None] = {}
         self.anchors: dict[Path, set[str]] = {}
         self.validate_config()
@@ -739,11 +741,10 @@ class Checker:
 
         A result is never edited, so each problem here can be fixed in the record it names.
         """
-        results = [record for _, record in self.readable(name)]
+        old = self.old_results[name] = set()
         others = [other for other, spec in self.sets.items() if spec.get("schema") != "verification-result"]
         same_kind = [other for other in self.sets if other not in others]
-        corrected, old = set(), set()
-        for index, record in enumerate(results):
+        for index, record in self.readable(name):
             check, specifications = record.data.get("check"), strings(record.data.get("specifications"))
             if isinstance(check, str):
                 identifier, current = self.check_tested(name, record, "check", check, others)
@@ -762,13 +763,12 @@ class Checker:
             if earlier == own:
                 self.error(record.where, "self-link", "'corrects' names the result itself")
                 continue
-            corrected.add(earlier)
+            self.corrected.add(earlier)
             if isinstance(own, str):
                 self.links["corrects"].setdefault(own, []).append(earlier)
             was = self.ids[self.set_of(earlier)][earlier].data.get("check")
             if isinstance(was, str) and isinstance(check, str) and was.partition("@")[0] != check.partition("@")[0]:
                 self.error(record.where, "bad-target", f"'corrects' names {earlier}, a result of another check, {was}")
-        self.summarize_results(name, results, corrected, old)
 
     def check_tested(self, name: str, record: Record, field_name: str, value: str, targets: list[str]) -> tuple[str | None, bool]:
         """Check a record that a result names; return its ID if defined, and whether the version is current.
@@ -809,8 +809,13 @@ class Checker:
         elif found.readable and isinstance(found.data.get("kind"), str) and found.data["kind"] != "check":
             self.error(record.where, "bad-target", f"'check' names {identifier}, a {found.data['kind']}, but needs a check")
 
-    def summarize_results(self, name: str, results: list[Record], corrected: set[str], old: set[int]) -> None:
-        counted = [(index, record.data) for index, record in enumerate(results) if record.data.get("id") not in corrected]
+    def summarize_results(self, name: str) -> None:
+        """Count results by state, once the corrections in every set are known."""
+        results = self.readable(name)
+        counted = [
+            (index, record.data) for index, record in results
+            if not (isinstance(record.data.get("id"), str) and record.data["id"] in self.corrected)
+        ]
         parts = []
         for state in STATES:
             found = [data for _, data in counted if data.get("state") == state]
@@ -818,7 +823,7 @@ class Checker:
             if found:
                 parts.append(f"{len(found)} {state}" + (f" ({unclean} with uncommitted changes)" if unclean else ""))
         text = f"{name}: {len(counted)} result{'' if len(counted) == 1 else 's'}: {', '.join(parts) or 'none'}"
-        outdated = sum(index in old for index, _ in counted)
+        outdated = sum(index in self.old_results[name] for index, _ in counted)
         if outdated:
             text += f"; {outdated} for an earlier version"
         if len(counted) < len(results):
@@ -1218,6 +1223,8 @@ class Checker:
                 self.check_results(name)
             if not self.records[name]:
                 self.warn(f"sets.{name}", "empty-set", "has no records")
+        for name in self.sets_with("verification-result"):
+            self.summarize_results(name)
         self.check_loops()
         self.check_superseded()
         self.explain_older_formats()

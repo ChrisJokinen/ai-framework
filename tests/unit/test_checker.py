@@ -234,6 +234,24 @@ class ResultTests(ProjectTestCase):
             {"id": "T-5", "state": "passed", "corrects": "T-2"},
         ), ["4 results: 2 passed (1 with uncommitted changes), 1 failed, 1 skipped; 1 corrected and not counted"])
 
+    def test_corrections_in_another_set_are_counted_the_same(self):
+        self.write({"more.json": json.dumps([{**RESULT, "id": "T-2", "state": "passed", "corrects": "T-1"}])})
+        more = {**self.CONFIG["sets"]["results"], "files": ["more.json"]}
+        for order in (["specs", "results", "more"], ["more", "results", "specs"]):
+            with self.subTest(order):
+                sets = {**self.CONFIG["sets"], "more": more}
+                config = {"version": "0.1", "sets": {name: sets[name] for name in order}}
+                report = self.report({}, config=config)
+                self.assertEqual((report.errors, report.warnings), (set(), set()))
+                self.assertIn("results: 0 results: none; 1 corrected and not counted", report.summary)
+                self.assertIn("more: 1 result: 1 passed", report.summary)
+
+    def test_malformed_ids_are_reported(self):
+        for identifier in ([], {}, 1, None):
+            with self.subTest(identifier):
+                self.assertEqual(self.findings({"id": identifier}, {"id": "T-2", "corrects": "T-1"}),
+                                 [["bad-id", "results.json [0]"], ["schema", "results.json [0]"], ["unknown-id", "results.json T-2"]])
+
     def test_links_from_other_records(self):
         """A result can support a claim, but it is not a check."""
         def link(kind): return {"relationships": [{"type": kind, "target": "T-1"}]}
