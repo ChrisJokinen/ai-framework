@@ -40,6 +40,7 @@ IDs are stable and are not reused. `ai-spec-check` verifies this table in CI.
 | AF-B06 | Define format, document, and requirement version axes | Done | AF-B01, AF-B05 |
 | AF-B07 | Define lifecycle and approval event records | Done | AF-B02, AF-B03, AF-B06 |
 | AF-B09 | Define verification contracts | Done | AF-B02, AF-B03, AF-B06, AF-B07 |
+| AF-B10 | Define immutable execution records | Done | AF-B03, AF-B09 |
 | AF-B26 | Ship a structural checker | Done | — |
 | AF-B27 | Detect edits to approved records | Done | AF-B07 |
 
@@ -58,7 +59,6 @@ Make the records useful for verification and traceability.
 | --- | --- | --- | --- |
 | AF-B04 | Establish canonical file persistence and derived indexes | Not started | AF-B01, AF-B02, AF-B03 |
 | AF-B08 | Define migration and compatibility behavior | Not started | AF-B05, AF-B06, AF-B07 |
-| AF-B10 | Define immutable execution records | Not started | AF-B03, AF-B09 |
 | AF-B11 | Define evidence freshness and invalidation | Not started | AF-B03, AF-B06, AF-B10 |
 | AF-B15 | Define requirement-to-component and requirement-to-test links | Partly done | AF-B02, AF-B06, AF-B07 |
 | AF-B16 | Define coverage queries and reports | Partly done | AF-B09, AF-B10, AF-B15 |
@@ -237,9 +237,13 @@ compatibility mapping for existing project formats.
 
 **Done:** [ADR-021](adr/ADR-021-verification-contracts.md). Records can list `criteria`, links can name
 the criteria they are about, and a `check` record says how something is verified and what a pass shows.
-The six result states are defined, and AF-B10 adds the record that holds them.
+The six result states are defined, and AF-B10 added the record that holds them.
 
 ### AF-B10: Define immutable execution records
+
+**Done:** [ADR-022](adr/ADR-022-verification-results.md). A `verification-result` record holds one attempt
+at one check, with the commit and versions it tested. `ai-spec-check --since` reports results that were
+edited or deleted.
 
 Specify append-only verification attempts, environment/tool identity, output
 references, timestamps, actors, and reproducibility information.

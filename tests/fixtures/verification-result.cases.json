@@ -1,0 +1,404 @@
+{
+  "valid": [
+    {
+      "name": "minimal",
+      "record": {
+        "id": "RESULT-1",
+        "check": "CHECK-1@1",
+        "specifications": [
+          "FEATURE-1@1#AC-1"
+        ],
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "state": "passed",
+        "summary": "40 tests passed.",
+        "ran_at": "2026-12-24",
+        "ran_by": "CI"
+      }
+    },
+    {
+      "name": "every field",
+      "record": {
+        "id": "RESULT-2",
+        "check": "CHECK-1@2",
+        "specifications": [
+          "FEATURE-1@2",
+          "shared:RULE-1@1.0"
+        ],
+        "commit": "abababababababababababababababababababababababababababababababab",
+        "state": "passed",
+        "summary": "40 tests passed.",
+        "ran_at": "2026-12-24T10:15:00Z",
+        "ran_by": "CI",
+        "schema_version": "0.5",
+        "uncommitted": "The new test file.",
+        "counts": {
+          "passed": 1087,
+          "skipped": 19
+        },
+        "environment": {
+          "php": "8.5.14"
+        },
+        "output": {
+          "location": "https://ci.example.com/runs/1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "redacted": "A customer name in one test's output.",
+        "corrects": "RESULT-1"
+      }
+    },
+    {
+      "name": "failed",
+      "record": {
+        "id": "RESULT-1",
+        "check": "CHECK-1@1",
+        "specifications": [
+          "FEATURE-1@1#AC-1"
+        ],
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "state": "failed",
+        "summary": "Why, or what was seen.",
+        "ran_at": "2026-12-24",
+        "ran_by": "CI"
+      }
+    },
+    {
+      "name": "inconclusive",
+      "record": {
+        "id": "RESULT-1",
+        "check": "CHECK-1@1",
+        "specifications": [
+          "FEATURE-1@1#AC-1"
+        ],
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "state": "inconclusive",
+        "summary": "Why, or what was seen.",
+        "ran_at": "2026-12-24",
+        "ran_by": "CI"
+      }
+    },
+    {
+      "name": "errored",
+      "record": {
+        "id": "RESULT-1",
+        "check": "CHECK-1@1",
+        "specifications": [
+          "FEATURE-1@1#AC-1"
+        ],
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "state": "errored",
+        "summary": "Why, or what was seen.",
+        "ran_at": "2026-12-24",
+        "ran_by": "CI"
+      }
+    },
+    {
+      "name": "blocked",
+      "record": {
+        "id": "RESULT-1",
+        "check": "CHECK-1@1",
+        "specifications": [
+          "FEATURE-1@1#AC-1"
+        ],
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "state": "blocked",
+        "summary": "Why, or what was seen.",
+        "ran_at": "2026-12-24",
+        "ran_by": "CI"
+      }
+    },
+    {
+      "name": "skipped",
+      "record": {
+        "id": "RESULT-1",
+        "check": "CHECK-1@1",
+        "specifications": [
+          "FEATURE-1@1#AC-1"
+        ],
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "state": "skipped",
+        "summary": "Why, or what was seen.",
+        "ran_at": "2026-12-24",
+        "ran_by": "CI"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "made-up state",
+      "base": "minimal",
+      "change": {
+        "state": "banana"
+      }
+    },
+    {
+      "name": "a state in capitals",
+      "base": "minimal",
+      "change": {
+        "state": "PASSED"
+      }
+    },
+    {
+      "name": "no id",
+      "base": "minimal",
+      "change": {
+        "id": null
+      }
+    },
+    {
+      "name": "no check",
+      "base": "minimal",
+      "change": {
+        "check": null
+      }
+    },
+    {
+      "name": "no specifications",
+      "base": "minimal",
+      "change": {
+        "specifications": null
+      }
+    },
+    {
+      "name": "no commit",
+      "base": "minimal",
+      "change": {
+        "commit": null
+      }
+    },
+    {
+      "name": "no state",
+      "base": "minimal",
+      "change": {
+        "state": null
+      }
+    },
+    {
+      "name": "no summary",
+      "base": "minimal",
+      "change": {
+        "summary": null
+      }
+    },
+    {
+      "name": "no ran_at",
+      "base": "minimal",
+      "change": {
+        "ran_at": null
+      }
+    },
+    {
+      "name": "no ran_by",
+      "base": "minimal",
+      "change": {
+        "ran_by": null
+      }
+    },
+    {
+      "name": "blank summary",
+      "base": "minimal",
+      "change": {
+        "summary": " "
+      }
+    },
+    {
+      "name": "blank ran_by",
+      "base": "minimal",
+      "change": {
+        "ran_by": " "
+      }
+    },
+    {
+      "name": "blank uncommitted",
+      "base": "minimal",
+      "change": {
+        "uncommitted": " "
+      }
+    },
+    {
+      "name": "blank redacted",
+      "base": "minimal",
+      "change": {
+        "redacted": " "
+      }
+    },
+    {
+      "name": "check without a version",
+      "base": "minimal",
+      "change": {
+        "check": "CHECK-1"
+      }
+    },
+    {
+      "name": "one criterion of a check",
+      "base": "minimal",
+      "change": {
+        "check": "CHECK-1@1#AC-1"
+      }
+    },
+    {
+      "name": "a check in another project",
+      "base": "minimal",
+      "change": {
+        "check": "shared:CHECK-1@1"
+      }
+    },
+    {
+      "name": "check version ending in a newline",
+      "base": "minimal",
+      "change": {
+        "check": "CHECK-1@1\n"
+      }
+    },
+    {
+      "name": "specification without a version",
+      "base": "minimal",
+      "change": {
+        "specifications": [
+          "FEATURE-1"
+        ]
+      }
+    },
+    {
+      "name": "a file as specification",
+      "base": "minimal",
+      "change": {
+        "specifications": [
+          "docs/spec.md@1"
+        ]
+      }
+    },
+    {
+      "name": "no specifications",
+      "base": "minimal",
+      "change": {
+        "specifications": []
+      }
+    },
+    {
+      "name": "the same specification twice",
+      "base": "minimal",
+      "change": {
+        "specifications": [
+          "FEATURE-1@1",
+          "FEATURE-1@1"
+        ]
+      }
+    },
+    {
+      "name": "short commit",
+      "base": "minimal",
+      "change": {
+        "commit": "0123456"
+      }
+    },
+    {
+      "name": "branch as commit",
+      "base": "minimal",
+      "change": {
+        "commit": "main"
+      }
+    },
+    {
+      "name": "commit ending in a newline",
+      "base": "minimal",
+      "change": {
+        "commit": "0123456789abcdef0123456789abcdef01234567\n"
+      }
+    },
+    {
+      "name": "not a date",
+      "base": "minimal",
+      "change": {
+        "ran_at": "yesterday"
+      }
+    },
+    {
+      "name": "impossible date",
+      "base": "minimal",
+      "change": {
+        "ran_at": "2026-02-30"
+      }
+    },
+    {
+      "name": "counts with a made-up state",
+      "base": "minimal",
+      "change": {
+        "counts": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "name": "negative count",
+      "base": "minimal",
+      "change": {
+        "counts": {
+          "passed": -1
+        }
+      }
+    },
+    {
+      "name": "empty counts",
+      "base": "minimal",
+      "change": {
+        "counts": {}
+      }
+    },
+    {
+      "name": "environment version as a number",
+      "base": "minimal",
+      "change": {
+        "environment": {
+          "php": 8.5
+        }
+      }
+    },
+    {
+      "name": "empty environment",
+      "base": "minimal",
+      "change": {
+        "environment": {}
+      }
+    },
+    {
+      "name": "output without a location",
+      "base": "minimal",
+      "change": {
+        "output": {
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    {
+      "name": "malformed digest",
+      "base": "minimal",
+      "change": {
+        "output": {
+          "location": "x",
+          "digest": "sha256:abc"
+        }
+      }
+    },
+    {
+      "name": "corrects a version",
+      "base": "minimal",
+      "change": {
+        "corrects": "RESULT-0@1"
+      }
+    },
+    {
+      "name": "an approval",
+      "base": "minimal",
+      "change": {
+        "approval": {}
+      }
+    },
+    {
+      "name": "unknown field",
+      "base": "minimal",
+      "change": {
+        "comit": "typo"
+      }
+    }
+  ]
+}

@@ -79,4 +79,3 @@ No project keeps its records in this format yet, so this has been tested only on
 - When a digest or revision no longer matches, what happens to the records that rely on it? See
   AF-B11.
 - Which fields need redaction before syncing to a hosted service? See ADR-002 and ADR-012.
-- Should command output be stored somewhere outside the record, and for how long? See AF-B10.

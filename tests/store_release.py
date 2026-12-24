@@ -13,6 +13,7 @@ SCHEMAS = {
     "document-envelope": "schemas/ai-spec/document-envelope.schema.json",
     "knowledge-record": "schemas/domain/knowledge-record.schema.json",
     "change-contract": "schemas/semantic/change-contract.schema.json",
+    "verification-result": "schemas/ai-spec/verification-result.schema.json",
     "checker-config": "schemas/ai-spec/checker-config.schema.json",
 }
 

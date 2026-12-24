@@ -151,22 +151,8 @@ states.
 
 ### Verification execution record
 
-Each attempt should record:
-
-- Contract reference.
-- Source revision.
-- Specification revision.
-- Actor.
-- Command or verifier identity.
-- Tool and relevant environment versions.
-- Timestamp.
-- Result state.
-- Evidence references or immutable output.
-- Reproduction instructions.
-- Coverage limitations.
-
-Execution records should append instead of overwrite. A derived current status
-must explain which attempt it selected.
+[ADR-022](adr/ADR-022-verification-results.md) defines the record for one attempt. Attempts are added,
+never overwritten. A derived current status must explain which attempt it selected.
 
 ### Execution versus compliance
 

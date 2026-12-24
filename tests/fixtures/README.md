@@ -42,7 +42,8 @@ The OpenApprentice file also holds two samples for later work on traceability an
 
 - **Traceability:** FEATURE-046 linked to its rules, code, and tests.
 - **Verification report:** what one session reported for that feature, including 19 skipped tests. A
-  skip is a missing reading, not a pass. The feature's sandbox test skipped in that run, and running
+  skip is a missing reading, not a pass. The report is not a `verification-result` record, because it does
+  not name the commit or the versions it tested. The feature's sandbox test skipped in that run, and running
   the examples separately in the pinned image does not change that result.
 
 In that file, a record's `unmapped` lists each source field whose value was not kept. A test fails

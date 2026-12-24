@@ -275,14 +275,15 @@
           }
         },
         "schema": {
-          "description": "document-envelope, knowledge-record, change-contract, or a project-relative .json file.",
+          "description": "document-envelope, knowledge-record, change-contract, verification-result, or a project-relative .json file.",
           "type": "string",
           "anyOf": [
             {
               "enum": [
                 "document-envelope",
                 "knowledge-record",
-                "change-contract"
+                "change-contract",
+                "verification-result"
               ]
             },
             {

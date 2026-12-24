@@ -19,7 +19,7 @@ uv tool install git+https://github.com/ChrisJokinen/ai-framework
 ai-spec-check                       # uses .ai-spec/checker.yaml in the current folder
 ai-spec-check path/to/project --config path/to/checker.yaml
 ai-spec-check --strict              # also fail on warnings; recommended for CI
-ai-spec-check --since origin/main   # also catch edits to approved records
+ai-spec-check --since origin/main   # also catch edits to approved records and results
 ```
 
 | Exit code | Meaning |
@@ -56,7 +56,7 @@ links: {files: ["docs/**/*.md"]}
 | `sets.*.references` | Named IDs exist in the allowed sets, at the version named. With `paths: true`, values containing `/` are checked as files |
 | `sets.*.paths` | Named files and Markdown headings exist inside the project |
 | `sets.*.fields` | Fields are present and use the allowed values |
-| `sets.*.schema` | Records fit a framework schema or your own. With `document-envelope`, [relationships](#relationships) are checked too, and with `knowledge-record`, [evidence](#evidence) |
+| `sets.*.schema` | Records fit a framework schema or your own. With `document-envelope`, [relationships](#relationships) are checked too, with `knowledge-record`, [evidence](#evidence), and with `verification-result`, [results](#results) |
 | `coverage` | Every record of one set is referenced by another. `where` limits it to some records; `with` also requires a value in a second field |
 | `registered_files` | Every file in a folder is listed in a register |
 | `numbered_sections` | Citations such as `E023 §9` match a numbered heading |
@@ -78,7 +78,7 @@ otherwise switch its check off. If the field really can be absent everywhere, ad
 
 ### Format versions
 
-With `document-envelope`, `knowledge-record`, or `change-contract`, a record's `schema_version` is
+With any framework schema, a record's `schema_version` is
 checked too:
 
 - **`older-format`:** the record is written for an earlier version and has problems that a format
@@ -189,6 +189,31 @@ further configuration, using the rules in
 - **People are not checked.** With `method: ask`, the source is a person or role.
 
 The checker does not look for passwords, keys, or personal data. Use a dedicated secret scanner.
+
+### Results
+
+If a set uses `schema: verification-result`, each record is one attempt at one check, following
+[ADR-022](../../docs/architecture/adr/ADR-022-verification-results.md). Add a record for each result you
+rely on; not every CI run needs one.
+
+| Code | Problem |
+| --- | --- |
+| `bad-target` | `check` names something other than a `check` record, or `corrects` names a result of another check |
+| `unknown-id`, `wrong-kind`, or `unknown-criterion` | A result names something that does not exist, or the wrong type of record |
+| `self-link` or `link-loop` | A result corrects itself, directly or through others |
+| `result-edited` | With `--since`, a recorded result was changed |
+| `result-missing` | With `--since`, a recorded result was deleted |
+
+- **To correct a mistake**, add a new result that names the old one in `corrects`.
+- **To remove secret or personal data**, edit `summary`, `environment`, or `output`, and say what you
+  removed in `redacted`. The old text stays in Git history, so also replace any exposed password or key.
+- **An earlier version is not a problem.** If a check or specification has moved on, the summary counts
+  the result as being for an earlier version.
+- **A failed result is not a problem either.** The summary counts results in each state, but does not
+  decide whether the work is verified.
+
+The checker does not run checks, open `output`, or look up the commit, and cannot tell whether a result
+is true.
 
 ### Record versions and other projects
 

@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/verification-result.schema.json",
+  "title": "Verification Result",
+  "$comment": "Provisional schema, version 0.5. One attempt at one check (ADR-022). Records are append-only: running the check again adds a record, and a mistake is corrected by a new one. A pass is evidence, not proof that a requirement is met.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "check", "specifications", "commit", "state", "summary", "ran_at", "ran_by"],
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "identifier": {
+      "$comment": "Unique within the project and never reused. The excluded characters mark paths, headings, versions, and other projects (ADR-015).",
+      "type": "string",
+      "pattern": "^[^\\s/#@:]+$(?!\\n)"
+    },
+    "schemaVersion": {
+      "$comment": "The format version the record was written for, the same for every kind of record (ADR-018). Optional while the format is provisional.",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "count": { "type": "integer", "minimum": 0 }
+  },
+  "properties": {
+    "schema_version": { "$ref": "#/$defs/schemaVersion" },
+    "id": { "$ref": "#/$defs/identifier" },
+    "check": {
+      "description": "The check that was attempted, with its version, such as 'CHECK-012@2'.",
+      "type": "string",
+      "pattern": "^[^\\s/#@:]+@[A-Za-z0-9_]+([.+-][A-Za-z0-9_]+)*$(?!\\n)"
+    },
+    "specifications": {
+      "description": "The records it was tested against, with versions, such as 'FEATURE-046@2', or 'FEATURE-046@2#AC-4' for one criterion.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^([a-z][a-z0-9-]*:)?[^\\s/#@:]+@[A-Za-z0-9_]+([.+-][A-Za-z0-9_]+)*(#[^\\s/#@:]+)?$(?!\\n)"
+      }
+    },
+    "commit": {
+      "description": "The full ID of the source commit that was tested.",
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$(?!\\n)"
+    },
+    "uncommitted": {
+      "description": "What differed from the commit, if anything did. Nobody can get that exact source back, so the result is weaker evidence.",
+      "$ref": "#/$defs/text"
+    },
+    "state": {
+      "description": "passed and failed: it finished, and 'passes_when' was or was not met. inconclusive: it finished, but does not settle it. errored: it broke before giving an answer. blocked: a precondition was not met. skipped: not run for any other reason. Only 'passed' is a pass (ADR-021).",
+      "type": "string",
+      "enum": ["passed", "failed", "inconclusive", "errored", "blocked", "skipped"]
+    },
+    "summary": {
+      "description": "What was observed, or why there is no answer. Do not paste raw output, secrets, or personal data.",
+      "$ref": "#/$defs/text"
+    },
+    "counts": {
+      "description": "How many items, such as tests, ended in each state.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "passed": { "$ref": "#/$defs/count" },
+        "failed": { "$ref": "#/$defs/count" },
+        "inconclusive": { "$ref": "#/$defs/count" },
+        "errored": { "$ref": "#/$defs/count" },
+        "blocked": { "$ref": "#/$defs/count" },
+        "skipped": { "$ref": "#/$defs/count" }
+      }
+    },
+    "ran_at": {
+      "description": "When it ran, or when it was found that it would not. Results with only a date have no known order within that day.",
+      "anyOf": [
+        { "type": "string", "format": "date" },
+        { "type": "string", "format": "date-time" }
+      ]
+    },
+    "ran_by": { "description": "The person, tool, or agent that ran it.", "$ref": "#/$defs/text" },
+    "environment": {
+      "description": "Names and versions that matter to the result, such as php: '8.5.14'. Versions are text, because the number 8.10 would become 8.1.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/text" }
+    },
+    "output": {
+      "description": "Where the full output is kept, outside this record. It may be deleted later.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["location"],
+      "properties": {
+        "location": { "description": "A path or URL.", "$ref": "#/$defs/text" },
+        "digest": {
+          "description": "Fingerprint of the exact output.",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?!\\n)"
+        }
+      }
+    },
+    "redacted": {
+      "description": "What was left out or removed because it is secret or personal, and why.",
+      "$ref": "#/$defs/text"
+    },
+    "corrects": {
+      "description": "The ID of an earlier result of the same check that was recorded wrongly. Running the check again is not a correction.",
+      "$ref": "#/$defs/identifier"
+    }
+  }
+}

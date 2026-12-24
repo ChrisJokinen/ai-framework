@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--strict", action="store_true", help="also fail on warnings that are not accepted")
     parser.add_argument(
         "--since", metavar="COMMIT",
-        help="also report approved records edited since this branch split off from COMMIT",
+        help="also report approved records and results edited since this branch split off from COMMIT",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     options = parser.parse_args(argv)
