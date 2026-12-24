@@ -37,4 +37,4 @@ jobs:
       - run: python3 -m unittest discover -s tests/unit -v
         env:
           AI_SPEC_CHECK_INSTALLED: "1"
-      - run: ai-spec-check
+      - run: ai-spec-check --strict

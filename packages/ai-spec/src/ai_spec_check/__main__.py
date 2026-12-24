@@ -17,6 +17,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("root", nargs="?", default=".", type=Path, help="project folder (default: current)")
     parser.add_argument("--config", type=Path, help="configuration file (default: ROOT/.ai-spec/checker.yaml)")
+    parser.add_argument("--strict", action="store_true", help="also fail on warnings that are not accepted")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     options = parser.parse_args(argv)
     try:
@@ -29,13 +30,21 @@ def main(argv: list[str] | None = None) -> int:
     print("Checked")
     for line in report.summary:
         print(f"  {line}")
+    if report.accepted:
+        print(f"\nAccepted warnings: {len(report.accepted)}")
+        for finding in sorted(report.accepted):
+            print(f"  {finding.where}: {finding.message} [{finding.code}] Accepted: {report.accepted[finding]}")
     for title, findings in (("Warnings", report.warnings), ("Problems", report.errors)):
         if findings:
             print(f"\n{title}: {len(findings)}")
             for finding in sorted(findings):
                 print(f"  {finding.where}: {finding.message} [{finding.code}]")
-    print(f"\n{'FAILED' if report.errors else 'PASSED'}: {len(report.errors)} problems, {len(report.warnings)} warnings")
-    return 1 if report.errors else 0
+    failed = bool(report.errors or (options.strict and report.warnings))
+    print(
+        f"\n{'FAILED' if failed else 'PASSED'}: {len(report.errors)} problems, "
+        f"{len(report.warnings)} warnings, {len(report.accepted)} accepted"
+    )
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

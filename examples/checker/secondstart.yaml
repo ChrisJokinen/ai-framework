@@ -1,5 +1,5 @@
 # Example: SecondStart keeps its records in Markdown tables.
-# Written for https://github.com/ChrisJokinen/SecondStart at db1afd1.
+# Written for https://github.com/ChrisJokinen/SecondStart at 482d383.
 version: "0.1"
 sets:
   requirements:
@@ -9,9 +9,10 @@ sets:
     fields:
       Requirement: {required: true}
       Evidence: {required: true, pattern: 'Owner direction|E\d{3} §\d+(, E\d{3} §\d+)*'}
+      Status: {required: true, values: [Established, Proposed, Assumed, Unresolved, Evidence gap]}
   matrix:
     files: [spec/traceability-matrix.md]
-    table: [Requirement, Positions]
+    table: [Requirement, Positions, Assumptions, Decision areas, Open questions, Conflict/gap]
     references:
       - {field: Requirement, to: [requirements]}
       - {field: Positions, to: [positions], separator: ",", none: ["—"]}
@@ -47,16 +48,32 @@ sets:
 coverage:
   - {every: requirements, in: matrix, field: Requirement}
   - {every: positions, in: matrix, field: Positions}
+  # A requirement with no source must name the owner's working position.
+  - every: requirements
+    in: matrix
+    field: Requirement
+    with: Positions
+    where: {field: Evidence, values: [Owner direction]}
 registered_files:
-  - {files: [ideation/*.md], exclude: [ideation/README.md], in: evidence, field: Source}
+  - {files: [ideation/*], exclude: [ideation/README.md, ideation/.gitkeep], in: evidence, field: Source}
 numbered_sections:
   - set: evidence
     field: Source
     heading: '#{1,2} \**(\d+)\. '
     citation: '\b(?P<id>E\d{3}) §(?P<section>\d+)'
-    files: [README.md, ideation/README.md, "docs/**/*.md", "spec/**/*.md", "profiles/**/*.md", "examples/**/*.md"]
+    marker: '§'
+    files: &documents [README.md, ideation/README.md, "docs/**/*.md", "spec/**/*.md", "profiles/**/*.md", "examples/**/*.md"]
 mentions:
-  - files: [README.md, ideation/README.md, "docs/**/*.md", "spec/**/*.md", "profiles/**/*.md", "examples/**/*.md"]
+  - files: *documents
     sets: [requirements, positions, decision_areas, assumptions, questions, gaps, evidence]
+accepted_warnings:
+  - &repeat
+    code: ambiguous-section
+    where: spec/requirements.md
+    text: E010 has 2 sections numbered 5
+    reason: Sources are kept as written; the evidence register lists repeated numbers.
+  - {<<: *repeat, text: E010 has 2 sections numbered 6}
+  - {<<: *repeat, text: E002 has 2 sections numbered 6}
+  - {<<: *repeat, where: profiles/texas.md, text: E010 has 2 sections numbered 6}
 links:
-  files: [README.md, ideation/README.md, "docs/**/*.md", "spec/**/*.md", "profiles/**/*.md", "examples/**/*.md"]
+  files: *documents

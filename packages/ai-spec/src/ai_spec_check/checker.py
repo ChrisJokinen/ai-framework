@@ -13,6 +13,7 @@ from urllib.parse import unquote
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry
 
+from . import __version__
 from .readers import heading_anchors, parse_json, parse_tables, parse_yaml, prose_lines
 
 SCHEMAS = {
@@ -20,7 +21,10 @@ SCHEMAS = {
     "knowledge-record": "domain/knowledge-record.schema.json",
     "change-contract": "semantic/change-contract.schema.json",
 }
+CONFIG_VERSIONS = ("0.1",)
 CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
+
+CODE_SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 
 FORMATS = FormatChecker(formats=["date"])
 
@@ -61,6 +65,7 @@ class Record:
 class Report:
     errors: set[Finding] = field(default_factory=set)
     warnings: set[Finding] = field(default_factory=set)
+    accepted: dict[Finding, str] = field(default_factory=dict)  # finding -> reason
     summary: list[str] = field(default_factory=list)
 
 
@@ -111,7 +116,8 @@ class Checker:
         self.report = Report()
         self.records: dict[str, list[Record]] = {}
         self.ids: dict[str, dict[str, Record]] = {name: {} for name in self.sets}
-        self.referenced: dict[tuple[str, str], set[str]] = {}
+        # (set, field) -> ID -> positions of the records that name it
+        self.referenced: dict[tuple[str, str], dict[str, set[int]]] = {}
         self.cited_files: dict[tuple[str, str], set[Path]] = {}
         self.texts: dict[Path, str | None] = {}
         self.anchors: dict[Path, set[str]] = {}
@@ -146,7 +152,8 @@ class Checker:
                 known(name, "mentions")
         for item in self.config.get("coverage", []):
             known(item["every"], "coverage")
-            declared(item["in"], "references", item["field"], "coverage")
+            for name in [item["field"]] + ([item["with"]] if "with" in item else []):
+                declared(item["in"], "references", name, "coverage")
         for item in self.config.get("registered_files", []):
             declared(item["in"], "paths", item["field"], "registered_files")
         for item in self.config.get("numbered_sections", []):
@@ -154,8 +161,9 @@ class Checker:
             declared(item["set"], "paths", item["field"], "numbered_sections")
             if re.compile(item["heading"]).groups != 1:
                 raise ConfigError("numbered_sections.heading needs exactly one group, the number")
-            if set(re.compile(item["citation"]).groupindex) != {"id", "section"}:
-                raise ConfigError("numbered_sections.citation needs groups named id and section")
+            groups = set(re.compile(item["citation"]).groupindex)
+            if groups - {"occurrence"} != {"id", "section"}:
+                raise ConfigError("numbered_sections.citation needs groups named id and section, and optionally occurrence")
 
     def schema(self, name: str) -> dict:
         if name in SCHEMAS:
@@ -253,10 +261,16 @@ class Checker:
             else:
                 self.ids[name][identifier] = record
 
-    def items(self, name: str, spec: dict, kind: str) -> Iterator[tuple[Record, Any]]:
+    def unused(self, where: str, field_name: str) -> None:
+        self.error(
+            where, "field-never-used",
+            f"no record has '{field_name}', so it was not checked; fix the name or mark it optional",
+        )
+
+    def items(self, name: str, spec: dict, kind: str) -> Iterator[tuple[int, Record, Any]]:
         """Yield each value of a configured field, split when a separator is set."""
         present = False
-        for record in self.records[name]:
+        for position, record in enumerate(self.records[name]):
             for value in select(record.data, spec["field"].split(".")):
                 present = True
                 if kind == "paths":
@@ -268,9 +282,9 @@ class Checker:
                     for part in parts:
                         part = part.strip() if isinstance(part, str) else part
                         if part not in spec.get("none", []):
-                            yield record, part
-        if self.records[name] and not present:
-            self.warn(f"sets.{name}", "field-never-used", f"no record has '{spec['field']}'; is it misspelled?")
+                            yield position, record, part
+        if self.records[name] and not present and not spec.get("optional"):
+            self.unused(f"sets.{name}", spec["field"])
 
     def locators(self, value: Any) -> Iterator[Any]:
         """Like leaves, but joins {path, locator: '#heading'} into one locator."""
@@ -288,8 +302,11 @@ class Checker:
 
     def check_fields(self, name: str, spec: dict) -> None:
         for field_name, rule in spec.get("fields", {}).items():
+            present = False
             for record in self.records[name]:
-                values = [v for found in select(record.data, field_name.split(".")) for v in leaves(found)]
+                matches = list(select(record.data, field_name.split(".")))
+                present = present or bool(matches)
+                values = [v for found in matches for v in leaves(found)]
                 values = [v for v in values if not (isinstance(v, str) and not v.strip())]
                 if not values and rule.get("required"):
                     self.error(record.where, "missing-field", f"'{field_name}' is required")
@@ -298,16 +315,18 @@ class Checker:
                         self.error(record.where, "bad-value", f"'{field_name}' is {value!r}, not one of {rule['values']}")
                     if "pattern" in rule and not re.fullmatch(rule["pattern"], str(value)):
                         self.error(record.where, "bad-value", f"'{field_name}' {value!r} does not match {rule['pattern']}")
+            if self.records[name] and not present and not (rule.get("required") or rule.get("optional")):
+                self.unused(f"sets.{name}", field_name)
 
     def check_references(self, name: str, spec: dict) -> int:
         count = 0
         for reference in spec.get("references", []):
             targets = reference["to"]
-            seen = self.referenced.setdefault((name, reference["field"]), set())
-            for record, value in self.items(name, reference, "references"):
+            seen = self.referenced.setdefault((name, reference["field"]), {})
+            for position, record, value in self.items(name, reference, "references"):
                 count += 1
                 if any(isinstance(value, str) and value in self.ids[target] for target in targets):
-                    seen.add(value)
+                    seen.setdefault(value, set()).add(position)
                 else:
                     self.error(
                         record.where, "unknown-id",
@@ -344,7 +363,7 @@ class Checker:
         for item in spec.get("paths", []):
             files = self.cited_files.setdefault((name, item["field"]), set())
             base = self.root / item.get("base", ".")
-            for record, value in self.items(name, item, "paths"):
+            for _, record, value in self.items(name, item, "paths"):
                 count += 1
                 if not isinstance(value, str) or not value or value.startswith("#"):
                     self.error(record.where, "missing-file", f"'{item['field']}' value {value!r} is not a path")
@@ -380,16 +399,37 @@ class Checker:
             total = 0
             for path in self.files(item, "numbered_sections"):
                 for number, line in enumerate((self.text(path) or "").splitlines(), 1):
-                    for match in re.finditer(item["citation"], line):
+                    where = f"{self.name(path)}:{number}"
+                    matches = list(re.finditer(item["citation"], line))
+                    self.check_markers(where, line, item.get("marker"), matches)
+                    for match in matches:
                         total += 1
-                        where, cited, section = f"{self.name(path)}:{number}", match["id"], match["section"]
+                        cited, section = match["id"], match["section"]
+                        occurrence = match.groupdict().get("occurrence")
                         if cited not in sections:
                             self.error(where, "unknown-id", f"{cited} is not defined")
                         elif not sections[cited][section]:
                             self.error(where, "missing-section", f"{cited} has no section {section}")
+                        elif occurrence:
+                            if not 1 <= int(occurrence) <= sections[cited][section]:
+                                self.error(
+                                    where, "missing-section",
+                                    f"{cited} has {sections[cited][section]} sections numbered {section}, not {occurrence}",
+                                )
                         elif sections[cited][section] > 1:
                             self.warn(where, "ambiguous-section", f"{cited} has {sections[cited][section]} sections numbered {section}")
             self.report.summary.append(f"numbered sections: {total} citations")
+
+    def check_markers(self, where: str, line: str, marker: str | None, citations: list[re.Match]) -> None:
+        """Report a marker such as '§' that no citation covers, except in code spans."""
+        if not marker:
+            return
+        read = [match.span() for match in citations]
+        read += [match.span() for match in CODE_SPAN.finditer(line)]
+        for match in re.finditer(re.escape(marker), line):
+            if not any(start <= match.start() < end for start, end in read):
+                text = line[max(0, match.start() - 12):match.end() + 8].strip()
+                self.error(where, "unread-citation", f"'{marker}' in '{text}' is not a complete citation, so it was not checked")
 
     # --- documents ---------------------------------------------------------
 
@@ -413,7 +453,7 @@ class Checker:
         total = 0
         for path in self.files(self.config["links"], "links"):
             for number, line in prose_lines(self.text(path) or ""):
-                line = re.sub(r"(`+)(?!`).*?(?<!`)\1(?!`)", "", line)
+                line = CODE_SPAN.sub("", line)
                 targets = re.findall(r"\]\(\s*(?:<([^>]*)>|([^\s)]+))", line)
                 targets += re.findall(r"^ {0,3}\[[^\]]+\]:\s*(?:<([^>]*)>|(\S+))", line)
                 for bracketed, plain in targets:
@@ -428,17 +468,43 @@ class Checker:
     def check_coverage(self) -> None:
         for item in self.config.get("coverage", []):
             covered = self.referenced[(item["in"], item["field"])]
-            condition = item.get("where")
+            condition, extra = item.get("where"), item.get("with")
+            filled = {p for ps in self.referenced[(item["in"], extra)].values() for p in ps} if extra else set()
             needed = 0
+            present = not (condition and self.ids[item["every"]])
             for identifier, record in self.ids[item["every"]].items():
                 if condition:
-                    values = [v for f in select(record.data, condition["field"].split(".")) for v in leaves(f)]
+                    matches = list(select(record.data, condition["field"].split(".")))
+                    present = present or bool(matches)
+                    values = [v for found in matches for v in leaves(found)]
                     if not set(map(str, values)) & set(condition["values"]):
                         continue
                 needed += 1
                 if identifier not in covered:
                     self.error(record.where, "not-covered", f"{identifier} is not in '{item['field']}' of {item['in']}")
+                elif extra and not covered[identifier] & filled:
+                    self.error(record.where, "not-covered", f"{identifier} has no valid '{extra}' in {item['in']}")
+            if not present:
+                self.unused("coverage", condition["field"])
             self.report.summary.append(f"coverage: {needed} {item['every']} checked against {item['in']}")
+
+    def accept_warnings(self) -> None:
+        """Move expected warnings aside, but only while exactly the expected number match."""
+        for item in self.config.get("accepted_warnings", []):
+            matches = {
+                f for f in self.report.warnings
+                if f.code == item["code"] and item["text"] in f.message
+                and re.match(re.escape(item["where"]) + r"(?=[: ]|$)", f.where)
+            }
+            expected = item.get("count", 1)
+            if len(matches) < expected:
+                self.warn(
+                    item["where"], "stale-acceptance",
+                    f"accepts {expected} {item['code']} warnings with '{item['text']}', but there are {len(matches)}",
+                )
+            elif len(matches) == expected:
+                self.report.warnings -= matches
+                self.report.accepted.update({finding: item["reason"] for finding in matches})
 
     # --- run ---------------------------------------------------------------
 
@@ -467,6 +533,7 @@ class Checker:
         self.check_mentions()
         self.check_links()
         self.check_coverage()
+        self.accept_warnings()
         return self.report
 
 
@@ -476,6 +543,12 @@ def load_config(path: Path) -> dict:
         config = parse_json(text) if path.suffix.lower() == ".json" else parse_yaml(text)
     except (OSError, ValueError) as exc:
         raise ConfigError(f"{path}: {exc}") from exc
+    version = config.get("version") if isinstance(config, dict) else None
+    if version is not None and version not in CONFIG_VERSIONS:
+        raise ConfigError(
+            f"{path}: configuration version {version!r} is not supported; "
+            f"ai-spec-check {__version__} reads {', '.join(CONFIG_VERSIONS)}"
+        )
     problems = schema_errors(bundled_schema(CONFIG_SCHEMA), config)
     if problems:
         raise ConfigError(f"{path} is not a valid configuration:\n  " + "\n  ".join(problems))
