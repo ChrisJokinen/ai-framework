@@ -3227,6 +3227,83 @@
           }
         }
       }
+    },
+    {
+      "name": "superseded record with a malformed id",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": [\"R-1\"], \"status\": \"proposed\", \"title\": \"T\", \"payload\": {}, \"lifecycle\": \"superseded\"}]"
+      },
+      "errors": [
+        [
+          "bad-id",
+          "spec/items.json [0]"
+        ],
+        [
+          "schema",
+          "spec/items.json [0]"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "R-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "unsupported format in a later set is not interpreted",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"T\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"N-1\"}], \"version\": \"1\", \"lifecycle\": \"approved\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"T\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"N-2\"}]}, {\"kind\": \"rule\", \"id\": \"R-3\", \"status\": \"proposed\", \"title\": \"T\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"N-3\"}]}]",
+        "spec/newer.json": "[{\"kind\": \"rule\", \"id\": \"N-1\", \"status\": \"proposed\", \"title\": \"T\", \"payload\": {}, \"schema_version\": \"9.9\", \"version\": \"1\", \"lifecycle\": \"approved\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}, {\"kind\": \"rule\", \"id\": \"N-2\", \"status\": \"proposed\", \"title\": \"T\", \"payload\": {}, \"schema_version\": \"9.9\", \"lifecycle\": \"withdrawn\", \"lifecycle_reason\": \"r\"}, {\"kind\": \"feature\", \"id\": \"N-3\", \"status\": \"proposed\", \"title\": \"T\", \"payload\": {}, \"schema_version\": \"9.9\"}]"
+      },
+      "errors": [
+        [
+          "unsupported-version",
+          "spec/newer.json N-1"
+        ],
+        [
+          "unsupported-version",
+          "spec/newer.json N-2"
+        ],
+        [
+          "unsupported-version",
+          "spec/newer.json N-3"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "a_items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "R-\\d+"
+            },
+            "schema": "document-envelope"
+          },
+          "b_newer": {
+            "files": [
+              "spec/newer.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "N-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
     }
   ]
 }

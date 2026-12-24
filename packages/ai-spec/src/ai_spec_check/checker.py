@@ -530,6 +530,8 @@ class Checker:
         if allowed is ANY:
             return
         home = self.set_of(identifier)
+        if not self.ids[home][identifier].readable:
+            return
         found = self.ids[home][identifier].data
         schema = self.sets[home].get("schema")
         if schema == "document-envelope":
@@ -584,7 +586,8 @@ class Checker:
         replaced = {target for targets in self.links["supersedes"].values() for target in targets}
         for name in sets:
             for record in self.records[name]:
-                if record.data.get("lifecycle") == "superseded" and record.data.get("id") not in replaced:
+                own = record.data.get("id")
+                if record.data.get("lifecycle") == "superseded" and isinstance(own, str) and own not in replaced:
                     self.warn(record.where, "not-replaced", "is superseded, but no record supersedes it")
 
     def check_link_evidence(self, where: str, evidence: Any) -> None:
@@ -859,9 +862,10 @@ class Checker:
             self.records[name] = self.load_set(name, spec)
             if "id" in spec:
                 self.register(name, spec["id"])
-        for name, spec in self.sets.items():
+        for name, spec in self.sets.items():  # before any links, which must know what is readable
             if "schema" in spec:
                 self.check_schema(name, spec)
+        for name, spec in self.sets.items():
             self.check_fields(name, spec)
             references, paths = self.check_references(name, spec), self.check_paths(name, spec)
             self.report.summary.append(f"{name}: {len(self.records[name])} records, {references} references, {paths} paths")
