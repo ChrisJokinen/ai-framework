@@ -2792,6 +2792,126 @@
           }
         }
       }
+    },
+    {
+      "name": "older format that breaks a rule only the checker knows",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"schema_version\": \"0.3\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"notes.md\", \"summary\": \"s\", \"revision\": \"abc\"}]}]"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/knowledge.json K-1"
+        ],
+        [
+          "older-format",
+          "spec/knowledge.json K-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "older format with a link that the checker rejects",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"0.3\", \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-1\"}]}]"
+      },
+      "errors": [
+        [
+          "self-link",
+          "spec/items.json X-1"
+        ],
+        [
+          "older-format",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "unsupported format is not checked against configured fields either",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"9.9\", \"owner\": \"nobody\", \"uses\": \"X-9\", \"file\": \"gone.md\", \"uses_version\": \"1\"}]"
+      },
+      "errors": [
+        [
+          "unsupported-version",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope",
+            "fields": {
+              "owner": {
+                "values": [
+                  "team"
+                ]
+              },
+              "due": {
+                "required": true
+              },
+              "other": {
+                "values": [
+                  "a"
+                ]
+              }
+            },
+            "references": [
+              {
+                "field": "uses",
+                "to": [
+                  "items"
+                ]
+              }
+            ],
+            "paths": [
+              {
+                "field": "file"
+              },
+              {
+                "field": "absent"
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }

@@ -122,18 +122,21 @@ class ReleasedFormatTests(unittest.TestCase):
                 self.assertIn(f"version {FORMAT_VERSION}.", load(SCHEMAS[name])["$comment"])
 
     def test_this_release_is_stored(self):
-        self.assertIn(f"v{__version__}", self.RELEASED, "run python3 tests/store_release.py")
+        project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        version = re.search(r'^version = "(.+)"', project, re.M)[1]
+        self.assertEqual(version, __version__, "pyproject.toml and ai_spec_check/__init__.py differ")
+        self.assertIn(f"v{version}", self.RELEASED, "run python3 tests/store_release.py")
 
     def test_the_checker_knows_every_released_format(self):
         formats = {release["format_version"] for release in self.RELEASED.values()}
         self.assertEqual(formats - {FORMAT_VERSION}, set(OLDER_FORMATS))
 
     def test_a_changed_schema_has_a_new_version(self):
-        latest = self.RELEASED[f"v{__version__}"]
-        if latest["format_version"] == FORMAT_VERSION:
-            for name in self.RECORDS:
-                with self.subTest(name):
-                    self.assertEqual(meaning(load(SCHEMAS[name])), meaning(latest["schemas"][name]))
+        """Compare with every release of this format: the newest was stored from the current schemas."""
+        for release, content in self.RELEASED.items():
+            for name in self.RECORDS if content["format_version"] == FORMAT_VERSION else []:
+                with self.subTest(f"{release} {name}"):
+                    self.assertEqual(meaning(load(SCHEMAS[name])), meaning(content["schemas"][name]))
 
     def test_released_samples_fit_their_own_format(self):
         for release, content in self.RELEASED.items():

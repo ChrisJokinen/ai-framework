@@ -30,15 +30,15 @@ version itself was unclear:
    | --- | --- |
    | None, or the current version | Checked |
    | An older released version, and the record fits the current format | Accepted |
-   | An older released version, and the record does not fit | The usual errors, plus one that names both versions and where to find the changes |
+   | An older released version, and the record does not fit or breaks a rule for links or evidence | The usual errors, plus one that names both versions and where to find the changes |
    | Any other version | Error; the record may come from a newer tool, so its contents are not checked |
 
 4. **Every released format is kept as a test.** The repository stores each release's schemas and its
    valid sample records. For each sample, a test requires one of two things: it still passes, or a
    listed fix makes it pass. A change that breaks an old sample therefore cannot be merged until
    someone writes down the fix.
-5. **A changed schema needs a new version.** A test compares each schema with the latest released
-   copy and fails if it differs while the version is the same.
+5. **A changed schema needs a new version.** A test compares each schema with every released copy
+   of the same version and fails if they differ.
 6. **Records are never rewritten automatically.** The checker says what to change, and a person
    changes it.
 

@@ -80,8 +80,8 @@ otherwise switch its check off. If the field really can be absent everywhere, ad
 With `document-envelope`, `knowledge-record`, or `change-contract`, a record's `schema_version` is
 checked too:
 
-- **`older-format`:** the record is written for an earlier version and no longer fits. The message
-  links to the list of changes.
+- **`older-format`:** the record is written for an earlier version and has problems that a format
+  change may explain. The message links to the list of changes.
 - **`unsupported-version`:** this release does not know the version, so the record's contents were not
   checked. Upgrade the checker or correct the version.
 
