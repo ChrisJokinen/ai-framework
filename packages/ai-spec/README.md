@@ -75,6 +75,18 @@ A configured field that appears in no record is a problem, because a misspelled 
 otherwise switch its check off. If the field really can be absent everywhere, add
 `optional: true`.
 
+### Format versions
+
+With `document-envelope`, `knowledge-record`, or `change-contract`, a record's `schema_version` is
+checked too:
+
+- **`older-format`:** the record is written for an earlier version and no longer fits. The message
+  links to the list of changes.
+- **`unsupported-version`:** this release does not know the version, so the record's contents were not
+  checked. Upgrade the checker or correct the version.
+
+A record without `schema_version` is checked against the current format.
+
 ### Relationships
 
 If a set uses `schema: document-envelope`, its `relationships` are checked without further
@@ -153,7 +165,7 @@ match citations, such as a field pattern, update them too.
 
 ### Versions
 
-`version` is the configuration format, not the tool. It changes only when existing
+`version` in the configuration is the configuration format, not the tool or the record format. It changes only when existing
 configurations would stop working. An unsupported version stops the check with exit code 2 and
 a message naming the versions this release reads. Before 1.0, pin the release or commit you
 install in CI.

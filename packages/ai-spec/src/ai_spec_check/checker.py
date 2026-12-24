@@ -22,6 +22,9 @@ SCHEMAS = {
     "knowledge-record": "domain/knowledge-record.schema.json",
     "change-contract": "semantic/change-contract.schema.json",
 }
+FORMAT_VERSION = "0.4"  # of the record schemas; see ADR-018 for when it changes
+OLDER_FORMATS = ("0.2", "0.3")  # released before it, oldest first
+CHANGES = f"https://github.com/ChrisJokinen/ai-framework/blob/v{__version__}/schemas/README.md"
 CONFIG_VERSIONS = ("0.1",)
 CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
 
@@ -86,6 +89,7 @@ class Record:
     where: str
     path: str
     data: dict[str, Any]
+    readable: bool = True  # False if written for a format this release does not know
 
 
 @dataclass
@@ -418,6 +422,32 @@ class Checker:
             states = "states no version" if current is None else f"is now version {current}"
             self.warn(where, "version-mismatch", f"names {identifier} version {version[1:]}, but {identifier} {states}")
 
+    def check_schema(self, name: str, spec: dict) -> None:
+        schema = self.schema(spec["schema"])
+        for record in self.records[name]:
+            version = record.data.get("schema_version") if spec["schema"] in SCHEMAS else None
+            if isinstance(version, str) and re.fullmatch(r"\d+\.\d+", version):
+                record.readable = version in (*OLDER_FORMATS, FORMAT_VERSION)
+            if not record.readable:
+                self.error(
+                    record.where, "unsupported-version",
+                    f"is written for format {version}, so its contents were not checked; "
+                    f"ai-spec-check {__version__} reads {', '.join([*OLDER_FORMATS, FORMAT_VERSION])}",
+                )
+                continue
+            try:
+                found = schema_errors(schema, record.data)
+            except Exception as exc:  # such as a $ref that cannot be resolved
+                raise ConfigError(f"schema {spec['schema']} cannot be used: {exc}") from exc
+            for message in found:
+                self.error(record.where, "schema", message)
+            if found and version in OLDER_FORMATS:
+                self.error(
+                    record.where, "older-format",
+                    f"is written for format {version}, and the format is now {FORMAT_VERSION}; "
+                    f"see what changed at {CHANGES}",
+                )
+
     # --- relationships -----------------------------------------------------
 
     def check_relationships(self, name: str, spec: dict) -> int:
@@ -426,7 +456,7 @@ class Checker:
         # A configured reference already checks that the target exists.
         configured = field_name in [item["field"] for item in spec.get("references", [])]
         count = 0
-        for record in self.records[name]:
+        for record in filter(lambda record: record.readable, self.records[name]):
             seen: set[tuple[str, str]] = set()
             relationships = record.data.get("relationships")
             for link in relationships if isinstance(relationships, list) else []:
@@ -515,7 +545,7 @@ class Checker:
         paths = [item["field"] for item in spec.get("paths", [])]
         references = [item["field"] for item in spec.get("references", [])]
         count = external = 0
-        for record in self.records[name]:
+        for record in filter(lambda record: record.readable, self.records[name]):
             evidence = record.data.get("evidence")
             for item in evidence if isinstance(evidence, list) else []:
                 source = item.get("source") if isinstance(item, dict) else None
@@ -777,14 +807,7 @@ class Checker:
                 self.register(name, spec["id"])
         for name, spec in self.sets.items():
             if "schema" in spec:
-                schema = self.schema(spec["schema"])
-                for record in self.records[name]:
-                    try:
-                        found = schema_errors(schema, record.data)
-                    except Exception as exc:  # such as a $ref that cannot be resolved
-                        raise ConfigError(f"schema {spec['schema']} cannot be used: {exc}") from exc
-                    for message in found:
-                        self.error(record.where, "schema", message)
+                self.check_schema(name, spec)
             self.check_fields(name, spec)
             references, paths = self.check_references(name, spec), self.check_paths(name, spec)
             self.report.summary.append(f"{name}: {len(self.records[name])} records, {references} references, {paths} paths")

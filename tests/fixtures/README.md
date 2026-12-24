@@ -13,6 +13,17 @@ field. Because the base is valid, the change must be what causes the rejection.
 so an extra finding fails the test too. `config_change` merges changes into the configuration,
 replacing lists whole.
 
+## Released formats
+
+`released/` holds one file for each release, with its schemas and valid sample records. These files
+never change. The contract tests require each sample to fit the current schemas, or to have a fix in
+`released/fixes.json` that makes it fit.
+
+- **If your schema change breaks a sample**, add the fix there and describe it in
+  [`schemas/README.md`](../../schemas/README.md).
+- **If you are preparing a release**, set the new version first, then run
+  `python3 tests/store_release.py`. The tests fail until the release is stored.
+
 ## Mapped records
 
 `mapped/` shows records from two real projects expressed in the framework schemas. Neither

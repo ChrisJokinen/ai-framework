@@ -13,7 +13,7 @@
       "preserves": "Each host community must have a panel that may veto any proposed placement for a written reason, except on race, religion, disability, or another protected trait; the person remains in the program.",
       "source_text": "| SS-RGT-009 | Each host community must have a panel that may veto any proposed placement for a written reason, except on race, religion, disability, or another protected trait; the person remains in the program. | Owner direction | Proposed |",
       "record": {
-        "schema_version": "0.2",
+        "schema_version": "0.4",
         "kind": "requirement",
         "id": "SS-RGT-009",
         "status": "proposed",
@@ -44,7 +44,7 @@
       "preserves": "Every site will operate on a voluntary, non-coercive model.",
       "source_text": "| A001 | Every site will operate on a voluntary, non-coercive model. | Approved charter and participant terms |",
       "record": {
-        "schema_version": "0.2",
+        "schema_version": "0.4",
         "id": "A001",
         "subject": "Every site will operate on a voluntary, non-coercive model.",
         "classification": "uncertain",
@@ -57,7 +57,7 @@
       "preserves": "Who must report suspected abuse in each state, to whom, and by when, and which roles need background checks?",
       "source_text": "| Q036 | Who must report suspected abuse in each state, to whom, and by when, and which roles need background checks? | Open | — | State counsel | Safeguarding |",
       "record": {
-        "schema_version": "0.2",
+        "schema_version": "0.4",
         "id": "Q036",
         "subject": "Abuse reporting and background checks",
         "classification": "unknown",
@@ -71,7 +71,7 @@
       "preserves": "From day one, two people approve spending above $5,000 and the board approves spending above $25,000. The board reviews these amounts with the first budget. Any insider deal needs board approval without the insider voting.",
       "source_text": "| P025 | From day one, two people approve spending above $5,000 and the board approves spending above $25,000. The board reviews these amounts with the first budget. Any insider deal needs board approval without the insider voting. | D005 | Q024 |",
       "record": {
-        "schema_version": "0.2",
+        "schema_version": "0.4",
         "id": "P025",
         "subject": "Spending thresholds",
         "classification": "uncertain",
@@ -90,7 +90,7 @@
       "preserves": "Limits may be too tight or too loose at first.",
       "source_text": "| G018 | P025 sets dollar limits before any operator has a budget. E021 §20 says thresholds should follow the first budget. | Limits may be too tight or too loose at first. | The board reviews them when it approves the first budget. |",
       "record": {
-        "schema_version": "0.2",
+        "schema_version": "0.4",
         "id": "G018",
         "subject": "Spending thresholds",
         "classification": "uncertain",

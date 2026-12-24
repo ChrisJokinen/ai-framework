@@ -18,7 +18,7 @@
       "pattern": "^[A-Za-z0-9_]+([.+-][A-Za-z0-9_]+)*$(?!\\n)"
     },
     "schemaVersion": {
-      "$comment": "The schema version the record was written against. Optional while the schemas are provisional.",
+      "$comment": "The format version the record was written for, the same for every kind of record (ADR-018). Optional while the format is provisional.",
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+$"
     },

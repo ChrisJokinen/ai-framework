@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/semantic/change-contract.schema.json",
   "title": "Semantic Change Contract",
-  "$comment": "Provisional schema, version 0.2. Shape for semantic change analysis outputs. Field semantics are intentionally not final.",
+  "$comment": "Provisional schema, version 0.4. Shape for semantic change analysis outputs. Field semantics are intentionally not final.",
   "type": "object",
   "additionalProperties": false,
   "required": ["change", "summary_confidence"],
   "$defs": {
     "text": { "type": "string", "pattern": "\\S" },
     "schemaVersion": {
-      "$comment": "The schema version the record was written against. Optional while the schemas are provisional.",
+      "$comment": "The format version the record was written for, the same for every kind of record (ADR-018). Optional while the format is provisional.",
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+$"
     }

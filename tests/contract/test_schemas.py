@@ -8,6 +8,7 @@ Run from the repository root:
 import copy
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -15,6 +16,11 @@ import yaml
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "packages/ai-spec/src"))
+
+from ai_spec_check import __version__  # noqa: E402
+from ai_spec_check.checker import FORMAT_VERSION, OLDER_FORMATS  # noqa: E402
+
 FIXTURES = ROOT / "tests" / "fixtures"
 SCHEMAS = {
     "document-envelope": ROOT / "schemas/ai-spec/document-envelope.schema.json",
@@ -29,9 +35,10 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def errors(schema_name, record):
+def errors(schema, record):
+    """Validate against a schema, or the current one with this name."""
     validator = Draft202012Validator(
-        load(SCHEMAS[schema_name]), format_checker=Draft202012Validator.FORMAT_CHECKER
+        load(SCHEMAS[schema]) if isinstance(schema, str) else schema, format_checker=Draft202012Validator.FORMAT_CHECKER
     )
     return [f"{e.json_path}: {e.message}" for e in validator.iter_errors(record)]
 
@@ -94,6 +101,60 @@ class CaseTests(unittest.TestCase):
                     base = valid[case["base"]]
                     self.assertEqual(errors(name, base), [])
                     self.assertNotEqual(errors(name, patched(base, case["change"])), [])
+
+
+def meaning(schema):
+    """The schema without its explanatory text."""
+    if isinstance(schema, dict):
+        return {k: meaning(v) for k, v in schema.items() if not (k in ("$comment", "description") and isinstance(v, str))}
+    return [meaning(item) for item in schema] if isinstance(schema, list) else schema
+
+
+class ReleasedFormatTests(unittest.TestCase):
+    """ADR-018: a change that breaks released records comes with a new version and a written fix."""
+
+    RELEASED = {path.stem: load(path) for path in sorted((FIXTURES / "released").glob("v*.json"))}
+    RECORDS = ("document-envelope", "knowledge-record", "change-contract")
+
+    def test_every_record_schema_states_the_format_version(self):
+        for name in self.RECORDS:
+            with self.subTest(name):
+                self.assertIn(f"version {FORMAT_VERSION}.", load(SCHEMAS[name])["$comment"])
+
+    def test_this_release_is_stored(self):
+        self.assertIn(f"v{__version__}", self.RELEASED, "run python3 tests/store_release.py")
+
+    def test_the_checker_knows_every_released_format(self):
+        formats = {release["format_version"] for release in self.RELEASED.values()}
+        self.assertEqual(formats - {FORMAT_VERSION}, set(OLDER_FORMATS))
+
+    def test_a_changed_schema_has_a_new_version(self):
+        latest = self.RELEASED[f"v{__version__}"]
+        if latest["format_version"] == FORMAT_VERSION:
+            for name in self.RECORDS:
+                with self.subTest(name):
+                    self.assertEqual(meaning(load(SCHEMAS[name])), meaning(latest["schemas"][name]))
+
+    def test_released_samples_fit_their_own_format(self):
+        for release, content in self.RELEASED.items():
+            for name, cases in content["samples"].items():
+                for case in cases:
+                    with self.subTest(f"{release} {name}: {case['name']}"):
+                        self.assertEqual(errors(content["schemas"][name], case["record"]), [])
+
+    def test_released_samples_still_fit_or_have_a_fix(self):
+        fixes = {(fix["schema"], fix["sample"]): fix for fix in load(FIXTURES / "released/fixes.json")}
+        used = set()
+        for release, content in self.RELEASED.items():
+            for name, cases in content["samples"].items():
+                for case in cases:
+                    with self.subTest(f"{release} {name}: {case['name']}"):
+                        found, key = errors(name, case["record"]), (name, case["name"])
+                        if found:
+                            self.assertIn(key, fixes, f"add a fix to released/fixes.json for: {found}")
+                            self.assertEqual(errors(name, patched(case["record"], fixes[key]["fix"])), [])
+                            used.add(key)
+        self.assertEqual(used, set(fixes), "every fix is still needed")
 
 
 class MappedRecordTests(unittest.TestCase):
