@@ -47,9 +47,9 @@ guide.
 
 ## What already follows this
 
-- All three record schemas state version 0.4, and `ai-spec-check` checks `schema_version` as described.
+- All three record schemas state the current version, and `ai-spec-check` checks `schema_version` as described.
 - [`tests/fixtures/released`](../../../tests/fixtures/README.md#released-formats) holds the schemas and
-  samples of `v0.1.0` and `v0.2.0`, with the fixes. The contract tests enforce points 4 and 5, and fail
+  samples of every release, with the fixes. The contract tests enforce points 4 and 5, and fail
   if a new release is not stored there.
 
 ## Alternatives

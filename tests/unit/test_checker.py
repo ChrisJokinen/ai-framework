@@ -94,6 +94,40 @@ class LinkTests(ProjectTestCase):
         self.assertEqual([code for code, _ in found], ["link-loop"] * 2)
 
 
+class CriteriaTests(ProjectTestCase):
+    """ADR-021: a criterion that nothing checks is counted, not reported as a problem."""
+
+    def summary(self, *records):
+        self.write({"items.json": json.dumps(records), "test.py": ""})
+        items = {"files": ["items.json"], "id": {"field": "id", "pattern": r"X-\d+"}, "schema": "document-envelope"}
+        report = check(self.root, {"version": "0.1", "sets": {"items": items}})
+        self.assertEqual((report.errors, report.warnings), (set(), set()))
+        return [line for line in report.summary if "criteria" in line]
+
+    def record(self, identifier, criteria, links=(), **fields):
+        record = {"kind": "feature", "id": identifier, "status": "implemented", "title": "t", "payload": {}, **fields}
+        if criteria:
+            record["criteria"] = [{"id": name, "statement": "Holds."} for name in criteria]
+        record["relationships"] = [
+            {"type": kind, "target": "./test.py", **({"criteria": names} if names else {})} for kind, names in links
+        ]
+        return record
+
+    def test_criteria_without_a_check_are_counted(self):
+        self.assertEqual(self.summary(self.record("X-1", ["AC-1", "AC-2"], [("verified_by", ["AC-1", "AC-2"])])),
+                         ["items: 2 criteria, 0 not linked to a check"])
+        # A link that names no criteria, or another type of link, does not count; nor does the same ID elsewhere.
+        self.assertEqual(self.summary(
+            self.record("X-1", ["AC-1", "AC-2"], [("verified_by", ["AC-1"]), ("implemented_by", ["AC-2"])]),
+            self.record("X-2", ["AC-1", "AC-2"], [("verified_by", None)]),
+        ), ["items: 4 criteria, 3 not linked to a check"])
+
+    def test_records_no_longer_in_use_are_not_counted(self):
+        old = self.record("X-1", ["AC-1"], lifecycle="withdrawn", lifecycle_reason="Not needed.")
+        self.assertEqual(self.summary(old), [])
+        self.assertEqual(self.summary(self.record("X-1", [])), [])
+
+
 class ConfigTests(ProjectTestCase):
     def test_unusable_configurations_are_refused(self):
         def unknown_set(c): c["mentions"][0]["sets"] = ["nope"]
@@ -229,6 +263,8 @@ class HistoryTests(ProjectTestCase):
             ("status", {"status": "implemented"}, []),
             ("links", {"relationships": [{"type": "implemented_by", "target": "spec/rules.json"}]}, []),
             ("format version", {"schema_version": "0.4"}, []),
+            ("a criterion", {"criteria": [{"id": "AC-1", "statement": "The format has a public description."}]}, edited),
+            ("links about a criterion", {"relationships": [{"type": "verified_by", "target": "spec/rules.json"}]}, []),
             ("withdrawn", {"lifecycle": "withdrawn", "lifecycle_reason": "Not needed."}, []),
             ("text, with a renewed approval", {**text, **renewed}, []),
             ("text, with only the approval's scope changed", {**text, "approval": {"scope": "Pilot."}}, edited),

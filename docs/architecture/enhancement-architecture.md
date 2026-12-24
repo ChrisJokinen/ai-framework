@@ -146,15 +146,8 @@ Agents may propose authority changes but must not apply them silently.
 
 ### Verification contract
 
-A contract should define:
-
-- Requirement or acceptance criterion.
-- Verification method.
-- Applicable source and specification revisions.
-- Preconditions.
-- Required evidence.
-- Pass, fail, blocked, and inconclusive behavior.
-- Human interpretation of requirement compliance.
+[ADR-021](adr/ADR-021-verification-contracts.md) defines criteria, `check` records, and the six result
+states.
 
 ### Verification execution record
 

@@ -21,10 +21,23 @@ approval really gave it.
 
 ## Versions
 
-All record schemas share one format version, now 0.4. Write it as `schema_version` in your records.
+All record schemas share one format version, now 0.5. Write it as `schema_version` in your records.
 The checker configuration has its own version. `ai-spec-check` accepts records written for an older
 version if they still fit, and otherwise points here. See
 [ADR-018](../docs/architecture/adr/ADR-018-format-versions-and-compatibility.md).
+
+## Changes in 0.5
+
+Not released yet. From [ADR-021](../docs/architecture/adr/ADR-021-verification-contracts.md), all on the
+envelope:
+
+- **`criteria`:** an optional list of what must be true, each with its own `id`.
+- **`criteria` on relationships:** which of the record's criteria the link is about.
+- **New kind `check`:** how something is verified. Its `payload` has required fields.
+- **`verified_by`:** may point to a `check` as well as a file.
+- **`target`:** may name one criterion, such as `FEATURE-046#AC-4`.
+
+Every record that fits 0.4 still fits. The knowledge record and change contract did not change.
 
 ## Changes in 0.4
 

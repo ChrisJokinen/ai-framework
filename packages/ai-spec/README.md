@@ -108,6 +108,21 @@ targets may be, and needs `paths: true` to allow files.
 A link to a record in your own format gives an `unchecked` warning if the type needs a certain kind
 of record, because the checker cannot tell what kind it is.
 
+### Criteria and checks
+
+A record in the same sets can list `criteria`, and a `verified_by` link can say which of them a file or
+`check` record covers. [ADR-021](../../docs/architecture/adr/ADR-021-verification-contracts.md) has the
+rules, and the [getting-started guide](../../docs/ai-spec/getting-started.md) has an example.
+
+| Code | Problem |
+| --- | --- |
+| `duplicate-criterion` | One record has two criteria with the same ID |
+| `unknown-criterion` | A link, or a reference such as `FEATURE-046#AC-9`, names a criterion that does not exist |
+
+The summary counts the criteria that no `verified_by` link names. That is not a problem, even with
+`--strict`. A link that does not say which criteria it covers does not count. Being linked to a check
+does not mean that the check ran or passed.
+
 ### Approval
 
 The same sets are checked for approvals that no longer hold, using the rules in

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/document-envelope.schema.json",
   "title": "AI Spec Document Envelope",
-  "$comment": "Provisional schema, version 0.4. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
+  "$comment": "Provisional schema, version 0.5. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
   "type": "object",
   "additionalProperties": false,
   "required": ["kind", "id", "status", "title", "payload"],
@@ -22,6 +22,50 @@
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+$"
     },
+    "textList": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } },
+    "criterion": {
+      "description": "One thing that must be true, as a statement or as given, when, and then (ADR-021).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "description": "Unique within this document and never reused in it. Elsewhere, write 'FEATURE-046#AC-4'.",
+          "$ref": "#/$defs/identifier"
+        },
+        "statement": { "$ref": "#/$defs/text" },
+        "given": { "$ref": "#/$defs/text" },
+        "when": { "$ref": "#/$defs/text" },
+        "then": { "$ref": "#/$defs/text" }
+      },
+      "if": { "required": ["statement"] },
+      "then": { "properties": { "given": false, "when": false, "then": false } },
+      "else": { "required": ["given", "when", "then"] }
+    },
+    "check": {
+      "description": "The payload of a 'check': how something is verified, and what a pass shows. Results are kept elsewhere (ADR-021).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "procedure", "passes_when", "required_evidence"],
+      "properties": {
+        "method": {
+          "description": "'test' runs something and compares the outcome; 'analysis' uses a tool to examine it without running it; 'review' has a person or agent read and judge it. Projects add their own as 'namespace:method'.",
+          "type": "string",
+          "anyOf": [{ "enum": ["test", "analysis", "review"] }, { "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9_-]*$" }]
+        },
+        "procedure": { "description": "The command or steps.", "$ref": "#/$defs/text" },
+        "passes_when": { "description": "What must be observed for a pass.", "$ref": "#/$defs/text" },
+        "required_evidence": {
+          "description": "What a result must keep, such as counts for each state.",
+          "$ref": "#/$defs/textList"
+        },
+        "preconditions": {
+          "description": "What must be in place before it can run.",
+          "$ref": "#/$defs/textList"
+        },
+        "limits": { "description": "What a pass does not show.", "$ref": "#/$defs/textList" }
+      }
+    },
     "dateOrTime": {
       "anyOf": [
         { "type": "string", "format": "date" },
@@ -38,7 +82,7 @@
         {
           "enum": [
             "project", "architecture", "feature", "requirement", "rule", "security-requirement",
-            "decision", "question", "assumption", "conflict"
+            "decision", "question", "assumption", "conflict", "check"
           ]
         },
         { "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9_-]*$" }
@@ -86,8 +130,14 @@
     "payload": {
       "type": "object",
       "description": "Document-specific content carried by the envelope.",
-      "$comment": "Intentionally unvalidated extension point until per-kind document payload schemas are defined.",
+      "$comment": "Intentionally unvalidated extension point until per-kind document payload schemas are defined. Only 'check' has one so far.",
       "additionalProperties": true
+    },
+    "criteria": {
+      "description": "What must be true for this document to be satisfied. Changing one is an edit to the document.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/criterion" }
     },
     "relationships": {
       "type": "array",
@@ -110,12 +160,19 @@
             ]
           },
           "target": {
-            "description": "A path if it contains '/', written './Makefile' for a file in the top folder. Otherwise a record ID, or 'project:ID' for a record in another project.",
+            "description": "A path if it contains '/', written './Makefile' for a file in the top folder. Otherwise a record ID, 'ID#criterion' for one of its criteria, or 'project:ID' for a record in another project.",
             "$ref": "#/$defs/text"
           },
           "target_version": {
             "description": "The version of the target this relationship relies on. When absent, whichever version is current.",
             "$ref": "#/$defs/text"
+          },
+          "criteria": {
+            "description": "The criteria of this document that the relationship is about. When absent, it does not say which.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/identifier" }
           },
           "confidence": {
             "description": "How sure the author is that the link holds. When absent, nothing is claimed.",
@@ -135,6 +192,10 @@
     }
   },
   "allOf": [
+    {
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "check" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/check" } } }
+    },
     {
       "if": { "required": ["lifecycle"], "properties": { "lifecycle": { "const": "approved" } } },
       "then": { "required": ["approval"] }

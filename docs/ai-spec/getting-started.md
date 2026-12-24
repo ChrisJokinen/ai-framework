@@ -53,7 +53,7 @@ your project documentation; this layout is not a framework standard.
 The examples below fit the provisional
 [document envelope](../../schemas/ai-spec/document-envelope.schema.json). The
 envelope checks the outer fields only: everything under `payload` is yours to
-define.
+define, except in a `check`.
 
 For example, a rule can point to the source paragraph instead of duplicating
 it:
@@ -78,16 +78,36 @@ id: FEATURE-001
 title: Add a settings export
 status: proposed
 lifecycle: draft
+criteria:
+  - id: AC-1
+    statement: Exported settings can be imported without losing supported fields.
 relationships:
   - type: constrained_by
     target: ARCH-001
-payload:
-  acceptance_criteria:
-    - Exported settings can be imported without losing supported fields.
-  verification:
-    - command: "<project test command>"
-      proves: "The exported settings round-trip successfully."
+  - type: verified_by
+    target: CHECK-001
+    criteria: [AC-1]
+payload: {}
 ```
+
+A check says how a criterion is verified and what a pass would show. If you only want to say where a
+test is, point `verified_by` at the file instead:
+
+```yaml
+kind: check
+id: CHECK-001
+title: Settings round trip
+status: proposed
+payload:
+  method: test
+  procedure: "<project test command>"
+  passes_when: Every supported field has the same value after export and import.
+  required_evidence: [Counts of passed, failed, and skipped tests]
+  limits: [Does not cover files edited by hand]
+```
+
+Elsewhere, write the criterion as `FEATURE-001#AC-1`. The link does not say that the check ran or
+passed. [ADR-021](../architecture/adr/ADR-021-verification-contracts.md) has the details.
 
 `status` says how far the work is implemented; `lifecycle` says what authority
 the document has. Moving to `lifecycle: approved` requires a `version` and an
@@ -149,9 +169,10 @@ has fields for each of these, and
 
 For each feature, identify acceptance criteria and the checks that provide
 evidence for them. After running verification, record the command, outcome,
-and any skipped or errored checks. Report pass, fail, skip, and error
-separately, and do not call the work verified if a required criterion has no
-passing evidence.
+and any skipped or errored checks. Report results separately as
+passed, failed, blocked, inconclusive, skipped, or errored, and do not call the work verified if a required criterion has no
+passing evidence. A pass is evidence that a requirement is met, not proof;
+someone still has to judge that.
 
 When possible, have someone other than the implementer review the result.
 Human review is an additional decision point, not a replacement for tests or

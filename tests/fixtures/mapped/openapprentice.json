@@ -8,9 +8,9 @@
     "BUSINESS-001 does not say whether it is implemented, so its status is 'unknown'.",
     "BUSINESS-001's 'confidence: authoritative' has no matching field; it is kept in payload.",
     "F-002's later 'note' is not carried over; under append-only records it would be a superseding record.",
-    "FEATURE-046 is an excerpt: its purpose, design, acceptance criteria, and scope are left out of the source text. So are the report's decisions and list of work done.",
-    "Nothing links an acceptance criterion to its test, so 'verified_by' names tests for the feature as a whole. It does not mean they ran or passed.",
-    "There is no schema for a verification report. It is an extension kind whose results sit in payload, which the schema does not check. AF-B09 and AF-B10 cover this.",
+    "FEATURE-046 is an excerpt: its purpose, design, and scope are left out of the source text. So are the report's decisions and list of work done.",
+    "The source does not say which test covers which acceptance criterion, so no 'verified_by' link names any 'criteria'. It does not mean they ran or passed.",
+    "There is no schema for a verification report. It is an extension kind whose results sit in payload, which the schema does not check. AF-B10 covers this.",
     "The envelope requires an implementation status, which a report does not have, so its status is 'unknown'.",
     "The report does not name the commit it tested, who ran it, or a reason for every skipped test.",
     "FEATURE-046 does not state a version. The format needs one for an approval, so '1' was assigned here."
@@ -22,7 +22,7 @@
       "source_text": "- id: BUSINESS-001\n  title: Evidence-based progression\n  severity: critical\n  statement: >\n    Progression depends on demonstrated competency, not on lesson completion or time spent alone. Students must not be forced through material they have already demonstrated they understand.\n  evidence:\n    - docs/PROJECT_CHARTER.md#operating-principles\n    - docs/PROJECT_CHARTER.md#learning-modes\n  confidence: authoritative\n",
       "unmapped": {},
       "record": {
-        "schema_version": "0.4",
+        "schema_version": "0.5",
         "kind": "rule",
         "id": "BUSINESS-001",
         "status": "unknown",
@@ -47,7 +47,7 @@
         "how": "Split into 'method', 'procedure', and 'observed_at'."
       },
       "record": {
-        "schema_version": "0.4",
+        "schema_version": "0.5",
         "id": "F-002",
         "subject": "Bundled Go curriculum",
         "classification": "known",
@@ -69,10 +69,10 @@
     {
       "schema": "document-envelope",
       "preserves": "PHP content package, layer 2: relationships and runnable examples",
-      "source_text": "# .ai-spec/features/FEATURE-046.yaml\nid: FEATURE-046\nname: \"PHP content package, layer 2: relationships and runnable examples\"\nstatus: implemented\napproval: approved\ncreated: \"2026-12-22\"\nwork_item: WORK-025\nreview: \"Decided by the developer on 2026-12-22: examples are both plain illustrations and demonstrations of surprising behavior; relationships and examples ship in one pull request (1b); each example is a standalone script whose expected output is written in it and checked in the sandbox (2a). Design approved by the developer on 2026-12-22.\"\napplicable_rules:\n  business: [BUSINESS-005, BUSINESS-008, BUSINESS-013]\n  security: [SECURITY-007, SECURITY-009]\n  architecture: [ARCH-005]\n# .ai-spec/traceability/matrix.yaml\nlinks:\n  - feature: FEATURE-046\n    code:\n      - content-packages/php/content-package.json\n      - content-packages/php/knowledge/php.json\n    tests:\n      - tests/unit/test_php_content_package.py\n      - plugins/php/tests/php_examples.py\n      - plugins/php/tests/test_php_examples.py\n      - plugins/php/tests/test_php_example_runs.py\n    status: implemented\n",
+      "source_text": "# .ai-spec/features/FEATURE-046.yaml\nid: FEATURE-046\nname: \"PHP content package, layer 2: relationships and runnable examples\"\nstatus: implemented\napproval: approved\ncreated: \"2026-12-22\"\nwork_item: WORK-025\nreview: \"Decided by the developer on 2026-12-22: examples are both plain illustrations and demonstrations of surprising behavior; relationships and examples ship in one pull request (1b); each example is a standalone script whose expected output is written in it and checked in the sandbox (2a). Design approved by the developer on 2026-12-22.\"\napplicable_rules:\n  business: [BUSINESS-005, BUSINESS-008, BUSINESS-013]\n  security: [SECURITY-007, SECURITY-009]\n  architecture: [ARCH-005]\nacceptance_criteria:\n  - id: AC-1\n    given: \"content-packages/php 0.2.0\"\n    when: \"apprentice content validate runs\"\n    then: \"it passes, the model validates against the language-knowledge schema, and CI runs it\"\n  - id: AC-2\n    given: \"each relationship\"\n    when: \"it is read\"\n    then: \"it is a documented technical dependency between two modeled entities, cites a php.net page, has an explanation, and lists only snapshots in which both entities are known\"\n  - id: AC-3\n    given: \"the PHP model\"\n    when: \"its examples are inspected\"\n    then: \"every entity has exactly one example for 8.5, licensed CC-BY-4.0 and owned by OpenApprentice contributors, ending in an // Output: comment, citing php-examples-8514 and an official php.net source, with verification status passed and a test reference to the sandbox test\"\n  - id: AC-4\n    given: \"the examples and the pinned PHP 8.5.14 image\"\n    when: \"the sandbox test runs them\"\n    then: \"every example prints exactly its // Output: comment, including any diagnostic it states and no other\"\n  - id: AC-5\n    given: \"the model's scope\"\n    when: \"completeness is reported\"\n    then: \"examples and behavioral verification are no longer not_started, and the notes state that examples verify what they show, not complete semantics\"\n  - id: AC-6\n    given: \"the review record\"\n    when: \"the developer reviews the layer\"\n    then: \"it lists every relationship with its evidence and every example by entity, in batches, and states what was not reviewed\"\n# .ai-spec/traceability/matrix.yaml\nlinks:\n  - feature: FEATURE-046\n    code:\n      - content-packages/php/content-package.json\n      - content-packages/php/knowledge/php.json\n    tests:\n      - tests/unit/test_php_content_package.py\n      - plugins/php/tests/php_examples.py\n      - plugins/php/tests/test_php_examples.py\n      - plugins/php/tests/test_php_example_runs.py\n    status: implemented\n",
       "unmapped": {},
       "record": {
-        "schema_version": "0.4",
+        "schema_version": "0.5",
         "kind": "feature",
         "id": "FEATURE-046",
         "version": "1",
@@ -89,6 +89,44 @@
           "created": "2026-12-22",
           "work_item": "WORK-025"
         },
+        "criteria": [
+          {
+            "id": "AC-1",
+            "given": "content-packages/php 0.2.0",
+            "when": "apprentice content validate runs",
+            "then": "it passes, the model validates against the language-knowledge schema, and CI runs it"
+          },
+          {
+            "id": "AC-2",
+            "given": "each relationship",
+            "when": "it is read",
+            "then": "it is a documented technical dependency between two modeled entities, cites a php.net page, has an explanation, and lists only snapshots in which both entities are known"
+          },
+          {
+            "id": "AC-3",
+            "given": "the PHP model",
+            "when": "its examples are inspected",
+            "then": "every entity has exactly one example for 8.5, licensed CC-BY-4.0 and owned by OpenApprentice contributors, ending in an // Output: comment, citing php-examples-8514 and an official php.net source, with verification status passed and a test reference to the sandbox test"
+          },
+          {
+            "id": "AC-4",
+            "given": "the examples and the pinned PHP 8.5.14 image",
+            "when": "the sandbox test runs them",
+            "then": "every example prints exactly its // Output: comment, including any diagnostic it states and no other"
+          },
+          {
+            "id": "AC-5",
+            "given": "the model's scope",
+            "when": "completeness is reported",
+            "then": "examples and behavioral verification are no longer not_started, and the notes state that examples verify what they show, not complete semantics"
+          },
+          {
+            "id": "AC-6",
+            "given": "the review record",
+            "when": "the developer reviews the layer",
+            "then": "it lists every relationship with its evidence and every example by entity, in batches, and states what was not reviewed"
+          }
+        ],
         "relationships": [
           {
             "type": "constrained_by",
@@ -147,7 +185,7 @@
       "source_text": "# .ai-spec/execution/current.yaml\nwork_025_php_content_layer2_session:\n  id: work-025-php-content-layer2-2026-12-22\n  branch: feature/work-025-php-relationships-examples\n  feature: FEATURE-046\n  status: done\n  verification: \"pytest -q: 1087 passed, 19 skipped in 564.03s after the review fixes (1080 before) (the new sandbox test skips locally, no runtime here); tests/unit/test_php_content_package.py 40 passed; all 65 examples passed in the pinned PHP 8.5.14 image through host Docker; apprentice content validate valid (php-content@0.2.0); ruff check and format clean (237 files); mypy clean (98 files); check_ai_spec.py and validate_repository.py pass; markdownlint 0 errors; lychee --offline OK.\"\n",
       "unmapped": {},
       "record": {
-        "schema_version": "0.4",
+        "schema_version": "0.5",
         "kind": "openapprentice:verification-report",
         "id": "work-025-php-content-layer2-2026-12-22",
         "status": "unknown",

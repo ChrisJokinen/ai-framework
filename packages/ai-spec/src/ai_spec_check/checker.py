@@ -24,8 +24,8 @@ SCHEMAS = {
     "knowledge-record": "domain/knowledge-record.schema.json",
     "change-contract": "semantic/change-contract.schema.json",
 }
-FORMAT_VERSION = "0.4"  # of the record schemas; see ADR-018 for when it changes
-OLDER_FORMATS = ("0.2", "0.3")  # released before it, oldest first
+FORMAT_VERSION = "0.5"  # of the record schemas; see ADR-018 for when it changes
+OLDER_FORMATS = ("0.2", "0.3", "0.4")  # released before it, oldest first
 CHANGES = f"https://github.com/ChrisJokinen/ai-framework/blob/v{__version__}/schemas/README.md"
 CONFIG_VERSIONS = ("0.1",)
 CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
@@ -34,7 +34,9 @@ CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
 RESERVED = re.compile(r"[\s/#@:]")
 PROJECT = r"[a-z][a-z0-9-]*:"
 VERSION = r"@[A-Za-z0-9_]+(?:[.+-][A-Za-z0-9_]+)*"
-REFERENCE = re.compile(rf"(?P<project>{PROJECT})?(?P<id>[^\s/#@:]+)(?P<version>{VERSION})?")
+REFERENCE = re.compile(
+    rf"(?P<project>{PROJECT})?(?P<id>[^\s/#@:]+)(?P<version>{VERSION})?(?:#(?P<criterion>[^\s/#@:]+))?"
+)
 
 # ADR-016: the kinds of record each relationship type may point to, and whether it may point to a file.
 RULES = {"rule", "requirement", "security-requirement"}
@@ -45,7 +47,7 @@ TARGETS: dict[str, tuple[set[str] | None, bool]] = {
     "derived_from": (ANY, True),
     "satisfies": (RULES | {"feature"}, False),
     "implemented_by": (set(), True),
-    "verified_by": (set(), True),
+    "verified_by": ({"check"}, True),
     "supported_by": (ANY, True),
     "supersedes": (ANY, False),
     "conflicts_with": (ANY, False),
@@ -169,6 +171,16 @@ def leaves(value: Any) -> Iterator[Any]:
         yield value
 
 
+def strings(value: Any) -> list[str]:
+    """The text values of a list; the schema reports anything else."""
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+
+def criteria_of(record: Record) -> list[str]:
+    criteria = record.data.get("criteria")
+    return strings([item.get("id") for item in criteria if isinstance(item, dict)] if isinstance(criteria, list) else [])
+
+
 class Checker:
     def __init__(self, root: Path, config: dict) -> None:
         self.given = Path(os.path.abspath(root))  # as written, so without following links
@@ -180,6 +192,7 @@ class Checker:
         self.ids: dict[str, dict[str, Record]] = {name: {} for name in self.sets}
         # (set, field) -> ID -> positions of the records that name it
         self.referenced: dict[tuple[str, str], dict[str, set[int]]] = {}
+        self.outdated: set[tuple[str, str]] = set()  # (where, reference) whose stated version is not the current one
         self.cited_files: dict[tuple[str, str], set[Path]] = {}
         # relationship type -> ID -> the IDs it points to, for the types that may not form a loop
         self.links: dict[str, dict[str, list[str]]] = {kind: {} for kind in NO_LOOPS}
@@ -394,6 +407,8 @@ class Checker:
         for reference in spec.get("references", []):
             targets = reference["to"]
             seen = self.referenced.setdefault((name, reference["field"]), {})
+            for _, record in self.readable(name):
+                self.check_stated_versions(record, reference["field"], targets)
             for position, record, value in self.items(name, reference, "references"):
                 count += 1
                 if reference.get("paths") and isinstance(value, str) and "/" in value:
@@ -402,27 +417,27 @@ class Checker:
                 identifier = self.check_reference(record.where, reference["field"], value, targets)
                 if identifier:
                     seen.setdefault(identifier, set()).add(position)
-            for _, record in self.readable(name):
-                self.check_stated_versions(record, reference["field"], targets)
         return count
 
     def set_of(self, identifier: str) -> str | None:
         return next((name for name, ids in self.ids.items() if identifier in ids), None)
 
-    def check_reference(self, where: str, field_name: str, value: Any, targets: list[str]) -> str | None:
-        """Check an ID, with an optional project and version; return it if it is defined in the targets."""
+    def check_reference(self, where: str, field_name: str, value: Any, targets: list[str], hint: str = "") -> str | None:
+        """Check an ID, with an optional project, version, and criterion; return the ID if the targets define it."""
         parsed = REFERENCE.fullmatch(value) if isinstance(value, str) else None
         if parsed and parsed["project"]:
             self.warn(where, "unchecked", f"{value} is in another project and was not checked")
             return None
         found = self.set_of(parsed["id"]) if parsed else None
         if parsed and found in targets:
-            self.check_version(where, parsed["id"], parsed["version"])
+            current = self.check_version(where, parsed["id"], parsed["version"])
+            if parsed["criterion"] and current and (where, value) not in self.outdated:
+                self.check_criterion(where, parsed["id"], parsed["criterion"])
             return parsed["id"]
         self.error(
             where, "wrong-kind" if found else "unknown-id",
             f"'{field_name}' names {value!r}, which is "
-            + (f"in {found}, not " if found else "not defined in ") + ", ".join(targets),
+            + (f"in {found}, not " if found else "not defined in ") + ", ".join(targets) + hint,
         )
         return None
 
@@ -431,18 +446,33 @@ class Checker:
         for holder, key in holders(record.data, field_name.split(".")):
             for version in leaves(holder.get(f"{key}_version")):
                 for value in leaves(holder[key]):
-                    identifier = str(value).strip()
-                    if any(identifier in self.ids[target] for target in targets):
-                        self.check_version(record.where, identifier, f"@{str(version).strip()}")
+                    self.check_stated_version(record.where, str(value).strip(), version, targets)
 
-    def check_version(self, where: str, identifier: str, version: str | None) -> None:
-        """Warn when a reference such as '@2' names a version that is not the current one."""
+    def check_stated_version(self, where: str, value: str, version: Any, targets: list[str]) -> None:
+        identifier = value.partition("#")[0]
+        if any(identifier in self.ids[target] for target in targets):
+            if not self.check_version(where, identifier, f"@{str(version).strip()}"):
+                self.outdated.add((where, value))
+
+    def check_version(self, where: str, identifier: str, version: str | None) -> bool:
+        """Warn when a reference such as '@2' names a version that is not the current one; return if it is current."""
         if version is None:
-            return
+            return True
         current = self.ids[self.set_of(identifier)][identifier].data.get("version")
         if current is None or str(current) != version[1:]:
             states = "states no version" if current is None else f"is now version {current}"
             self.warn(where, "version-mismatch", f"names {identifier} version {version[1:]}, but {identifier} {states}")
+            return False
+        return True
+
+    def check_criterion(self, where: str, identifier: str, criterion: str) -> None:
+        """Check the last part of a reference such as FEATURE-046#AC-4, which names the current version."""
+        home = self.set_of(identifier)
+        record, schema = self.ids[home][identifier], self.sets[home].get("schema")
+        if schema not in ("document-envelope", "knowledge-record"):
+            self.warn(where, "unchecked", f"'{identifier}#{criterion}' names a record in its own format, so '{criterion}' was not checked")
+        elif record.readable and criterion not in criteria_of(record):
+            self.error(where, "unknown-criterion", f"{identifier} has no criterion '{criterion}'")
 
     def check_schema(self, name: str, spec: dict) -> None:
         schema = self.schema(spec["schema"])
@@ -466,7 +496,8 @@ class Checker:
 
     def explain_older_formats(self) -> None:
         """Point out an older format on records with problems that a format change may have caused."""
-        codes = {"schema", "unknown-id", "missing-file", "bad-target", "duplicate-link", "self-link", "link-loop"}
+        codes = {"schema", "unknown-id", "missing-file", "bad-target", "duplicate-link", "self-link", "link-loop",
+                 "duplicate-criterion", "unknown-criterion"}
         problems = {finding.where for finding in self.report.errors if finding.code in codes}
         for name, spec in self.sets.items():
             for record in self.records[name] if spec.get("schema") in SCHEMAS else []:
@@ -487,6 +518,7 @@ class Checker:
         configured = field_name in [item["field"] for item in spec.get("references", [])]
         count = 0
         for _, record in self.readable(name):
+            own_criteria = criteria_of(record)
             seen: set[tuple[str, str]] = set()
             relationships = record.data.get("relationships")
             for link in relationships if isinstance(relationships, list) else []:
@@ -496,6 +528,12 @@ class Checker:
                 count += 1
                 target = target.strip()
                 self.check_link_evidence(record.where, link.get("evidence"))
+                for criterion in strings(link.get("criteria")):
+                    if criterion not in own_criteria:
+                        self.error(
+                            record.where, "unknown-criterion",
+                            f"'{kind}' {target} is about '{criterion}', which is not one of this record's criteria",
+                        )
                 if "/" in target:
                     path, mark, heading = target.partition("#")
                     same = target if "://" in target else os.path.normpath(path) + mark + heading
@@ -513,6 +551,7 @@ class Checker:
     def check_linked_record(self, name: str, record: Record, kind: str, link: dict, target: str, configured: bool) -> str:
         """Check a link to a record; return the target without its version."""
         parsed = REFERENCE.fullmatch(target)
+        criterion = parsed["criterion"] if parsed else None
         identifier = parsed["id"] if parsed and not parsed["project"] else None
         if kind in TARGETS and TARGETS[kind][0] == set():
             elsewhere = parsed and parsed["project"]
@@ -524,11 +563,14 @@ class Checker:
             )
             return target
         if not configured:
-            identifier = self.check_reference(record.where, "relationships.target", target, list(self.ids))
-            if identifier:
-                for version in leaves(link.get("target_version")):
-                    self.check_version(record.where, identifier, f"@{str(version).strip()}")
+            for version in leaves(link.get("target_version")):
+                self.check_stated_version(record.where, target, version, list(self.ids))
+            hint = f"; write './{target}' for a file in the top folder" if kind in TARGETS and TARGETS[kind][1] else ""
+            identifier = self.check_reference(record.where, "relationships.target", target, list(self.ids), hint)
         if not identifier or not self.set_of(identifier):
+            return target
+        if kind == "supersedes" and criterion:
+            self.error(record.where, "bad-target", f"'supersedes' names {target}, but replaces whole records, not one criterion")
             return target
         own = record.data.get("id")
         if identifier == own:
@@ -539,7 +581,7 @@ class Checker:
             self.check_target_kind(name, record, kind, identifier)
         if identifier != own:
             self.check_target_lifecycle(record, kind, identifier)
-        return identifier
+        return f"{identifier}#{criterion}" if criterion else identifier
 
     def check_target_kind(self, name: str, record: Record, kind: str, identifier: str) -> None:
         allowed = [record.data.get("kind")] if kind == "supersedes" else TARGETS[kind][0]
@@ -562,10 +604,31 @@ class Checker:
             return
         if not isinstance(actual, str) or not all(isinstance(value, str) for value in allowed):
             return  # the schema reports a malformed kind or status
-        own_kind = ":" in actual and kind != "supersedes"
+        own_kind = ":" in actual and kind not in ("supersedes", "verified_by")  # only a check has the contract's fields
         if actual not in allowed and not own_kind:
             expected = ", ".join(sorted(allowed))
             self.error(record.where, "bad-target", f"'{kind}' names {identifier}, a {actual}, but needs: {expected}")
+
+    def check_criteria(self, name: str) -> None:
+        """Apply ADR-021: criterion IDs are unique in a record, and those that nothing checks are counted."""
+        total = unchecked = 0
+        for _, record in self.readable(name):
+            criteria = criteria_of(record)
+            for criterion, uses in Counter(criteria).items():
+                if uses > 1:
+                    self.error(record.where, "duplicate-criterion", f"has {uses} criteria with the id '{criterion}'")
+            if record.data.get("lifecycle") in RETIRED:
+                continue
+            links = record.data.get("relationships")
+            checked = {
+                criterion for link in (links if isinstance(links, list) else [])
+                if isinstance(link, dict) and link.get("type") == "verified_by"
+                for criterion in strings(link.get("criteria"))
+            }
+            total += len(set(criteria))
+            unchecked += len(set(criteria) - checked)
+        if total:
+            self.report.summary.append(f"{name}: {total} criteria, {unchecked} not linked to a check")
 
     # --- approval ----------------------------------------------------------
 
@@ -801,16 +864,34 @@ class Checker:
             total = 0
             for path in self.files(item, "mentions"):
                 for number, line in enumerate((self.text(path) or "").splitlines(), 1):
+                    end = 0
                     for match in pattern.finditer(line):
+                        if match.start() < end:
+                            continue  # the criterion of the ID before it
                         total += 1
                         where, (identifier, at, version) = f"{self.name(path)}:{number}", match.group().partition("@")
+                        criterion = self.mentioned_criterion(identifier, line[match.end():])
+                        end = match.end() + len(criterion)
                         if ":" in identifier:
                             self.warn(where, "unchecked", f"{match.group()} is in another project and was not checked")
                         elif identifier not in defined:
                             self.error(where, "unknown-id", f"{identifier} is not defined")
-                        else:
-                            self.check_version(where, identifier, at + version or None)
+                        elif self.check_version(where, identifier, at + version or None):
+                            if criterion:
+                                self.check_criterion(where, identifier, criterion[1:])
             self.report.summary.append(f"mentions: {total} IDs in text")
+
+    def mentioned_criterion(self, identifier: str, rest: str) -> str:
+        """Return the '#criterion' written after an ID in text, without the punctuation that may follow it."""
+        written = re.match(r"#([^\s/#@:]+)", rest)
+        home = self.set_of(identifier)
+        if not written or not home or self.sets[home].get("schema") != "document-envelope":
+            return ""
+        for criterion in criteria_of(self.ids[home][identifier]):
+            if re.match(re.escape(criterion) + r"(?![.+-]?\w)", written[1]):
+                return f"#{criterion}"
+        name = re.match(r"\w+(?:[.+-]\w+)*", written[1])
+        return f"#{name[0]}" if name else ""
 
     def check_links(self) -> None:
         if "links" not in self.config:
@@ -1011,6 +1092,7 @@ class Checker:
             if spec.get("schema") == "document-envelope":
                 self.check_approvals(name)
                 self.report.summary.append(f"{name}: {self.check_relationships(name, spec)} relationships")
+                self.check_criteria(name)
             if spec.get("schema") == "knowledge-record":
                 self.check_knowledge(name, spec)
             if not self.records[name]:
