@@ -4,10 +4,12 @@ import copy
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import yaml
 
@@ -159,6 +161,211 @@ class CommandTests(ProjectTestCase):
             (self.root / "spec/features/x.json").symlink_to(Path(outside) / "x.json")
             report = check(self.root, self.config())
         self.assertEqual([f.code for f in report.errors], ["outside-project"])
+
+
+class HistoryTests(ProjectTestCase):
+    """ADR-020: approved records compared with an earlier commit, in a real Git repository."""
+
+    APPROVAL = {"approved_by": "Sam Lee", "approved_at": "2026-12-01", "version": "1"}
+    RULE = {
+        "kind": "rule", "id": "R-1", "version": "1", "title": "Exports", "status": "designed",
+        "lifecycle": "approved", "approval": APPROVAL, "payload": {"rule": "Use an open format.", "limit": 1},
+    }
+    CONFIG = {"version": "0.1", "sets": {"rules": {
+        "files": ["spec/*.json"], "schema": "document-envelope", "id": {"field": "id", "pattern": r"R-\d"},
+    }}}
+
+    def git(self, *arguments, folder=None):
+        settings = ["user.name=t", "user.email=t@example.com", "commit.gpgsign=false", "core.hooksPath=/dev/null"]
+        options = [part for setting in settings for part in ("-c", setting)]
+        done = subprocess.run(
+            ["git", *options, *arguments], cwd=folder or self.root, check=True, capture_output=True, text=True
+        )
+        return done.stdout.strip()
+
+    def commit(self, message="change"):
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+
+    def rules(self, *records, path="spec/rules.json"):
+        self.write({path: json.dumps(list(records))})
+
+    def start(self, *records, config=None):
+        """Commit the records on main, then switch to a branch."""
+        self.git("init", "-q", "-b", "main")
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(config or self.CONFIG)})
+        self.rules(*records)
+        self.commit()
+        self.git("switch", "-q", "-c", "work")
+
+    def run_main(self, *arguments, root=None):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            code = main([str(root or self.root), *arguments])
+        return code, output.getvalue()
+
+    def findings(self, since="main"):
+        path = self.root / ".ai-spec/checker.yaml"
+        report = check(self.root, load_config(path), since, path)
+        self.summary = report.summary
+        return sorted([f.code, f.where] for f in report.errors | report.warnings)
+
+    def changed(self, **fields):
+        record = copy.deepcopy(self.RULE)
+        merge(record, fields)
+        return {key: value for key, value in record.items() if value is not None}
+
+    def test_changes_to_an_approved_record(self):
+        edited = [["edited-after-approval", "spec/rules.json R-1"]]
+        text = {"payload": {"rule": "Use any format."}}
+        draft = {"lifecycle": "draft", "approval": None}
+        renewed = {"approval": {"approved_at": "2026-12-02"}}
+        cases = [
+            ("nothing", {}, []),
+            ("payload", text, edited),
+            ("title", {"title": "Export files"}, edited),
+            ("a new field", {"summary": "Short."}, edited),
+            ("a number that became true", {"payload": {"limit": True}}, edited),
+            ("status", {"status": "implemented"}, []),
+            ("links", {"relationships": [{"type": "implemented_by", "target": "spec/rules.json"}]}, []),
+            ("format version", {"schema_version": "0.4"}, []),
+            ("withdrawn", {"lifecycle": "withdrawn", "lifecycle_reason": "Not needed."}, []),
+            ("text, with a renewed approval", {**text, **renewed}, []),
+            ("text, with only the approval's scope changed", {**text, "approval": {"scope": "Pilot."}}, edited),
+            ("text, as a new draft version", {**text, **draft, "version": "2"}, []),
+            ("text, as a draft of the same version", {**text, **draft}, edited),
+            ("text, as a new approved version", {**text, "version": "2", "approval": {**renewed["approval"], "version": "2"}}, []),
+            ("text, as a new version with the old approval date", {**text, "version": "2", "approval": {"version": "2"}}, edited),
+        ]
+        self.start(self.RULE)
+        for name, change, expected in cases:
+            with self.subTest(name):
+                self.rules(self.changed(**change))
+                self.assertEqual(self.findings(), expected)
+
+    def test_records_without_an_approval_may_change(self):
+        draft = self.changed(lifecycle="draft", approval=None)
+        self.start(draft)
+        self.rules({**draft, "title": "New"})
+        self.assertEqual(self.findings(), [])
+        self.rules()
+        self.assertEqual(self.findings(), [["empty-set", "sets.rules"]])
+
+    def test_deleted_moved_and_renamed_records(self):
+        other = {**self.RULE, "id": "R-2"}
+        self.start(self.RULE, other)
+        self.rules(other)
+        self.assertEqual(self.findings(), [["approved-record-missing", "spec/rules.json R-1"]])
+        self.rules(other, {**self.RULE, "id": "R-3"})
+        self.assertEqual(self.findings(), [["approved-record-missing", "spec/rules.json R-1"]])
+        # Moving records with their configuration does not hide an edit.
+        (self.root / "spec/rules.json").unlink()
+        self.rules(self.changed(title="New"), other, path="moved/rules.json")
+        config = copy.deepcopy(self.CONFIG)
+        config["sets"]["rules"]["files"] = ["moved/*.json"]
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(config)})
+        self.assertEqual(self.findings(), [["edited-after-approval", "moved/rules.json R-1"]])
+
+    def test_a_broken_file_is_not_also_reported_as_deleted(self):
+        self.start(self.RULE)
+        self.write({"spec/rules.json": "{"})
+        self.assertEqual([code for code, _ in self.findings()], ["empty-set", "unreadable"])
+
+    def test_committed_edits_count_but_later_work_on_main_does_not(self):
+        self.start(self.RULE)
+        self.git("switch", "-q", "main")
+        self.rules(self.changed(title="New", version="2", approval={"version": "2", "approved_at": "2026-12-05"}))
+        self.commit()
+        self.git("switch", "-q", "work")
+        self.assertEqual(self.findings(), [])
+        self.rules(self.changed(title="Edited"))
+        self.commit()
+        self.assertEqual(self.findings(), [["edited-after-approval", "spec/rules.json R-1"]])
+
+    def test_earlier_records_that_cannot_be_read_are_named(self):
+        self.start({**self.RULE, "schema_version": "9.9"})
+        self.rules(self.changed(title="New"))
+        self.assertEqual(self.findings(), [["not-compared", "spec/rules.json R-1"]])
+        self.write({"spec/rules.json": "{"})
+        self.commit()
+        self.rules(self.RULE)
+        self.assertEqual(self.findings("HEAD"), [["not-compared", "spec/rules.json"]])
+
+    def test_a_project_inside_a_larger_repository(self):
+        top = self.root
+        self.root = top / "team/project"
+        self.root.mkdir(parents=True)
+        self.git("init", "-q", "-b", "main", folder=top)
+        self.git("commit", "-q", "--allow-empty", "-m", "before the project existed")
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(self.CONFIG)})
+        self.rules(self.RULE)
+        self.assertEqual(self.findings(), [])
+        self.commit()
+        self.rules(self.changed(title="New"))
+        self.assertEqual(self.findings("HEAD~1"), [])
+        self.assertEqual(self.findings("HEAD"), [["edited-after-approval", "spec/rules.json R-1"]])
+
+    def test_a_linked_file_is_followed(self):
+        self.start(self.RULE)
+        (self.root / "data").mkdir()
+        (self.root / "spec/rules.json").rename(self.root / "data/rules.json")
+        (self.root / "spec/rules.json").symlink_to("../data/rules.json")
+        self.commit()
+        self.rules(self.changed(title="New"), path="data/rules.json")
+        self.assertEqual(self.findings("HEAD"), [["edited-after-approval", "data/rules.json R-1"]])
+
+    def test_the_command_reports_what_it_compared_and_changes_nothing(self):
+        self.start(self.RULE)
+        self.rules(self.changed(title="New"))
+        before = self.git("status", "--porcelain"), self.git("rev-parse", "HEAD")
+        code, output = self.run_main("--since", "main")
+        self.assertEqual(code, 1, output)
+        self.assertIn("1 approved record", output)
+        self.assertIn("title", output)
+        self.assertEqual(before, (self.git("status", "--porcelain"), self.git("rev-parse", "HEAD")))
+        self.assertEqual(self.run_main()[0], 0, "without --since, nothing is compared")
+
+    def test_it_fails_to_run_when_it_cannot_compare(self):
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(self.CONFIG)})
+        self.rules(self.RULE)
+        code, output = self.run_main("--since", "main")
+        self.assertEqual(code, 2, output)  # not a repository
+        self.git("init", "-q", "-b", "main")
+        self.assertEqual(self.run_main("--since", "main")[0], 2)  # no commits
+        self.commit()
+        for name in ("missing", "--all", ""):
+            code, output = self.run_main(f"--since={name}")
+            self.assertEqual(code, 2, output)
+        self.assertEqual(self.run_main("--since", "main")[0], 0)
+        self.git("switch", "-q", "--orphan", "other")
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(self.CONFIG)})
+        self.rules(self.RULE)
+        self.commit("unrelated")
+        code, output = self.run_main("--since", "main")
+        self.assertEqual(code, 2, output)  # nothing in common
+        self.write({".ai-spec/checker.yaml": "version: '7.0'"})
+        self.commit()
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(self.CONFIG)})
+        code, output = self.run_main("--since", "HEAD")
+        self.assertEqual(code, 2, output)
+        self.assertIn("'7.0' is not supported", output)
+
+    def test_a_shallow_copy_says_how_to_get_the_history(self):
+        self.start(self.RULE)
+        self.commit()
+        with tempfile.TemporaryDirectory() as folder:
+            self.git("clone", "-q", "--depth", "1", f"file://{self.root}", folder)
+            code, output = self.run_main("--since", "origin/main", root=folder)
+        self.assertEqual(code, 2, output)
+        self.assertIn("fetch-depth: 0", output)
+
+    def test_git_settings_from_a_hook_are_ignored(self):
+        self.start(self.RULE)
+        self.rules(self.changed(title="New"))
+        with mock.patch.dict(os.environ, {"GIT_DIR": "/nowhere", "GIT_INDEX_FILE": "/nowhere/index"}):
+            path = self.root / ".ai-spec/checker.yaml"
+            report = check(self.root, load_config(path), "main", path)
+        self.assertEqual([f.code for f in report.errors], ["edited-after-approval"])
 
 
 class ReaderTests(unittest.TestCase):

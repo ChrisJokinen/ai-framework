@@ -108,7 +108,8 @@ payload: {}
 ```
 
 If you change what an approved record means, give it a new version and set it back
-to `draft`, without the approval, until someone approves it.
+to `draft`, without the approval, until someone approves it. `ai-spec-check --since`
+catches approved text that was changed without this.
 [ADR-019](../architecture/adr/ADR-019-record-versions-and-approval.md) has the details.
 
 Replace the example paths, commands, fields, and status values with choices

@@ -18,12 +18,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("root", nargs="?", default=".", type=Path, help="project folder (default: current)")
     parser.add_argument("--config", type=Path, help="configuration file (default: ROOT/.ai-spec/checker.yaml)")
     parser.add_argument("--strict", action="store_true", help="also fail on warnings that are not accepted")
+    parser.add_argument(
+        "--since", metavar="COMMIT",
+        help="also report approved records edited since this branch split off from COMMIT",
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     options = parser.parse_args(argv)
     try:
         if not options.root.is_dir():
             raise ConfigError(f"{options.root} is not a folder")
-        report = check(options.root, load_config(options.config or options.root / ".ai-spec/checker.yaml"))
+        config_path = options.config or options.root / ".ai-spec/checker.yaml"
+        report = check(options.root, load_config(config_path), options.since, config_path)
     except ConfigError as exc:
         print(f"ai-spec-check could not run: {exc}", file=sys.stderr)
         return 2

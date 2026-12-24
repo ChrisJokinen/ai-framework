@@ -30,6 +30,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0 # --since compares with an earlier commit
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
@@ -37,4 +38,4 @@ jobs:
       - run: python3 -m unittest discover -s tests/unit -v
         env:
           AI_SPEC_CHECK_INSTALLED: "1"
-      - run: ai-spec-check --strict
+      - run: ai-spec-check --strict --since origin/main
