@@ -37,7 +37,7 @@ The list also did not match how projects link their records. In OpenApprentice:
    | `derived_from` | took its content or idea from the target; this is not evidence that it is true | Record or file |
    | `satisfies` | is meant to deliver what the target asks for | Feature, requirement, or rule |
    | `implemented_by` | is carried out by the target | File |
-   | `verified_by` | is meant to be checked by the target; this does not say the check ran or passed | File |
+   | `verified_by` | is meant to be checked by the target; this does not say the check ran or passed | File, or a `check` record (added by ADR-021) |
    | `supported_by` | has the target as evidence | Record or file |
    | `supersedes` | replaces the target | Record of the same kind |
    | `conflicts_with` | cannot hold together with the target; written on either record | Record of any kind |
@@ -94,10 +94,11 @@ only on sample records.
   three known projects uses them.
 - Records with `confidence: known` on a link and no evidence also stop being valid.
 - A project that uses the envelope may see new problems reported when it upgrades.
-- The types describe intent. A `verified_by` link is not a test result; results belong to AF-B09.
+- The types describe intent. A `verified_by` link is not a test result; results belong to AF-B10.
 
 ## Open questions
 
-- How does a link point to one acceptance criterion inside a feature? See AF-B09.
-- Can a verification report be the target of `verified_by`? See AF-B09.
+- How does a link point to one acceptance criterion inside a feature? Settled in
+  [ADR-021](ADR-021-verification-contracts.md).
+- Can a verification report be the target of `verified_by`? Settled in ADR-021: no, only the check can.
 - Should a link to a deprecated or withdrawn record give a warning? Settled in ADR-019: it does.

@@ -39,6 +39,7 @@ IDs are stable and are not reused. `ai-spec-check` verifies this table in CI.
 | AF-B05 | Version existing schemas and test compatibility | Done | AF-B00, AF-B01, AF-B02, AF-B03 |
 | AF-B06 | Define format, document, and requirement version axes | Done | AF-B01, AF-B05 |
 | AF-B07 | Define lifecycle and approval event records | Done | AF-B02, AF-B03, AF-B06 |
+| AF-B09 | Define verification contracts | Done | AF-B02, AF-B03, AF-B06, AF-B07 |
 | AF-B26 | Ship a structural checker | Done | — |
 | AF-B27 | Detect edits to approved records | Done | AF-B07 |
 
@@ -57,7 +58,6 @@ Make the records useful for verification and traceability.
 | --- | --- | --- | --- |
 | AF-B04 | Establish canonical file persistence and derived indexes | Not started | AF-B01, AF-B02, AF-B03 |
 | AF-B08 | Define migration and compatibility behavior | Not started | AF-B05, AF-B06, AF-B07 |
-| AF-B09 | Define verification contracts | Not started | AF-B02, AF-B03, AF-B06, AF-B07 |
 | AF-B10 | Define immutable execution records | Not started | AF-B03, AF-B09 |
 | AF-B11 | Define evidence freshness and invalidation | Not started | AF-B03, AF-B06, AF-B10 |
 | AF-B15 | Define requirement-to-component and requirement-to-test links | Partly done | AF-B02, AF-B06, AF-B07 |
@@ -235,21 +235,9 @@ compatibility mapping for existing project formats.
 
 ### AF-B09: Define verification contracts
 
-Specify criterion, method, preconditions, required evidence, source/spec
-version, and the difference between execution result and compliance judgment.
-
-The AF-B00 sample report shows what the schemas cannot yet hold: check results, the commit tested,
-who ran the checks, a reason for each skip, and a link from a criterion to its test.
-
-**Acceptance criteria:**
-
-- Criteria have stable IDs and can be linked many-to-many to tests and rules.
-- Verification methods are explicit and project-extensible.
-- Pass, fail, blocked, inconclusive, skipped, and errored are defined execution
-  states.
-- Missing or unknown evidence is coverage information, not a result-state
-  substitution.
-- Successful test execution alone cannot establish requirement compliance.
+**Done:** [ADR-021](adr/ADR-021-verification-contracts.md). Records can list `criteria`, links can name
+the criteria they are about, and a `check` record says how something is verified and what a pass shows.
+The six result states are defined, and AF-B10 adds the record that holds them.
 
 ### AF-B10: Define immutable execution records
 
