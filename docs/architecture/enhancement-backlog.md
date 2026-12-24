@@ -37,6 +37,8 @@ IDs are stable and are not reused. `ai-spec-check` verifies this table in CI.
 | AF-B02 | Define the initial typed relationship vocabulary | Done | AF-B01 |
 | AF-B03 | Define provenance and evidence references | Done | AF-B01 |
 | AF-B05 | Version existing schemas and test compatibility | Done | AF-B00, AF-B01, AF-B02, AF-B03 |
+| AF-B06 | Define format, document, and requirement version axes | Done | AF-B01, AF-B05 |
+| AF-B07 | Define lifecycle and approval event records | Done | AF-B02, AF-B03, AF-B06 |
 | AF-B26 | Ship a structural checker | Done | — |
 
 ### Now
@@ -45,8 +47,7 @@ Finish the core model that is already partly built.
 
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
-| AF-B06 | Define format, document, and requirement version axes | Not started | AF-B01, AF-B05 |
-| AF-B07 | Define lifecycle and approval event records | Partly done | AF-B02, AF-B03, AF-B06 |
+| AF-B27 | Detect edits to approved records | Not started | AF-B07 |
 
 ### Next
 
@@ -111,8 +112,8 @@ claim runtime compatibility based on static fixtures alone.
 ### AF-B01: Define entity identity and reference rules
 
 **Done:** [ADR-015](adr/ADR-015-record-identity-and-references.md) defines IDs, versions, and
-references. The schemas and the checker enforce it. Whether an approved record must state a version
-is left to AF-B06 and AF-B07.
+references. The schemas and the checker enforce it. [ADR-019](adr/ADR-019-record-versions-and-approval.md)
+settles when a record needs a version.
 
 Specify project-scoped identity, entity kind, stable logical ID, and optional
 version reference. Define how source paths and locators differ from entity
@@ -190,6 +191,9 @@ their shapes.
 
 ### AF-B06: Define format, document, and requirement version axes
 
+**Done:** [ADR-019](adr/ADR-019-record-versions-and-approval.md) defines four kinds of version and
+when each changes. It also covers AF-B07.
+
 Document the distinct meanings and serialization of framework release,
 specification format, specification document, and individual requirement
 versions.
@@ -202,10 +206,9 @@ versions.
 
 ### AF-B07: Define lifecycle and approval event records
 
-**Done so far:** lifecycle states, approvals with a name and date, and reasons for deprecation
-or withdrawal.
-
-**Remaining:** immutable approved versions, approval scope, and supersession chains.
+**Done:** [ADR-019](adr/ADR-019-record-versions-and-approval.md) ties each approval to one version and
+an optional scope. The envelope and the checker enforce it, along with replacement of old records.
+Editing approved text without a new version is not detected yet; that is AF-B27.
 
 Specify draft, approved, superseded, deprecated, and withdrawn states;
 approval events; and supersession chains.
@@ -452,6 +455,18 @@ Suggested by SecondStart.
 A local command that checks IDs, references, evidence links, and coverage in a project's own
 layout. Released in v0.1.0 as [`ai-spec-check`](../../packages/ai-spec/README.md) and used in
 SecondStart's CI. See [ADR-009](adr/ADR-009-checker-language-and-configuration.md).
+
+### AF-B27: Detect edits to approved records
+
+Compare the current records with an earlier commit, so that approved text cannot change without a new
+version. See [ADR-019](adr/ADR-019-record-versions-and-approval.md).
+
+**Acceptance criteria:**
+
+- An approved record whose meaning-bearing fields changed under the same version is reported.
+- Changes that ADR-019 allows without a new version, such as `status` and links, are not reported.
+- A record that was approved and then deleted is reported.
+- The check runs locally on the Git history that is present, and says so when it cannot compare.
 
 ## Expected results for AF-B22
 

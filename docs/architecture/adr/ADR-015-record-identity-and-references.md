@@ -84,7 +84,6 @@ No project uses record versions yet, so they have been tested only on sample pro
 
 ## Open questions
 
-- Must a record state a version before it can be approved? That would reject approved records that
-  are valid today. See ADR-011.
-- Which changes to a record need a new version? See ADR-011.
+- Must a record state a version before it can be approved, and which changes need a new version?
+  Both are settled in ADR-019.
 - How does a tool find the other project in `project:ID`?

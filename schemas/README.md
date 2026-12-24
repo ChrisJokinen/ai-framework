@@ -34,6 +34,8 @@ Not released yet.
 
 - **New relationship types:** `constrained_by` and `depends_on`.
 - **New on relationships:** an optional `evidence` list of paths or record IDs.
+- **New on `approval`:** a required `version` and an optional `scope`, from
+  [ADR-019](../docs/architecture/adr/ADR-019-record-versions-and-approval.md).
 
 **Knowledge record**, from [ADR-017](../docs/architecture/adr/ADR-017-evidence-and-provenance.md):
 
@@ -48,6 +50,7 @@ Records that were valid before and are now rejected:
 | Relationship type `constrains` | Remove it, and add `constrained_by` to the record it pointed to |
 | Relationship types `affected_by` and `disposition_of` | Remove them, or use your own `namespace:type` |
 | Relationship with `confidence: known` and no `evidence` | Add the evidence, or use `inferred` |
+| `approval` without a `version`, or on a record without one | Give the record a `version`, such as `"1"`, and write the version that was approved in `approval` |
 | Evidence with no `revision` | Add the `revision` or a `digest`, or say why there is none in `unversioned` |
 | Evidence with a blank `source` | Name the source |
 | Evidence whose `source` is a command | Move the command to `procedure`, and name what it read as the `source` |

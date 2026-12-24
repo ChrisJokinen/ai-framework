@@ -1,6 +1,17 @@
 [
   {
     "schema": "document-envelope",
+    "sample": "approved, not yet implemented",
+    "change": "0.4: an approval names the version it covers, and the record states its version.",
+    "fix": {
+      "version": "1",
+      "approval": {
+        "version": "1"
+      }
+    }
+  },
+  {
+    "schema": "document-envelope",
     "sample": "typed relationship",
     "change": "0.4: a relationship with confidence 'known' names its evidence.",
     "fix": {

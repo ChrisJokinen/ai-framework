@@ -12,7 +12,8 @@
     "Nothing links an acceptance criterion to its test, so 'verified_by' names tests for the feature as a whole. It does not mean they ran or passed.",
     "There is no schema for a verification report. It is an extension kind whose results sit in payload, which the schema does not check. AF-B09 and AF-B10 cover this.",
     "The envelope requires an implementation status, which a report does not have, so its status is 'unknown'.",
-    "The report does not name the commit it tested, who ran it, or a reason for every skipped test."
+    "The report does not name the commit it tested, who ran it, or a reason for every skipped test.",
+    "FEATURE-046 does not state a version. The format needs one for an approval, so '1' was assigned here."
   ],
   "records": [
     {
@@ -74,12 +75,14 @@
         "schema_version": "0.4",
         "kind": "feature",
         "id": "FEATURE-046",
+        "version": "1",
         "status": "implemented",
         "lifecycle": "approved",
         "approval": {
           "approved_by": "the developer",
           "approved_at": "2026-12-22",
-          "rationale": "Decided by the developer on 2026-12-22: examples are both plain illustrations and demonstrations of surprising behavior; relationships and examples ship in one pull request (1b); each example is a standalone script whose expected output is written in it and checked in the sandbox (2a). Design approved by the developer on 2026-12-22."
+          "rationale": "Decided by the developer on 2026-12-22: examples are both plain illustrations and demonstrations of surprising behavior; relationships and examples ship in one pull request (1b); each example is a standalone script whose expected output is written in it and checked in the sandbox (2a). Design approved by the developer on 2026-12-22.",
+          "version": "1"
         },
         "title": "PHP content package, layer 2: relationships and runnable examples",
         "payload": {
