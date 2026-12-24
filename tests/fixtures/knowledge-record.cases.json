@@ -42,9 +42,10 @@
             "basis": "measured"
           },
           {
-            "source": "notes.md",
+            "source": "./notes.md",
             "summary": "Where the idea came from.",
-            "role": "origin"
+            "role": "origin",
+            "unversioned": "working notes, not under version control"
           }
         ]
       }
@@ -209,6 +210,114 @@
         ],
         "validity": "expired",
         "validity_reason": "src/export.py changed."
+      }
+    },
+    {
+      "name": "evidence that says how it was collected",
+      "record": {
+        "id": "K-001",
+        "subject": "settings export",
+        "classification": "known",
+        "status": "observed",
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured",
+            "observed_at": "2026-12-24",
+            "method": "run",
+            "procedure": "pytest -q tests/export",
+            "collected_by": "Maintainer",
+            "redacted": "The user names in the output, because they are personal data."
+          }
+        ],
+        "schema_version": "0.2"
+      }
+    },
+    {
+      "name": "known from a dated digest",
+      "record": {
+        "id": "K-001",
+        "subject": "settings export",
+        "classification": "known",
+        "status": "observed",
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "observed_at": "2026-12-24",
+            "method": "fetch"
+          }
+        ],
+        "schema_version": "0.2"
+      }
+    },
+    {
+      "name": "inferred from a live web page",
+      "record": {
+        "id": "K-001",
+        "subject": "settings export",
+        "classification": "inferred",
+        "status": "observed",
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "unversioned": "live web page",
+            "observed_at": "2026-12-24T10:00:00Z",
+            "method": "fetch"
+          }
+        ],
+        "schema_version": "0.2"
+      }
+    },
+    {
+      "name": "known, with unversioned evidence alongside",
+      "record": {
+        "id": "K-001",
+        "subject": "settings export",
+        "classification": "known",
+        "status": "observed",
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured"
+          },
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "unversioned": "live web page",
+            "observed_at": "2026-12-24T10:00:00Z",
+            "method": "fetch"
+          }
+        ],
+        "schema_version": "0.2"
+      }
+    },
+    {
+      "name": "inferred from an undated digest",
+      "record": {
+        "id": "K-001",
+        "subject": "settings export",
+        "classification": "inferred",
+        "status": "observed",
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "method": "fetch"
+          }
+        ],
+        "schema_version": "0.2"
       }
     }
   ],
@@ -412,6 +521,253 @@
       "base": "known from measured evidence",
       "change": {
         "id": "K-001\n"
+      }
+    },
+    {
+      "name": "evidence that says nothing about its version",
+      "base": "inferred from a live web page",
+      "change": {
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "observed_at": "2026-12-24T10:00:00Z",
+            "method": "fetch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank reason for having no version",
+      "base": "inferred from a live web page",
+      "change": {
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "unversioned": " ",
+            "observed_at": "2026-12-24T10:00:00Z",
+            "method": "fetch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unversioned evidence with a revision",
+      "base": "inferred from a live web page",
+      "change": {
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "unversioned": "live web page",
+            "observed_at": "2026-12-24T10:00:00Z",
+            "method": "fetch",
+            "revision": "abc"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unversioned evidence with a digest",
+      "base": "inferred from a live web page",
+      "change": {
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "unversioned": "live web page",
+            "observed_at": "2026-12-24T10:00:00Z",
+            "method": "fetch",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ]
+      }
+    },
+    {
+      "name": "known from a live web page",
+      "base": "inferred from a live web page",
+      "change": {
+        "classification": "known"
+      }
+    },
+    {
+      "name": "known from an undated digest",
+      "base": "known from a dated digest",
+      "change": {
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "method": "fetch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "known from a digest that is only the origin",
+      "base": "known from a dated digest",
+      "change": {
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "observed_at": "2026-12-24",
+            "method": "fetch",
+            "role": "origin"
+          }
+        ]
+      }
+    },
+    {
+      "name": "digest without its algorithm",
+      "base": "known from a dated digest",
+      "change": {
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "observed_at": "2026-12-24",
+            "method": "fetch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "digest that is too short",
+      "base": "known from a dated digest",
+      "change": {
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde",
+            "observed_at": "2026-12-24",
+            "method": "fetch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "digest ending in a line break",
+      "base": "known from a dated digest",
+      "change": {
+        "evidence": [
+          {
+            "source": "https://example.com/limits",
+            "summary": "The limit is 10.",
+            "basis": "measured",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
+            "observed_at": "2026-12-24",
+            "method": "fetch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown collection method",
+      "base": "evidence that says how it was collected",
+      "change": {
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured",
+            "observed_at": "2026-12-24",
+            "method": "guess",
+            "procedure": "pytest -q tests/export",
+            "collected_by": "Maintainer",
+            "redacted": "The user names in the output, because they are personal data."
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank procedure",
+      "base": "evidence that says how it was collected",
+      "change": {
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured",
+            "observed_at": "2026-12-24",
+            "method": "run",
+            "procedure": "",
+            "collected_by": "Maintainer",
+            "redacted": "The user names in the output, because they are personal data."
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank redaction note",
+      "base": "evidence that says how it was collected",
+      "change": {
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured",
+            "observed_at": "2026-12-24",
+            "method": "run",
+            "procedure": "pytest -q tests/export",
+            "collected_by": "Maintainer",
+            "redacted": " "
+          }
+        ]
+      }
+    },
+    {
+      "name": "observation date that is not a date",
+      "base": "evidence that says how it was collected",
+      "change": {
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured",
+            "observed_at": "yesterday",
+            "method": "run",
+            "procedure": "pytest -q tests/export",
+            "collected_by": "Maintainer",
+            "redacted": "The user names in the output, because they are personal data."
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank source",
+      "base": "evidence that says how it was collected",
+      "change": {
+        "evidence": [
+          {
+            "source": " ",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured",
+            "observed_at": "2026-12-24",
+            "method": "run",
+            "procedure": "pytest -q tests/export",
+            "collected_by": "Maintainer",
+            "redacted": "The user names in the output, because they are personal data."
+          }
+        ]
       }
     }
   ]

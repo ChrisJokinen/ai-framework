@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/domain/knowledge-record.schema.json",
   "title": "Repository Knowledge Record",
-  "$comment": "Provisional schema, version 0.3. Shape for investigation findings and developer-confirmed knowledge. Records are append-only: a correction is a new record that names the one it supersedes, never an edit. Evidence is bound to the revision it was read at, so a record's validity is a function of those revisions (see ADR-006).",
+  "$comment": "Provisional schema, version 0.5. Shape for investigation findings and developer-confirmed knowledge. Records are append-only: a correction is a new record that names the one it supersedes, never an edit. Evidence is bound to the revision it was read at, so a record's validity is a function of those revisions (see ADR-006).",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "subject", "classification", "status"],
@@ -113,7 +113,7 @@
   },
   "allOf": [
     {
-      "$comment": "RULE-002: a record may not claim to be known unless evidence was measured at a stated revision and supports the claim. An inference, or a source that only shows where an idea came from, is not enough.",
+      "$comment": "RULE-002: a record may not claim to be known unless evidence was measured on exact content that can be identified later, and supports the claim. That needs a revision, or a digest with the date it was read. An inference, an unversioned source, or a source that only shows where an idea came from is not enough.",
       "if": {
         "required": ["classification"],
         "properties": { "classification": { "const": "known" } }
@@ -124,7 +124,8 @@
           "evidence": {
             "minItems": 1,
             "contains": {
-              "required": ["revision", "basis"],
+              "required": ["basis"],
+              "anyOf": [{ "required": ["revision"] }, { "required": ["digest", "observed_at"] }],
               "properties": {
                 "basis": { "const": "measured" },
                 "role": { "const": "support" }
@@ -200,12 +201,35 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["source", "summary"],
+        "if": { "anyOf": [{ "required": ["revision"] }, { "required": ["digest"] }] },
+        "then": { "properties": { "unversioned": false } },
+        "else": { "$comment": "Evidence names its version or says why it has none.", "required": ["unversioned"] },
         "properties": {
           "source": {
-            "$comment": "What was consulted: a path, a command, a document, or a person.",
+            "description": "A path or URL if it contains '/', written './notes.md' for a file in the top folder. Otherwise a record ID. With method 'ask', a person or role.",
+            "$ref": "#/$defs/text"
+          },
+          "summary": {
+            "description": "What the source showed, in your own words. Do not paste raw output, secrets, or personal data.",
             "type": "string"
           },
-          "summary": { "type": "string" },
+          "redacted": {
+            "description": "What was left out because it is secret or personal, and why, if it matters to the claim.",
+            "$ref": "#/$defs/text"
+          },
+          "method": {
+            "description": "How the source was consulted. fetch: read from outside the project. ask: a person answered.",
+            "type": "string",
+            "enum": ["read", "search", "run", "fetch", "ask"]
+          },
+          "procedure": {
+            "description": "The command or steps that repeat the reading.",
+            "$ref": "#/$defs/text"
+          },
+          "collected_by": {
+            "description": "The person, tool, or agent that made the reading.",
+            "$ref": "#/$defs/text"
+          },
           "role": {
             "$comment": "support: the source is evidence that the claim is true. origin: the source only shows where the idea came from.",
             "type": "string",
@@ -232,10 +256,19 @@
             "type": "string"
           },
           "revision": {
-            "$comment": "The version of the source the evidence was read at, such as a commit id or a document version. Evidence without a revision cannot support a known classification.",
+            "$comment": "The version of the source the evidence was read at, such as a commit id or a document version. Evidence with neither a revision nor a dated digest cannot support a known classification.",
             "$ref": "#/$defs/text"
           },
-          "observed_at": { "type": "string", "format": "date-time" }
+          "digest": {
+            "description": "Fingerprint of the exact content read, for a source without version control.",
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$(?!\\n)"
+          },
+          "unversioned": {
+            "description": "Why the source has neither a revision nor a digest, such as 'live web page'.",
+            "$ref": "#/$defs/text"
+          },
+          "observed_at": { "$ref": "#/$defs/dateOrTime" }
         }
       }
     },

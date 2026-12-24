@@ -2176,6 +2176,384 @@
           }
         }
       }
+    },
+    {
+      "name": "evidence sources that exist",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"docs/guide.md#limits\", \"summary\": \"s\", \"revision\": \"abc\"}]}, {\"id\": \"K-2\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"K-1\", \"summary\": \"s\", \"revision\": \"abc\"}]}, {\"id\": \"K-3\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"RULE-001\", \"summary\": \"s\", \"revision\": \"abc\"}]}, {\"id\": \"K-4\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"notes/\", \"summary\": \"s\", \"revision\": \"abc\"}]}, {\"id\": \"K-5\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"Program owner\", \"summary\": \"s\", \"unversioned\": \"x\", \"method\": \"ask\"}]}, {\"id\": \"K-6\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"https://example.com/a\", \"summary\": \"s\", \"unversioned\": \"x\", \"method\": \"fetch\"}]}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "evidence file that is gone is a warning",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"src/gone.py\", \"summary\": \"s\", \"revision\": \"abc\"}]}]"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "missing-source",
+          "spec/knowledge.json K-1"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "evidence heading that is gone is a warning",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"docs/guide.md#gone\", \"summary\": \"s\", \"revision\": \"abc\"}]}]"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "missing-heading",
+          "spec/knowledge.json K-1"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "evidence from outside the project",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"../secret.txt\", \"summary\": \"s\", \"revision\": \"abc\"}]}]"
+      },
+      "errors": [
+        [
+          "missing-source",
+          "spec/knowledge.json K-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "evidence from an undefined record",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"K-9\", \"summary\": \"s\", \"revision\": \"abc\"}]}]"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/knowledge.json K-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "evidence from a top-level file written without ./",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"README.md\", \"summary\": \"s\", \"revision\": \"abc\"}]}]"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/knowledge.json K-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "evidence from a record in another project",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"acme:K-9\", \"summary\": \"s\", \"revision\": \"abc\"}]}]"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "unchecked",
+          "spec/knowledge.json K-1"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "correction of an earlier record",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\"}, {\"id\": \"K-2\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"supersedes\": \"K-1\"}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "correction of an undefined record",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-2\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"supersedes\": \"K-9\"}]"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/knowledge.json K-2"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "record that corrects itself",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"supersedes\": \"K-1\"}]"
+      },
+      "errors": [
+        [
+          "self-link",
+          "spec/knowledge.json K-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "records that correct each other",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"supersedes\": \"K-2\"}, {\"id\": \"K-2\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"supersedes\": \"K-1\"}]"
+      },
+      "errors": [
+        [
+          "link-loop",
+          "spec/knowledge.json K-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "evidence and correction already configured are reported once",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"src/gone.py\", \"summary\": \"s\", \"revision\": \"abc\"}], \"supersedes\": \"K-9\"}]"
+      },
+      "errors": [
+        [
+          "missing-file",
+          "spec/knowledge.json K-1"
+        ],
+        [
+          "unknown-id",
+          "spec/knowledge.json K-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record",
+            "paths": [
+              {
+                "field": "evidence.source"
+              }
+            ],
+            "references": [
+              {
+                "field": "supersedes",
+                "to": [
+                  "knowledge"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "malformed evidence is only a schema problem",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [\"x\", {\"source\": 7}]}, {\"id\": \"K-2\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": \"x\", \"supersedes\": [\"K-1\"]}]"
+      },
+      "errors": [
+        [
+          "schema",
+          "spec/knowledge.json K-1"
+        ],
+        [
+          "schema",
+          "spec/knowledge.json K-1"
+        ],
+        [
+          "schema",
+          "spec/knowledge.json K-1"
+        ],
+        [
+          "schema",
+          "spec/knowledge.json K-1"
+        ],
+        [
+          "schema",
+          "spec/knowledge.json K-2"
+        ],
+        [
+          "schema",
+          "spec/knowledge.json K-2"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
     }
   ]
 }

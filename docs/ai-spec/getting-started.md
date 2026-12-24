@@ -112,6 +112,11 @@ relationship types.
   to a proposal or draft shows only its origin.
 - Separate direction from approval. An owner's working position can guide
   drafting, but it is not an approved decision. If a figure has no source, say so.
+- Say which version of a source you read, or why it has none. A live web page can
+  change, so on its own it does not make a claim known.
+- Keep passwords, keys, and personal data out of records. Summarize command output
+  instead of pasting it, and note anything important that you left out.
+  `ai-spec-check` does not look for secrets; run a dedicated secret scanner too.
 - For each open question, name who can settle it. For each assumption, name
   what would validate it.
 
