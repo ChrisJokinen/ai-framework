@@ -2,12 +2,21 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/document-envelope.schema.json",
   "title": "AI Spec Document Envelope",
-  "$comment": "Provisional schema, version 0.2. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
+  "$comment": "Provisional schema, version 0.3. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
   "type": "object",
   "additionalProperties": false,
   "required": ["kind", "id", "status", "title", "payload"],
   "$defs": {
     "text": { "type": "string", "pattern": "\\S" },
+    "identifier": {
+      "$comment": "Unique within the project and never reused. The excluded characters mark paths, headings, versions, and other projects (ADR-015).",
+      "type": "string",
+      "pattern": "^[^\\s/#@:]+$(?!\\n)"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_]+([.+-][A-Za-z0-9_]+)*$(?!\\n)"
+    },
     "schemaVersion": {
       "$comment": "The schema version the record was written against. Optional while the schemas are provisional.",
       "type": "string",
@@ -35,7 +44,11 @@
         { "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9_-]*$" }
       ]
     },
-    "id": { "$ref": "#/$defs/text" },
+    "id": { "$ref": "#/$defs/identifier" },
+    "version": {
+      "description": "The current version of this document, such as '2'. Compared only for equality. Earlier versions are in source control.",
+      "$ref": "#/$defs/version"
+    },
     "status": {
       "description": "Implementation status.",
       "type": "string",
@@ -88,8 +101,14 @@
               { "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9_-]*$" }
             ]
           },
-          "target": { "$ref": "#/$defs/text" },
-          "target_version": { "$ref": "#/$defs/text" },
+          "target": {
+            "description": "A path if it contains '/', written './Makefile' for a file in the top folder. Otherwise a record ID, or 'project:ID' for a record in another project.",
+            "$ref": "#/$defs/text"
+          },
+          "target_version": {
+            "description": "The version of the target this relationship relies on. When absent, whichever version is current.",
+            "$ref": "#/$defs/text"
+          },
           "confidence": {
             "type": "string",
             "enum": ["known", "inferred", "uncertain", "unknown"]

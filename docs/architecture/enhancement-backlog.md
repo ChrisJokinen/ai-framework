@@ -33,6 +33,7 @@ IDs are stable and are not reused. `ai-spec-check` verifies this table in CI.
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
 | AF-B00 | Establish representative compatibility fixtures | Done | — |
+| AF-B01 | Define entity identity and reference rules | Done | AF-B00 |
 | AF-B26 | Ship a structural checker | Done | — |
 
 ### Now
@@ -41,7 +42,6 @@ Finish the core model that is already partly built.
 
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
-| AF-B01 | Define entity identity and reference rules | Partly done | AF-B00 |
 | AF-B02 | Define the initial typed relationship vocabulary | Partly done | AF-B01 |
 | AF-B03 | Define provenance and evidence references | Partly done | AF-B01 |
 | AF-B05 | Version existing schemas and test compatibility | Partly done | AF-B00, AF-B01, AF-B02, AF-B03 |
@@ -110,10 +110,9 @@ claim runtime compatibility based on static fixtures alone.
 
 ### AF-B01: Define entity identity and reference rules
 
-**Done so far:** the checker enforces unique IDs and reports malformed, duplicate, and dangling
-references; relationships accept `target_version`.
-
-**Remaining:** ID namespace rules, and references that resolve to an exact approved version.
+**Done:** [ADR-015](adr/ADR-015-record-identity-and-references.md) defines IDs, versions, and
+references. The schemas and the checker enforce it. Whether an approved record must state a version
+is left to AF-B06 and AF-B07.
 
 Specify project-scoped identity, entity kind, stable logical ID, and optional
 version reference. Define how source paths and locators differ from entity

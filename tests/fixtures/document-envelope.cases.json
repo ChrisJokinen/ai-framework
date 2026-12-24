@@ -83,6 +83,35 @@
           }
         ]
       }
+    },
+    {
+      "name": "revised record that states its version",
+      "record": {
+        "kind": "feature",
+        "id": "FEATURE-001",
+        "status": "proposed",
+        "title": "Add a settings export",
+        "payload": {},
+        "schema_version": "0.3",
+        "version": "2"
+      }
+    },
+    {
+      "name": "dated version and a file target",
+      "record": {
+        "kind": "feature",
+        "id": "FEATURE-001",
+        "status": "proposed",
+        "title": "Add a settings export",
+        "payload": {},
+        "version": "2026-12-24",
+        "relationships": [
+          {
+            "type": "implemented_by",
+            "target": "./Makefile"
+          }
+        ]
+      }
     }
   ],
   "invalid": [
@@ -189,6 +218,76 @@
       "base": "minimal, without version or lifecycle",
       "change": {
         "status": "approved"
+      }
+    },
+    {
+      "name": "id containing a space",
+      "base": "minimal, without version or lifecycle",
+      "change": {
+        "id": "FEATURE 001"
+      }
+    },
+    {
+      "name": "id containing a slash",
+      "base": "minimal, without version or lifecycle",
+      "change": {
+        "id": "features/001"
+      }
+    },
+    {
+      "name": "id containing a heading mark",
+      "base": "minimal, without version or lifecycle",
+      "change": {
+        "id": "FEATURE#001"
+      }
+    },
+    {
+      "name": "id containing a version",
+      "base": "minimal, without version or lifecycle",
+      "change": {
+        "id": "FEATURE-001@2"
+      }
+    },
+    {
+      "name": "id containing a project",
+      "base": "minimal, without version or lifecycle",
+      "change": {
+        "id": "acme:FEATURE-001"
+      }
+    },
+    {
+      "name": "empty version",
+      "base": "revised record that states its version",
+      "change": {
+        "version": ""
+      }
+    },
+    {
+      "name": "version that is not text",
+      "base": "revised record that states its version",
+      "change": {
+        "version": 2
+      }
+    },
+    {
+      "name": "version containing a space",
+      "base": "revised record that states its version",
+      "change": {
+        "version": "2 draft"
+      }
+    },
+    {
+      "name": "id ending in a line break",
+      "base": "minimal, without version or lifecycle",
+      "change": {
+        "id": "FEATURE-001\n"
+      }
+    },
+    {
+      "name": "version ending in a line break",
+      "base": "revised record that states its version",
+      "change": {
+        "version": "2\n"
       }
     }
   ]

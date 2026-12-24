@@ -399,6 +399,20 @@
       "change": {
         "validity_reason": null
       }
+    },
+    {
+      "name": "id containing a path",
+      "base": "known from measured evidence",
+      "change": {
+        "id": "notes/K-001"
+      }
+    },
+    {
+      "name": "id ending in a line break",
+      "base": "known from measured evidence",
+      "change": {
+        "id": "K-001\n"
+      }
     }
   ]
 }

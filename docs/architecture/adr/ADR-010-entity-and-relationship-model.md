@@ -12,7 +12,7 @@ strings do not give those links a machine-readable meaning.
 
 - Stable IDs, independent of file paths.
 - Typed, many-to-many relationships, with version and confidence metadata.
-- Version-qualified references.
+- Version-qualified references. ADR-015 defines IDs and references.
 - Evidence and provenance on records.
 - A small normative initial vocabulary, with explicitly namespaced project extensions.
 
@@ -33,6 +33,5 @@ strings do not give those links a machine-readable meaning.
 
 ## Open questions
 
-- What is the exact ID syntax, and what is the namespace scope for stable IDs?
 - Which project extensions are allowed?
 - What direction, cardinality, and target kinds does each relationship type have?

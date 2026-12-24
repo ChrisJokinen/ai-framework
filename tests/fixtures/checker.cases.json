@@ -858,6 +858,387 @@
           }
         ]
       }
+    },
+    {
+      "name": "reference to the current version",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\", \"target_version\": \"2\"}]}"
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "reference to another version",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\", \"target_version\": \"1\"}]}"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ]
+    },
+    {
+      "name": "reference to a version the record does not state",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\", \"target_version\": \"1\"}]}"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ]
+    },
+    {
+      "name": "reference without a version means the current one",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}]}"
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "version belongs to the relationship that states it",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\", \"target_version\": \"2\"}, {\"type\": \"derived_from\", \"target\": \"RULE-002\"}]}"
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "version of an undefined record is reported once",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-009\", \"target_version\": \"1\"}]}"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "version written with the id",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/trace.md": "| Rule | Features |\n| --- | --- |\n| RULE-001@2 | FEATURE-001 |\n| RULE-002 | — |\n"
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "other version written with the id",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/trace.md": "| Rule | Features |\n| --- | --- |\n| RULE-001@1 | FEATURE-001 |\n| RULE-002 | — |\n"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/trace.md:3"
+        ]
+      ]
+    },
+    {
+      "name": "version in prose at the end of a sentence",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n\nThis follows RULE-001@2.\n"
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "other version in prose",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n\nThis follows RULE-001@1.0.\n"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "version-mismatch",
+          "docs/guide.md:11"
+        ]
+      ]
+    },
+    {
+      "name": "reference to the wrong kind of record",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"FEATURE-001\"}]}"
+      },
+      "errors": [
+        [
+          "wrong-kind",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "record and file targets together",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}, {\"type\": \"implemented_by\", \"target\": \"docs/guide.md\"}, {\"type\": \"implemented_by\", \"target\": \"./notes/a.md#1-first\"}]}"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "rules"
+                ],
+                "paths": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "file target that does not exist",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}, {\"type\": \"implemented_by\", \"target\": \"src/gone.py\"}]}"
+      },
+      "errors": [
+        [
+          "missing-file",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "rules"
+                ],
+                "paths": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "file target without a slash is read as an id",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}, {\"type\": \"implemented_by\", \"target\": \"Makefile\"}]}"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "rules"
+                ],
+                "paths": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "file target where only records are allowed",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}, {\"type\": \"implemented_by\", \"target\": \"docs/guide.md\"}]}"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "record in another project",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}, {\"type\": \"derived_from\", \"target\": \"other-project:RULE-777@3\"}]}"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "unchecked",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ]
+    },
+    {
+      "name": "record in another project named in prose",
+      "change": {
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n\nSee other-project:RULE-777 and RULE-001.\n"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "unchecked",
+          "docs/guide.md:11"
+        ]
+      ]
+    },
+    {
+      "name": "capitalized word before an id is not a project",
+      "change": {
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n\nFollows:RULE-777.\n"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "docs/guide.md:11"
+        ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "reserved character in an id",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n  - id: RULE:003\n    severity: low\n    evidence: [docs/]\n"
+      },
+      "errors": [
+        [
+          "bad-id",
+          "spec/rules.yaml RULE:003"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "rules": {
+            "id": {
+              "pattern": "RULE[-:]\\d{3}"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "other version beside a dotted field name",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {\"links.target\": \"RULE-001\", \"links.target_version\": \"1\"}}"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "payload.links.target",
+                "to": [
+                  "rules"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "current version beside a dotted field name",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {\"links.target\": \"RULE-001\", \"links.target_version\": \"2\"}}"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "payload.links.target",
+                "to": [
+                  "rules"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "other version beside a padded reference",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {\"links\": [{\"target\": \" RULE-001 \", \"target_version\": \"1\"}]}}"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "payload.links.target",
+                "to": [
+                  "rules"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "padding around the current version is ignored",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {\"links\": {\"target\": \" RULE-001 \", \"target_version\": \" 2 \"}}}"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "payload.links.target",
+                "to": [
+                  "rules"
+                ]
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }

@@ -19,6 +19,16 @@ A schema checks one record at a time, so it cannot tell whether an ID is unique 
 target exists; `ai-spec-check` covers those. Neither can tell whether the person named in an
 approval really gave it.
 
+## Changes in 0.3
+
+See [ADR-015](../docs/architecture/adr/ADR-015-record-identity-and-references.md).
+
+- **Envelope:** new optional `version`, the document's own current version.
+- **Envelope and knowledge record:** an `id` may no longer contain spaces or any of `/`, `#`, `@`,
+  and `:`. Rename such a record and every reference to it.
+
+The change contract is still 0.2.
+
 ## Changes in 0.2
 
 New optional fields:
