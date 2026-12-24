@@ -455,7 +455,8 @@ class Checker:
         parsed = REFERENCE.fullmatch(target)
         identifier = parsed["id"] if parsed and not parsed["project"] else None
         if kind in TARGETS and TARGETS[kind][0] == set():
-            if configured and not (identifier and self.set_of(identifier)):
+            elsewhere = parsed and parsed["project"]
+            if configured and not elsewhere and not (identifier and self.set_of(identifier)):
                 return target  # already reported as undefined
             self.error(
                 record.where, "bad-target",
@@ -479,7 +480,7 @@ class Checker:
         return identifier
 
     def check_target_kind(self, name: str, record: Record, kind: str, identifier: str) -> None:
-        allowed = {record.data.get("kind")} if kind == "supersedes" else TARGETS[kind][0]
+        allowed = [record.data.get("kind")] if kind == "supersedes" else TARGETS[kind][0]
         if allowed is ANY:
             return
         home = self.set_of(identifier)
@@ -495,9 +496,11 @@ class Checker:
                 f"'{kind}' names records in {home}, which has its own format, so their kind was not checked",
             )
             return
-        own_kind = isinstance(actual, str) and ":" in actual and kind != "supersedes"
+        if not isinstance(actual, str) or not all(isinstance(value, str) for value in allowed):
+            return  # the schema reports a malformed kind or status
+        own_kind = ":" in actual and kind != "supersedes"
         if actual not in allowed and not own_kind:
-            expected = ", ".join(sorted(map(str, allowed)))
+            expected = ", ".join(sorted(allowed))
             self.error(record.where, "bad-target", f"'{kind}' names {identifier}, a {actual}, but needs: {expected}")
 
     def check_link_evidence(self, where: str, evidence: Any) -> None:

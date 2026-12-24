@@ -2032,6 +2032,150 @@
           }
         }
       }
+    },
+    {
+      "name": "folder as an implementation or test target",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"implemented_by\", \"target\": \"docs/\"}, {\"type\": \"verified_by\", \"target\": \"notes/\"}]}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "file link to a record in another project",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"verified_by\", \"target\": \"other-project:TEST-1\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "file link to a record in another project when also configured",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"verified_by\", \"target\": \"other-project:TEST-1\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [
+        [
+          "unchecked",
+          "spec/items.json X-1"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope",
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "items"
+                ],
+                "paths": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "malformed kind on the linked record",
+      "change": {
+        "spec/items.json": "[{\"kind\": [\"rule\"], \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"relationships\": []}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"R-1\"}]}]"
+      },
+      "errors": [
+        [
+          "schema",
+          "spec/items.json R-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "malformed kind on the linking record",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"relationships\": []}, {\"kind\": [\"rule\"], \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}]}]"
+      },
+      "errors": [
+        [
+          "schema",
+          "spec/items.json R-2"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
     }
   ]
 }

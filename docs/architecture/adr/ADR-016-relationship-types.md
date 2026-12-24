@@ -42,6 +42,7 @@ The list also did not match how projects link their records. In OpenApprentice:
    | `supersedes` | replaces the target | Record of the same kind |
    | `conflicts_with` | cannot hold together with the target; written on either record | Record of any kind |
 
+   "File" includes a folder, such as a package that implements a feature.
    "Rule" and "requirement" include security requirements. A project's own kinds, such as
    `acme:playbook`, are allowed as the target of any type that accepts records.
 4. **`constrained_by` replaces `constrains`.** Adding a feature then changes only the feature. With
