@@ -49,6 +49,18 @@ def patched(record, patch):
     return result
 
 
+def leaves(value, key=None):
+    """Yield each scalar with its nearest field name, ignoring line wrapping."""
+    if isinstance(value, dict):
+        for name, child in value.items():
+            yield from leaves(child, name)
+    elif isinstance(value, list):
+        for child in value:
+            yield from leaves(child, key)
+    else:
+        yield key, " ".join(str(value).split())
+
+
 class SchemaTests(unittest.TestCase):
     def test_schemas_are_valid_and_identified_by_their_path(self):
         for path in SCHEMAS.values():
@@ -98,6 +110,33 @@ class MappedRecordTests(unittest.TestCase):
                     self.assertIn(record["id"], item["source_text"])
                     self.assertIn(item["preserves"], " ".join(item["source_text"].split()))
                     self.assertIn(item["preserves"], json.dumps(record, ensure_ascii=False))
+
+    def test_every_yaml_source_value_is_kept_or_listed_as_unmapped(self):
+        for item in load(FIXTURES / "mapped/openapprentice.json")["records"]:
+            with self.subTest(item["record"]["id"]):
+                kept = {value for _, value in leaves(item["record"])}
+                source = leaves(yaml.safe_load(item["source_text"]))
+                lost = {key for key, value in source if value not in kept}
+                self.assertEqual(lost, set(item["unmapped"]))
+
+    def test_verification_report_keeps_skipped_checks_apart_from_passes(self):
+        records = [r["record"] for r in load(FIXTURES / "mapped/openapprentice.json")["records"]]
+        reports = [r for r in records if r.get("kind") == "openapprentice:verification-report"]
+        self.assertEqual(len(reports), 1)
+        report, results = reports[0]["payload"]["report"], reports[0]["payload"]["results"]
+        for state in ("passed", "skipped"):
+            stated = re.findall(rf"(\d+)(?: examples)? {state}\b", report)
+            recorded = [r["count"] for r in results if r["state"] == state and "count" in r]
+            self.assertTrue(stated)
+            self.assertEqual(sorted(map(int, stated)), sorted(recorded))
+        for result in results:
+            with self.subTest(result["quote"]):
+                self.assertIn(result["state"], {"passed", "skipped"})
+                self.assertTrue(result["quote"].strip())
+                self.assertIn(result["quote"], report)
+                if result["state"] == "skipped":
+                    self.assertTrue(result["reason"].strip())
+                    self.assertIn(result["reason"], report)
 
 
 class DocumentTests(unittest.TestCase):

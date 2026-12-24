@@ -32,6 +32,7 @@ IDs are stable and are not reused. `ai-spec-check` verifies this table in CI.
 
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
+| AF-B00 | Establish representative compatibility fixtures | Done | — |
 | AF-B26 | Ship a structural checker | Done | — |
 
 ### Now
@@ -40,7 +41,6 @@ Finish the core model that is already partly built.
 
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
-| AF-B00 | Establish representative compatibility fixtures | Partly done | — |
 | AF-B01 | Define entity identity and reference rules | Partly done | AF-B00 |
 | AF-B02 | Define the initial typed relationship vocabulary | Partly done | AF-B01 |
 | AF-B03 | Define provenance and evidence references | Partly done | AF-B01 |
@@ -85,10 +85,9 @@ Independent review, change-impact analysis, and layering. Start these when a pro
 
 ### AF-B00: Establish representative compatibility fixtures
 
-**Done so far:** mapped records from OpenApprentice and SecondStart, with provenance and
-unmapped fields.
-
-**Remaining:** a traceability row, and a verification report with passed and skipped checks.
+**Done:** mapped records from OpenApprentice and SecondStart, with provenance and unmapped
+fields. They include a traceability row, and a verification report with passed and skipped checks.
+See the [fixtures](../../tests/fixtures/README.md).
 
 Capture minimal, reviewed fixtures representing:
 
@@ -133,7 +132,7 @@ identity.
 confidence and a target version.
 
 **Remaining:** direction, cardinality, target kinds, source versions, and provenance on
-relationships.
+relationships. The AF-B00 samples also need a way for a feature to name the rules that apply to it.
 
 Specify direction, cardinality, target kinds, and validation rules for
 `derived_from`, `constrains`, `satisfies`, `implemented_by`, `verified_by`,
@@ -245,6 +244,9 @@ compatibility mapping for existing project formats.
 
 Specify criterion, method, preconditions, required evidence, source/spec
 version, and the difference between execution result and compliance judgment.
+
+The AF-B00 sample report shows what the schemas cannot yet hold: check results, the commit tested,
+who ran the checks, a reason for each skip, and a link from a criterion to its test.
 
 **Acceptance criteria:**
 
@@ -403,9 +405,10 @@ or specification changes.
 
 ### AF-B21: Validate additive compatibility mapping
 
-**Done so far:** a checker configuration for OpenApprentice and two hand-mapped records.
+**Done so far:** a checker configuration for OpenApprentice and four mapped records, including one
+feature with its traceability row and one verification report.
 
-**Remaining:** mapping its features, traceability, and verification records.
+**Remaining:** mapping the rest of its features, traceability, and verification records.
 
 Map OpenApprentice's existing project-owned features, rules, traceability,
 evidence, and verification records to the Framework model without changing
