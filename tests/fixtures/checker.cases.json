@@ -1137,6 +1137,108 @@
           }
         }
       }
+    },
+    {
+      "name": "other version beside a dotted field name",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {\"links.target\": \"RULE-001\", \"links.target_version\": \"1\"}}"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "payload.links.target",
+                "to": [
+                  "rules"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "current version beside a dotted field name",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {\"links.target\": \"RULE-001\", \"links.target_version\": \"2\"}}"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "payload.links.target",
+                "to": [
+                  "rules"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "other version beside a padded reference",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {\"links\": [{\"target\": \" RULE-001 \", \"target_version\": \"1\"}]}}"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/features/one.json FEATURE-001"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "payload.links.target",
+                "to": [
+                  "rules"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "padding around the current version is ignored",
+      "change": {
+        "spec/rules.yaml": "rules:\n  - id: RULE-001\n    version: '2'\n    severity: high\n    evidence: [docs/guide.md#limits, {path: docs/guide.md, locator: \"#limits\"}]\n  - id: RULE-002\n    severity: low\n    evidence: [docs/]\n",
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {\"links\": {\"target\": \" RULE-001 \", \"target_version\": \" 2 \"}}}"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "payload.links.target",
+                "to": [
+                  "rules"
+                ]
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }

@@ -104,6 +104,19 @@ def select(value: Any, parts: list[str]) -> Iterator[Any]:
             yield from select(value[parts[0]], parts[1:])
 
 
+def holders(value: Any, parts: list[str]) -> Iterator[tuple[dict, str]]:
+    """Yield each mapping, and its key, that select() takes a value from."""
+    if isinstance(value, list):
+        for item in value:
+            yield from holders(item, parts)
+    elif isinstance(value, dict):
+        whole = ".".join(parts)
+        if whole in value:
+            yield value, whole
+        elif len(parts) > 1 and parts[0] in value:
+            yield from holders(value[parts[0]], parts[1:])
+
+
 def leaves(value: Any) -> Iterator[Any]:
     if isinstance(value, dict):
         value = list(value.values())
@@ -356,14 +369,12 @@ class Checker:
 
     def check_stated_versions(self, record: Record, field_name: str, targets: list[str]) -> None:
         """Check a version kept beside a reference, such as target_version beside target."""
-        *parents, last = field_name.split(".")
-        for found in select(record.data, parents):
-            for holder in found if isinstance(found, list) else [found]:
-                if isinstance(holder, dict) and last in holder:
-                    for version in leaves(holder.get(f"{last}_version")):
-                        for identifier in leaves(holder[last]):
-                            if any(isinstance(identifier, str) and identifier in self.ids[t] for t in targets):
-                                self.check_version(record.where, identifier, f"@{version}")
+        for holder, key in holders(record.data, field_name.split(".")):
+            for version in leaves(holder.get(f"{key}_version")):
+                for value in leaves(holder[key]):
+                    identifier = str(value).strip()
+                    if any(identifier in self.ids[target] for target in targets):
+                        self.check_version(record.where, identifier, f"@{str(version).strip()}")
 
     def check_version(self, where: str, identifier: str, version: str | None) -> None:
         """Warn when a reference such as '@2' names a version that is not the current one."""

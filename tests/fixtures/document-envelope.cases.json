@@ -275,6 +275,20 @@
       "change": {
         "version": "2 draft"
       }
+    },
+    {
+      "name": "id ending in a line break",
+      "base": "minimal, without version or lifecycle",
+      "change": {
+        "id": "FEATURE-001\n"
+      }
+    },
+    {
+      "name": "version ending in a line break",
+      "base": "revised record that states its version",
+      "change": {
+        "version": "2\n"
+      }
     }
   ]
 }

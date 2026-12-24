@@ -11,11 +11,11 @@
     "identifier": {
       "$comment": "Unique within the project and never reused. The excluded characters mark paths, headings, versions, and other projects (ADR-015).",
       "type": "string",
-      "pattern": "^[^\\s/#@:]+$"
+      "pattern": "^[^\\s/#@:]+$(?!\\n)"
     },
     "version": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_]+([.+-][A-Za-z0-9_]+)*$"
+      "pattern": "^[A-Za-z0-9_]+([.+-][A-Za-z0-9_]+)*$(?!\\n)"
     },
     "schemaVersion": {
       "$comment": "The schema version the record was written against. Optional while the schemas are provisional.",
