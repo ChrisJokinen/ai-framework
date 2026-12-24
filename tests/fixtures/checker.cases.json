@@ -294,7 +294,7 @@
     {
       "name": "date-time is really checked",
       "change": {
-        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}], \"lifecycle\": \"approved\", \"approval\": {\"approved_by\": \"M\", \"approved_at\": \"2026-13-40T10:00:00Z\"}}"
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"RULE-001\"}], \"lifecycle\": \"approved\", \"approval\": {\"approved_by\": \"M\", \"approved_at\": \"2026-13-40T10:00:00Z\", \"version\": \"1\"}, \"version\": \"1\"}"
       },
       "errors": [
         [
@@ -2909,6 +2909,321 @@
                 "field": "absent"
               }
             ]
+          }
+        }
+      }
+    },
+    {
+      "name": "approval of the current version",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"approved\", \"version\": \"2\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"2\", \"scope\": \"Pilot site only.\"}}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "approval left over from an earlier version",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"approved\", \"version\": \"2\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}]"
+      },
+      "errors": [
+        [
+          "approval-mismatch",
+          "spec/items.json R-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "approval of a replaced record must match too",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"superseded\", \"version\": \"2\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}], \"lifecycle\": \"approved\", \"version\": \"1\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}]"
+      },
+      "errors": [
+        [
+          "approval-mismatch",
+          "spec/items.json R-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "replacement approved and the old record superseded",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"superseded\", \"version\": \"1\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}], \"lifecycle\": \"approved\", \"version\": \"1\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "replacement approved while the old record still is",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"approved\", \"version\": \"1\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}], \"lifecycle\": \"approved\", \"version\": \"1\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}]"
+      },
+      "errors": [
+        [
+          "still-approved",
+          "spec/items.json R-2"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "replacement approved, with configured references",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"approved\", \"version\": \"1\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}], \"lifecycle\": \"approved\", \"version\": \"1\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}]"
+      },
+      "errors": [
+        [
+          "still-approved",
+          "spec/items.json R-2"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope",
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "items"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "draft replacement leaves the old record approved",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"approved\", \"version\": \"1\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}], \"lifecycle\": \"draft\"}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "superseded record that nothing replaces",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"superseded\", \"version\": \"1\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}]"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "not-replaced",
+          "spec/items.json R-1"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "superseded record whose replacement cannot be read",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"superseded\", \"version\": \"1\", \"approval\": {\"approved_by\": \"Sam Lee\", \"approved_at\": \"2026-12-01\", \"version\": \"1\"}}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}], \"schema_version\": \"9.9\"}]"
+      },
+      "errors": [
+        [
+          "unsupported-version",
+          "spec/items.json R-2"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "links to records no longer in use",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"withdrawn\", \"lifecycle_reason\": \"No longer needed.\"}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"lifecycle\": \"deprecated\", \"lifecycle_reason\": \"No longer needed.\"}, {\"kind\": \"rule\", \"id\": \"R-3\", \"status\": \"proposed\", \"title\": \"R-3\", \"payload\": {}, \"lifecycle\": \"superseded\"}, {\"kind\": \"rule\", \"id\": \"R-4\", \"status\": \"proposed\", \"title\": \"R-4\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-3\"}, {\"type\": \"depends_on\", \"target\": \"R-1\"}, {\"type\": \"constrained_by\", \"target\": \"R-2\"}, {\"type\": \"acme:uses\", \"target\": \"R-3\"}]}]"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "retired-target",
+          "spec/items.json R-4"
+        ],
+        [
+          "retired-target",
+          "spec/items.json R-4"
+        ],
+        [
+          "retired-target",
+          "spec/items.json R-4"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "links that may point to old records",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"withdrawn\", \"lifecycle_reason\": \"No longer needed.\"}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"R-1\"}, {\"type\": \"supersedes\", \"target\": \"R-1\"}]}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "old record linking to another old record",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"lifecycle\": \"withdrawn\", \"lifecycle_reason\": \"No longer needed.\"}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"R-1\"}], \"lifecycle\": \"deprecated\", \"lifecycle_reason\": \"No longer needed.\"}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
           }
         }
       }

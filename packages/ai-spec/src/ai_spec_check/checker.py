@@ -48,6 +48,8 @@ TARGETS: dict[str, tuple[set[str] | None, bool]] = {
     "supersedes": (ANY, False),
     "conflicts_with": (ANY, False),
 }
+MAY_BE_OLD = ("supersedes", "derived_from")  # types that may point to a record no longer in use
+RETIRED = ("superseded", "deprecated", "withdrawn")
 NO_LOOPS = ("depends_on", "derived_from", "supersedes")
 KNOWLEDGE_KINDS = {
     "questioned": "question", "answered": "question", "decided": "decision",
@@ -519,6 +521,8 @@ class Checker:
             self.links[kind].setdefault(own, []).append(identifier)
         if kind in TARGETS and identifier != own:
             self.check_target_kind(name, record, kind, identifier)
+        if identifier != own:
+            self.check_target_lifecycle(record, kind, identifier)
         return identifier
 
     def check_target_kind(self, name: str, record: Record, kind: str, identifier: str) -> None:
@@ -544,6 +548,44 @@ class Checker:
         if actual not in allowed and not own_kind:
             expected = ", ".join(sorted(allowed))
             self.error(record.where, "bad-target", f"'{kind}' names {identifier}, a {actual}, but needs: {expected}")
+
+    # --- approval ----------------------------------------------------------
+
+    def check_approvals(self, name: str) -> None:
+        """Apply ADR-019: an approval covers one version. The schema reports a missing one."""
+        for _, record in self.readable(name):
+            approval, current = record.data.get("approval"), record.data.get("version")
+            approved = approval.get("version") if isinstance(approval, dict) else None
+            if isinstance(approved, str) and isinstance(current, str) and approved != current:
+                self.error(
+                    record.where, "approval-mismatch",
+                    f"is version {current}, but its approval is for version {approved}; "
+                    "approve the new version, or make it a draft without an approval",
+                )
+
+    def check_target_lifecycle(self, record: Record, kind: str, identifier: str) -> None:
+        home = self.set_of(identifier)
+        target = self.ids[home][identifier]
+        if self.sets[home].get("schema") != "document-envelope" or not target.readable:
+            return
+        own, state = record.data.get("lifecycle"), target.data.get("lifecycle")
+        if kind == "supersedes" and own == state == "approved":
+            self.error(
+                record.where, "still-approved",
+                f"is approved and supersedes {identifier}, which is still approved; mark {identifier} as superseded",
+            )
+        elif kind not in MAY_BE_OLD and own not in RETIRED and state in RETIRED:
+            self.warn(record.where, "retired-target", f"'{kind}' names {identifier}, which is {state}")
+
+    def check_superseded(self) -> None:
+        sets = [name for name, spec in self.sets.items() if spec.get("schema") == "document-envelope"]
+        if any(not record.readable for name in sets for record in self.records[name]):
+            return  # the replacement may be a record that could not be read
+        replaced = {target for targets in self.links["supersedes"].values() for target in targets}
+        for name in sets:
+            for record in self.records[name]:
+                if record.data.get("lifecycle") == "superseded" and record.data.get("id") not in replaced:
+                    self.warn(record.where, "not-replaced", "is superseded, but no record supersedes it")
 
     def check_link_evidence(self, where: str, evidence: Any) -> None:
         for value in leaves(evidence):
@@ -824,12 +866,14 @@ class Checker:
             references, paths = self.check_references(name, spec), self.check_paths(name, spec)
             self.report.summary.append(f"{name}: {len(self.records[name])} records, {references} references, {paths} paths")
             if spec.get("schema") == "document-envelope":
+                self.check_approvals(name)
                 self.report.summary.append(f"{name}: {self.check_relationships(name, spec)} relationships")
             if spec.get("schema") == "knowledge-record":
                 self.check_knowledge(name, spec)
             if not self.records[name]:
                 self.warn(f"sets.{name}", "empty-set", "has no records")
         self.check_loops()
+        self.check_superseded()
         self.explain_older_formats()
         self.check_registered_files()
         self.check_numbered_sections()

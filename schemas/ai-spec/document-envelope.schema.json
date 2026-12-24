@@ -63,8 +63,16 @@
     "approval": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["approved_by", "approved_at"],
+      "required": ["approved_by", "approved_at", "version"],
       "properties": {
+        "version": {
+          "description": "The version of this document that was approved. Must equal the document's own version, which ai-spec-check verifies.",
+          "$ref": "#/$defs/version"
+        },
+        "scope": {
+          "description": "Where the approval applies, such as 'pilot site only'. When absent, it covers everything the document applies to.",
+          "$ref": "#/$defs/text"
+        },
         "approved_by": {
           "$comment": "The person or body with authority to approve. An agent may propose but not approve.",
           "$ref": "#/$defs/text"
@@ -135,7 +143,7 @@
       "$comment": "A document that was approved keeps its approval when it is later superseded, deprecated, or withdrawn.",
       "if": { "required": ["approval"] },
       "then": {
-        "required": ["lifecycle"],
+        "required": ["lifecycle", "version"],
         "properties": { "lifecycle": { "not": { "const": "draft" } } }
       }
     },

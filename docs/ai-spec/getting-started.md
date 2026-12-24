@@ -90,8 +90,26 @@ payload:
 ```
 
 `status` says how far the work is implemented; `lifecycle` says what authority
-the document has. Moving to `lifecycle: approved` requires an `approval` naming
-who approved it and when.
+the document has. Moving to `lifecycle: approved` requires a `version` and an
+`approval` naming who approved it, when, and which version:
+
+```yaml
+kind: rule
+id: ARCH-002
+version: "1"
+title: Exports use an open format
+status: designed
+lifecycle: approved
+approval:
+  approved_by: Sam Lee
+  approved_at: "2026-12-01"
+  version: "1"
+payload: {}
+```
+
+If you change what an approved record means, give it a new version and set it back
+to `draft`, without the approval, until someone approves it.
+[ADR-019](../architecture/adr/ADR-019-record-versions-and-approval.md) has the details.
 
 Replace the example paths, commands, fields, and status values with choices
 that fit your repository. Keep IDs stable once other records refer to them.

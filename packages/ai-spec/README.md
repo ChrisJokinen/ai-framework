@@ -107,6 +107,28 @@ targets may be, and needs `paths: true` to allow files.
 A link to a record in your own format gives an `unchecked` warning if the type needs a certain kind
 of record, because the checker cannot tell what kind it is.
 
+### Approval
+
+The same sets are checked for approvals that no longer hold, using the rules in
+[ADR-019](../../docs/architecture/adr/ADR-019-record-versions-and-approval.md).
+
+| Code | Problem |
+| --- | --- |
+| `approval-mismatch` | The approval is for a different version of the record |
+| `still-approved` | An approved record supersedes one that is still approved |
+| `not-replaced` (warning) | A record is `superseded`, but no record supersedes it |
+| `retired-target` (warning) | A record in use links to one that is superseded, deprecated, or withdrawn |
+
+To limit who may approve, list the names in the set:
+
+```yaml
+fields:
+  approval.approved_by: { values: [Sam Lee, Program board], optional: true }
+```
+
+The checker cannot tell whether that person really approved, or that approved text was edited without
+a new version.
+
 ### Evidence
 
 If a set uses `schema: knowledge-record`, each evidence `source` and `supersedes` is checked without

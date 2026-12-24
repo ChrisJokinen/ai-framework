@@ -120,8 +120,8 @@ Keep these versions separate:
 
 1. Framework release version.
 2. Specification format version.
-3. Specification document version.
-4. Individual requirement or rule version.
+3. Checker configuration format version.
+4. Individual record version, such as a requirement or rule.
 
 Use these lifecycle states:
 
@@ -133,13 +133,14 @@ Use these lifecycle states:
 
 Approved versions should be immutable. Revisions should:
 
-1. Create a new version.
-2. Link the old version with `supersedes`.
-3. Record the approval event.
+1. Create a new version of the record, or a new record linked to the old one with `supersedes`.
+2. Record the approval and the version it covers.
+3. Leave earlier versions in source control.
 4. Preserve historical intent and evidence.
 5. Identify affected implementation and verification.
 
 Agents may propose authority changes but must not apply them silently.
+[ADR-019](adr/ADR-019-record-versions-and-approval.md) has the details.
 
 ## Verification architecture
 

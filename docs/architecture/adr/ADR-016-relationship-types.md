@@ -100,4 +100,4 @@ only on sample records.
 
 - How does a link point to one acceptance criterion inside a feature? See AF-B09.
 - Can a verification report be the target of `verified_by`? See AF-B09.
-- Should a link to a deprecated or withdrawn record give a warning? See AF-B07.
+- Should a link to a deprecated or withdrawn record give a warning? Settled in ADR-019: it does.
