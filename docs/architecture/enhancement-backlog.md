@@ -36,6 +36,7 @@ IDs are stable and are not reused. `ai-spec-check` verifies this table in CI.
 | AF-B01 | Define entity identity and reference rules | Done | AF-B00 |
 | AF-B02 | Define the initial typed relationship vocabulary | Done | AF-B01 |
 | AF-B03 | Define provenance and evidence references | Done | AF-B01 |
+| AF-B05 | Version existing schemas and test compatibility | Done | AF-B00, AF-B01, AF-B02, AF-B03 |
 | AF-B26 | Ship a structural checker | Done | — |
 
 ### Now
@@ -44,7 +45,6 @@ Finish the core model that is already partly built.
 
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
-| AF-B05 | Version existing schemas and test compatibility | Partly done | AF-B00, AF-B01, AF-B02, AF-B03 |
 | AF-B06 | Define format, document, and requirement version axes | Not started | AF-B01, AF-B05 |
 | AF-B07 | Define lifecycle and approval event records | Partly done | AF-B02, AF-B03, AF-B06 |
 
@@ -173,10 +173,8 @@ are surfaced.
 
 ### AF-B05: Version existing schemas and test compatibility
 
-**Done so far:** `schema_version`, valid and invalid contract cases, and a list of newly
-rejected records.
-
-**Remaining:** a compatibility policy for the schemas, and legacy or migration fixtures.
+**Done:** [ADR-018](adr/ADR-018-format-versions-and-compatibility.md) sets the policy. The checker
+recognizes older and unknown formats, and the contract tests check the samples of every release.
 
 Add an explicit versioning and compatibility policy for the provisional
 envelope, knowledge record, and semantic change contract before evolving

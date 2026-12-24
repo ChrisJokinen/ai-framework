@@ -2554,6 +2554,364 @@
           }
         }
       }
+    },
+    {
+      "name": "current and older formats that still fit",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"0.4\"}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"schema_version\": \"0.3\"}, {\"kind\": \"feature\", \"id\": \"X-3\", \"status\": \"proposed\", \"title\": \"X-3\", \"payload\": {}, \"schema_version\": \"0.2\"}, {\"kind\": \"feature\", \"id\": \"X-4\", \"status\": \"proposed\", \"title\": \"X-4\", \"payload\": {}}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "older format that no longer fits",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"schema_version\": \"0.2\", \"relationships\": [{\"type\": \"constrains\", \"target\": \"X-1\"}]}]"
+      },
+      "errors": [
+        [
+          "schema",
+          "spec/items.json X-2"
+        ],
+        [
+          "older-format",
+          "spec/items.json X-2"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "mistake in a current record is not blamed on its format",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"done\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"0.4\"}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"done\", \"title\": \"X-2\", \"payload\": {}}]"
+      },
+      "errors": [
+        [
+          "schema",
+          "spec/items.json X-1"
+        ],
+        [
+          "schema",
+          "spec/items.json X-2"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "format newer than the tool",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"9.9\", \"relationships\": [{\"type\": \"new_type\", \"target\": \"X-9\"}], \"new_field\": 1}]"
+      },
+      "errors": [
+        [
+          "unsupported-version",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "format that was never released",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"0.1\"}]"
+      },
+      "errors": [
+        [
+          "unsupported-version",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "record in an unsupported format can still be a target",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"9.9\"}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"schema_version\": \"0.4\", \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-1\"}]}]"
+      },
+      "errors": [
+        [
+          "unsupported-version",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "format that is not a version number",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"latest\"}]"
+      },
+      "errors": [
+        [
+          "schema",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "format of a knowledge record",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"0.4\"}]",
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"schema_version\": \"9.9\", \"supersedes\": \"K-9\", \"evidence\": [{\"source\": \"gone/a.py\"}]}, {\"id\": \"K-2\", \"schema_version\": \"0.3\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"docs/guide.md\", \"summary\": \"s\"}]}]"
+      },
+      "errors": [
+        [
+          "unsupported-version",
+          "spec/knowledge.json K-1"
+        ],
+        [
+          "schema",
+          "spec/knowledge.json K-2"
+        ],
+        [
+          "older-format",
+          "spec/knowledge.json K-2"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          },
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "older format that breaks a rule only the checker knows",
+      "change": {
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"schema_version\": \"0.3\", \"subject\": \"s\", \"classification\": \"inferred\", \"status\": \"observed\", \"evidence\": [{\"source\": \"notes.md\", \"summary\": \"s\", \"revision\": \"abc\"}]}]"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/knowledge.json K-1"
+        ],
+        [
+          "older-format",
+          "spec/knowledge.json K-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "older format with a link that the checker rejects",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"0.3\", \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-1\"}]}]"
+      },
+      "errors": [
+        [
+          "self-link",
+          "spec/items.json X-1"
+        ],
+        [
+          "older-format",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "unsupported format is not checked against configured fields either",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"9.9\", \"owner\": \"nobody\", \"uses\": \"X-9\", \"file\": \"gone.md\", \"uses_version\": \"1\"}]"
+      },
+      "errors": [
+        [
+          "unsupported-version",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope",
+            "fields": {
+              "owner": {
+                "values": [
+                  "team"
+                ]
+              },
+              "due": {
+                "required": true
+              },
+              "other": {
+                "values": [
+                  "a"
+                ]
+              }
+            },
+            "references": [
+              {
+                "field": "uses",
+                "to": [
+                  "items"
+                ]
+              }
+            ],
+            "paths": [
+              {
+                "field": "file"
+              },
+              {
+                "field": "absent"
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }

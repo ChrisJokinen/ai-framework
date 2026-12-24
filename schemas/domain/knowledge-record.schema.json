@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/domain/knowledge-record.schema.json",
   "title": "Repository Knowledge Record",
-  "$comment": "Provisional schema, version 0.5. Shape for investigation findings and developer-confirmed knowledge. Records are append-only: a correction is a new record that names the one it supersedes, never an edit. Evidence is bound to the revision it was read at, so a record's validity is a function of those revisions (see ADR-006).",
+  "$comment": "Provisional schema, version 0.4. Shape for investigation findings and developer-confirmed knowledge. Records are append-only: a correction is a new record that names the one it supersedes, never an edit. Evidence is bound to the revision it was read at, so a record's validity is a function of those revisions (see ADR-006).",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "subject", "classification", "status"],
@@ -14,7 +14,7 @@
       "pattern": "^[^\\s/#@:]+$(?!\\n)"
     },
     "schemaVersion": {
-      "$comment": "The schema version the record was written against. Optional while the schemas are provisional.",
+      "$comment": "The format version the record was written for, the same for every kind of record (ADR-018). Optional while the format is provisional.",
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+$"
     },

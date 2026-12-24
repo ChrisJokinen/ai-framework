@@ -22,6 +22,9 @@ SCHEMAS = {
     "knowledge-record": "domain/knowledge-record.schema.json",
     "change-contract": "semantic/change-contract.schema.json",
 }
+FORMAT_VERSION = "0.4"  # of the record schemas; see ADR-018 for when it changes
+OLDER_FORMATS = ("0.2", "0.3")  # released before it, oldest first
+CHANGES = f"https://github.com/ChrisJokinen/ai-framework/blob/v{__version__}/schemas/README.md"
 CONFIG_VERSIONS = ("0.1",)
 CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
 
@@ -86,6 +89,7 @@ class Record:
     where: str
     path: str
     data: dict[str, Any]
+    readable: bool = True  # False if written for a format this release does not know
 
 
 @dataclass
@@ -306,6 +310,10 @@ class Checker:
             else:
                 self.ids[name][identifier] = record
 
+    def readable(self, name: str) -> list[tuple[int, Record]]:
+        """The set's records with their positions, without those in an unsupported format."""
+        return [(position, record) for position, record in enumerate(self.records[name]) if record.readable]
+
     def unused(self, where: str, field_name: str) -> None:
         self.error(
             where, "field-never-used",
@@ -315,7 +323,7 @@ class Checker:
     def items(self, name: str, spec: dict, kind: str) -> Iterator[tuple[int, Record, Any]]:
         """Yield each value of a configured field, split when a separator is set."""
         present = False
-        for position, record in enumerate(self.records[name]):
+        for position, record in self.readable(name):
             for value in select(record.data, spec["field"].split(".")):
                 present = True
                 if kind == "paths":
@@ -328,7 +336,7 @@ class Checker:
                         part = part.strip() if isinstance(part, str) else part
                         if part not in spec.get("none", []):
                             yield position, record, part
-        if self.records[name] and not present and not spec.get("optional"):
+        if self.readable(name) and not present and not spec.get("optional"):
             self.unused(f"sets.{name}", spec["field"])
 
     def locators(self, value: Any) -> Iterator[Any]:
@@ -348,7 +356,7 @@ class Checker:
     def check_fields(self, name: str, spec: dict) -> None:
         for field_name, rule in spec.get("fields", {}).items():
             present = False
-            for record in self.records[name]:
+            for _, record in self.readable(name):
                 matches = list(select(record.data, field_name.split(".")))
                 present = present or bool(matches)
                 values = [v for found in matches for v in leaves(found)]
@@ -360,7 +368,7 @@ class Checker:
                         self.error(record.where, "bad-value", f"'{field_name}' is {value!r}, not one of {rule['values']}")
                     if "pattern" in rule and not re.fullmatch(rule["pattern"], str(value)):
                         self.error(record.where, "bad-value", f"'{field_name}' {value!r} does not match {rule['pattern']}")
-            if self.records[name] and not present and not (rule.get("required") or rule.get("optional")):
+            if self.readable(name) and not present and not (rule.get("required") or rule.get("optional")):
                 self.unused(f"sets.{name}", field_name)
 
     def check_references(self, name: str, spec: dict) -> int:
@@ -376,7 +384,7 @@ class Checker:
                 identifier = self.check_reference(record.where, reference["field"], value, targets)
                 if identifier:
                     seen.setdefault(identifier, set()).add(position)
-            for record in self.records[name]:
+            for _, record in self.readable(name):
                 self.check_stated_versions(record, reference["field"], targets)
         return count
 
@@ -418,6 +426,40 @@ class Checker:
             states = "states no version" if current is None else f"is now version {current}"
             self.warn(where, "version-mismatch", f"names {identifier} version {version[1:]}, but {identifier} {states}")
 
+    def check_schema(self, name: str, spec: dict) -> None:
+        schema = self.schema(spec["schema"])
+        for record in self.records[name]:
+            version = record.data.get("schema_version") if spec["schema"] in SCHEMAS else None
+            if isinstance(version, str) and re.fullmatch(r"\d+\.\d+", version):
+                record.readable = version in (*OLDER_FORMATS, FORMAT_VERSION)
+            if not record.readable:
+                self.error(
+                    record.where, "unsupported-version",
+                    f"is written for format {version}, so its contents were not checked; "
+                    f"ai-spec-check {__version__} reads {', '.join([*OLDER_FORMATS, FORMAT_VERSION])}",
+                )
+                continue
+            try:
+                found = schema_errors(schema, record.data)
+            except Exception as exc:  # such as a $ref that cannot be resolved
+                raise ConfigError(f"schema {spec['schema']} cannot be used: {exc}") from exc
+            for message in found:
+                self.error(record.where, "schema", message)
+
+    def explain_older_formats(self) -> None:
+        """Point out an older format on records with problems that a format change may have caused."""
+        codes = {"schema", "unknown-id", "missing-file", "bad-target", "duplicate-link", "self-link", "link-loop"}
+        problems = {finding.where for finding in self.report.errors if finding.code in codes}
+        for name, spec in self.sets.items():
+            for record in self.records[name] if spec.get("schema") in SCHEMAS else []:
+                version = record.data.get("schema_version")
+                if version in OLDER_FORMATS and record.where in problems:
+                    self.error(
+                        record.where, "older-format",
+                        f"is written for format {version}, and the format is now {FORMAT_VERSION}, "
+                        f"which may explain its other problems; see what changed at {CHANGES}",
+                    )
+
     # --- relationships -----------------------------------------------------
 
     def check_relationships(self, name: str, spec: dict) -> int:
@@ -426,7 +468,7 @@ class Checker:
         # A configured reference already checks that the target exists.
         configured = field_name in [item["field"] for item in spec.get("references", [])]
         count = 0
-        for record in self.records[name]:
+        for _, record in self.readable(name):
             seen: set[tuple[str, str]] = set()
             relationships = record.data.get("relationships")
             for link in relationships if isinstance(relationships, list) else []:
@@ -515,7 +557,7 @@ class Checker:
         paths = [item["field"] for item in spec.get("paths", [])]
         references = [item["field"] for item in spec.get("references", [])]
         count = external = 0
-        for record in self.records[name]:
+        for _, record in self.readable(name):
             evidence = record.data.get("evidence")
             for item in evidence if isinstance(evidence, list) else []:
                 source = item.get("source") if isinstance(item, dict) else None
@@ -777,14 +819,7 @@ class Checker:
                 self.register(name, spec["id"])
         for name, spec in self.sets.items():
             if "schema" in spec:
-                schema = self.schema(spec["schema"])
-                for record in self.records[name]:
-                    try:
-                        found = schema_errors(schema, record.data)
-                    except Exception as exc:  # such as a $ref that cannot be resolved
-                        raise ConfigError(f"schema {spec['schema']} cannot be used: {exc}") from exc
-                    for message in found:
-                        self.error(record.where, "schema", message)
+                self.check_schema(name, spec)
             self.check_fields(name, spec)
             references, paths = self.check_references(name, spec), self.check_paths(name, spec)
             self.report.summary.append(f"{name}: {len(self.records[name])} records, {references} references, {paths} paths")
@@ -795,6 +830,7 @@ class Checker:
             if not self.records[name]:
                 self.warn(f"sets.{name}", "empty-set", "has no records")
         self.check_loops()
+        self.explain_older_formats()
         self.check_registered_files()
         self.check_numbered_sections()
         self.check_mentions()

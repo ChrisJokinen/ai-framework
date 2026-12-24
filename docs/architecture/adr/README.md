@@ -31,3 +31,4 @@ needs explicit maintainer approval. What has been built is tracked in the
 | ADR-015 | [Record identity and references](ADR-015-record-identity-and-references.md) |
 | ADR-016 | [Relationship types](ADR-016-relationship-types.md) |
 | ADR-017 | [Evidence and provenance](ADR-017-evidence-and-provenance.md) |
+| ADR-018 | [Format versions and compatibility](ADR-018-format-versions-and-compatibility.md) |

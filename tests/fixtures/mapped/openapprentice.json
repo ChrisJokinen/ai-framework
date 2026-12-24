@@ -21,7 +21,7 @@
       "source_text": "- id: BUSINESS-001\n  title: Evidence-based progression\n  severity: critical\n  statement: >\n    Progression depends on demonstrated competency, not on lesson completion or time spent alone. Students must not be forced through material they have already demonstrated they understand.\n  evidence:\n    - docs/PROJECT_CHARTER.md#operating-principles\n    - docs/PROJECT_CHARTER.md#learning-modes\n  confidence: authoritative\n",
       "unmapped": {},
       "record": {
-        "schema_version": "0.2",
+        "schema_version": "0.4",
         "kind": "rule",
         "id": "BUSINESS-001",
         "status": "unknown",
@@ -46,7 +46,7 @@
         "how": "Split into 'method', 'procedure', and 'observed_at'."
       },
       "record": {
-        "schema_version": "0.5",
+        "schema_version": "0.4",
         "id": "F-002",
         "subject": "Bundled Go curriculum",
         "classification": "known",
@@ -71,7 +71,7 @@
       "source_text": "# .ai-spec/features/FEATURE-046.yaml\nid: FEATURE-046\nname: \"PHP content package, layer 2: relationships and runnable examples\"\nstatus: implemented\napproval: approved\ncreated: \"2026-12-22\"\nwork_item: WORK-025\nreview: \"Decided by the developer on 2026-12-22: examples are both plain illustrations and demonstrations of surprising behavior; relationships and examples ship in one pull request (1b); each example is a standalone script whose expected output is written in it and checked in the sandbox (2a). Design approved by the developer on 2026-12-22.\"\napplicable_rules:\n  business: [BUSINESS-005, BUSINESS-008, BUSINESS-013]\n  security: [SECURITY-007, SECURITY-009]\n  architecture: [ARCH-005]\n# .ai-spec/traceability/matrix.yaml\nlinks:\n  - feature: FEATURE-046\n    code:\n      - content-packages/php/content-package.json\n      - content-packages/php/knowledge/php.json\n    tests:\n      - tests/unit/test_php_content_package.py\n      - plugins/php/tests/php_examples.py\n      - plugins/php/tests/test_php_examples.py\n      - plugins/php/tests/test_php_example_runs.py\n    status: implemented\n",
       "unmapped": {},
       "record": {
-        "schema_version": "0.2",
+        "schema_version": "0.4",
         "kind": "feature",
         "id": "FEATURE-046",
         "status": "implemented",
@@ -144,7 +144,7 @@
       "source_text": "# .ai-spec/execution/current.yaml\nwork_025_php_content_layer2_session:\n  id: work-025-php-content-layer2-2026-12-22\n  branch: feature/work-025-php-relationships-examples\n  feature: FEATURE-046\n  status: done\n  verification: \"pytest -q: 1087 passed, 19 skipped in 564.03s after the review fixes (1080 before) (the new sandbox test skips locally, no runtime here); tests/unit/test_php_content_package.py 40 passed; all 65 examples passed in the pinned PHP 8.5.14 image through host Docker; apprentice content validate valid (php-content@0.2.0); ruff check and format clean (237 files); mypy clean (98 files); check_ai_spec.py and validate_repository.py pass; markdownlint 0 errors; lychee --offline OK.\"\n",
       "unmapped": {},
       "record": {
-        "schema_version": "0.2",
+        "schema_version": "0.4",
         "kind": "openapprentice:verification-report",
         "id": "work-025-php-content-layer2-2026-12-22",
         "status": "unknown",
