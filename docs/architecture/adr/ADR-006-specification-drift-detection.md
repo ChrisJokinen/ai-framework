@@ -81,7 +81,7 @@ Accepted drift is recorded back into `.ai-spec` only through a reviewed change. 
 
 ## Consequences
 
-- Evidence cannot support a `known` classification without a `revision` and a `measured` basis, or when it only shows where an idea came from. The schema enforces this.
+- Evidence cannot support a `known` classification without a `measured` basis and a `revision` or dated `digest` (ADR-017), or when it only shows where an idea came from. The schema enforces this.
 - Drift detection depends on investigation recording `surface`, `locator`, and `revision` for evidence. Investigation output that leaves them out produces fewer drift candidates. It does not produce false confidence.
 - Fail-closed gating will block more merges at first, while coverage is incomplete. That is intended: an unchecked surface is reported, not hidden.
 - The append-only history makes it possible to audit why a drift was accepted and when that acceptance expires.

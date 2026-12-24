@@ -8,7 +8,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 from urllib.parse import unquote
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -510,6 +510,56 @@ class Checker:
             elif isinstance(value, str) and value.strip():
                 self.check_reference(where, "relationships.evidence", value.strip(), list(self.ids))
 
+    def check_knowledge(self, name: str, spec: dict) -> None:
+        """Apply ADR-017 to knowledge records. The schema reports malformed ones."""
+        paths = [item["field"] for item in spec.get("paths", [])]
+        references = [item["field"] for item in spec.get("references", [])]
+        count = external = 0
+        for record in self.records[name]:
+            evidence = record.data.get("evidence")
+            for item in evidence if isinstance(evidence, list) else []:
+                source = item.get("source") if isinstance(item, dict) else None
+                if not isinstance(source, str) or not source.strip():
+                    continue
+                count += 1
+                source = source.strip()
+                if "://" in source:
+                    external += 1
+                elif item.get("method") != "ask" and not {"evidence.source", "evidence"} & {*paths, *references}:
+                    self.check_source(record.where, source)
+            self.check_correction(record, "supersedes" in references)
+        self.report.summary.append(f"{name}: {count} pieces of evidence ({external} external, not checked)")
+
+    def check_source(self, where: str, source: str) -> None:
+        """Warn if a cited file is gone: the evidence may have been read at an older commit."""
+        if "/" in source:
+            self.check_target(where, self.root, source, "missing-source", gone=self.warn)
+            return
+        parsed = REFERENCE.fullmatch(source)
+        if parsed and (parsed["project"] or self.set_of(parsed["id"])):
+            self.check_reference(where, "evidence.source", source, list(self.ids))
+        else:
+            self.error(
+                where, "unknown-id",
+                f"'evidence.source' names {source!r}, which is not a defined record; "
+                f"write './{source}' for a file in the top folder, or use method 'ask' for a person",
+            )
+
+    def check_correction(self, record: Record, configured: bool) -> None:
+        own, earlier = record.data.get("id"), record.data.get("supersedes")
+        if not isinstance(earlier, str) or not earlier.strip():
+            return
+        earlier = earlier.strip()
+        if configured:
+            parsed = REFERENCE.fullmatch(earlier)
+            identifier = parsed["id"] if parsed and not parsed["project"] and self.set_of(parsed["id"]) else None
+        else:
+            identifier = self.check_reference(record.where, "supersedes", earlier, list(self.ids))
+        if identifier and identifier == own:
+            self.error(record.where, "self-link", "'supersedes' names the record itself")
+        elif identifier and isinstance(own, str):
+            self.links["supersedes"].setdefault(own, []).append(identifier)
+
     def check_loops(self) -> None:
         """Report loops, visiting each record once and without recursion, so long chains are safe."""
         for kind, links in self.links.items():
@@ -533,15 +583,21 @@ class Checker:
 
     # --- evidence ----------------------------------------------------------
 
-    def check_target(self, where: str, base: Path, target: str, code: str) -> Path | None:
-        """Check a path with an optional #heading; return the file if it exists."""
+    def check_target(
+        self, where: str, base: Path, target: str, code: str, gone: Callable[[str, str, str], None] | None = None
+    ) -> Path | None:
+        """Check a path with an optional #heading; return the file if it exists.
+
+        'gone' reports a missing file or heading, as an error unless given.
+        """
+        gone = gone or self.error
         path_text, _, fragment = target.partition("#")
         path = (base / path_text).resolve() if path_text else base
         if path != self.root and self.root not in path.parents:
             self.error(where, code, f"'{target}' is outside the project")
             return None
         if not path.exists():
-            self.error(where, code, f"'{path_text}' does not exist")
+            gone(where, code, f"'{path_text}' does not exist")
             return None
         if fragment and path.suffix.lower() == ".md" and path.is_file():
             if path not in self.anchors:
@@ -550,7 +606,7 @@ class Checker:
                     return None
                 self.anchors[path] = heading_anchors(text)
             if fragment not in self.anchors[path]:
-                self.error(where, "missing-heading", f"'{path_text or self.name(path)}' has no heading '#{fragment}'")
+                gone(where, "missing-heading", f"'{path_text or self.name(path)}' has no heading '#{fragment}'")
         elif fragment:
             self.warn(where, "unchecked", f"'#{fragment}' in {path_text} was not checked; only Markdown headings are")
         return path
@@ -734,6 +790,8 @@ class Checker:
             self.report.summary.append(f"{name}: {len(self.records[name])} records, {references} references, {paths} paths")
             if spec.get("schema") == "document-envelope":
                 self.report.summary.append(f"{name}: {self.check_relationships(name, spec)} relationships")
+            if spec.get("schema") == "knowledge-record":
+                self.check_knowledge(name, spec)
             if not self.records[name]:
                 self.warn(f"sets.{name}", "empty-set", "has no records")
         self.check_loops()

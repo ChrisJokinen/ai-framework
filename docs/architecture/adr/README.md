@@ -30,3 +30,4 @@ needs explicit maintainer approval. What has been built is tracked in the
 | ADR-014 | [File-based persistence](ADR-014-file-based-persistence.md) |
 | ADR-015 | [Record identity and references](ADR-015-record-identity-and-references.md) |
 | ADR-016 | [Relationship types](ADR-016-relationship-types.md) |
+| ADR-017 | [Evidence and provenance](ADR-017-evidence-and-provenance.md) |

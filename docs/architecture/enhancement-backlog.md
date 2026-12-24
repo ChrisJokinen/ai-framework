@@ -35,6 +35,7 @@ IDs are stable and are not reused. `ai-spec-check` verifies this table in CI.
 | AF-B00 | Establish representative compatibility fixtures | Done | — |
 | AF-B01 | Define entity identity and reference rules | Done | AF-B00 |
 | AF-B02 | Define the initial typed relationship vocabulary | Done | AF-B01 |
+| AF-B03 | Define provenance and evidence references | Done | AF-B01 |
 | AF-B26 | Ship a structural checker | Done | — |
 
 ### Now
@@ -43,7 +44,6 @@ Finish the core model that is already partly built.
 
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
-| AF-B03 | Define provenance and evidence references | Partly done | AF-B01 |
 | AF-B05 | Version existing schemas and test compatibility | Partly done | AF-B00, AF-B01, AF-B02, AF-B03 |
 | AF-B06 | Define format, document, and requirement version axes | Not started | AF-B01, AF-B05 |
 | AF-B07 | Define lifecycle and approval event records | Partly done | AF-B02, AF-B03, AF-B06 |
@@ -143,11 +143,9 @@ relationship type.
 
 ### AF-B03: Define provenance and evidence references
 
-**Done so far:** evidence separates measured from inferred and origin from support, and a
-`known` claim needs a revision.
-
-**Remaining:** collection method, content digest, explicitly unversioned evidence, and redaction
-rules.
+**Done:** [ADR-017](adr/ADR-017-evidence-and-provenance.md) defines how evidence states its version,
+how it was collected, and what was left out. The knowledge record and the checker enforce what they
+can. Keeping secrets out is a rule for authors; nothing detects them.
 
 Extend the existing knowledge-record evidence concepts for reusable
 provenance, collection method, revision, timestamp, confidence, and optional

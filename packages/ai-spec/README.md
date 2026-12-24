@@ -55,7 +55,7 @@ links: {files: ["docs/**/*.md"]}
 | `sets.*.references` | Named IDs exist in the allowed sets, at the version named. With `paths: true`, values containing `/` are checked as files |
 | `sets.*.paths` | Named files and Markdown headings exist inside the project |
 | `sets.*.fields` | Fields are present and use the allowed values |
-| `sets.*.schema` | Records fit a framework schema or your own. With `document-envelope`, [relationships](#relationships) are checked too |
+| `sets.*.schema` | Records fit a framework schema or your own. With `document-envelope`, [relationships](#relationships) are checked too, and with `knowledge-record`, [evidence](#evidence) |
 | `coverage` | Every record of one set is referenced by another. `where` limits it to some records; `with` also requires a value in a second field |
 | `registered_files` | Every file in a folder is listed in a register |
 | `numbered_sections` | Citations such as `E023 §9` match a numbered heading |
@@ -94,6 +94,21 @@ targets may be, and needs `paths: true` to allow files.
 
 A link to a record in your own format gives an `unchecked` warning if the type needs a certain kind
 of record, because the checker cannot tell what kind it is.
+
+### Evidence
+
+If a set uses `schema: knowledge-record`, each evidence `source` and `supersedes` is checked without
+further configuration, using the rules in
+[ADR-017](../../docs/architecture/adr/ADR-017-evidence-and-provenance.md).
+
+- **A missing file or heading is a warning** (`missing-source` or `missing-heading`), because the
+  evidence may have been read at an older commit.
+- **An undefined record is an error** (`unknown-id`). Write `./notes.md` for a file in the top folder.
+- **A record may not supersede itself**, directly (`self-link`) or through others (`link-loop`).
+- **URLs are not opened.** The summary says how many there were.
+- **People are not checked.** With `method: ask`, the source is a person or role.
+
+The checker does not look for passwords, keys, or personal data. Use a dedicated secret scanner.
 
 ### Record versions and other projects
 

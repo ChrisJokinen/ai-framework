@@ -79,7 +79,8 @@ Each relationship should contain:
 
 ## Provenance model
 
-Evidence should record, where applicable:
+[ADR-017](adr/ADR-017-evidence-and-provenance.md) defines the evidence fields. Evidence should
+record, where applicable:
 
 - Source and locator.
 - Collector or tool.

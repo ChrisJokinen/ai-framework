@@ -19,6 +19,22 @@ A schema checks one record at a time, so it cannot tell whether an ID is unique 
 target exists; `ai-spec-check` covers those. Neither can tell whether the person named in an
 approval really gave it.
 
+## Changes in 0.5
+
+Only the knowledge record changes. See
+[ADR-017](../docs/architecture/adr/ADR-017-evidence-and-provenance.md).
+
+- **New on evidence:** `digest`, `unversioned`, `method`, `procedure`, `collected_by`, and `redacted`.
+- **`observed_at` on evidence:** may be a date without a time.
+- **`known`:** may rest on a `digest` with `observed_at` instead of a `revision`.
+
+Records that were valid before and are now rejected:
+
+| Record | How to fix it |
+| --- | --- |
+| Evidence with no `revision` | Add the `revision` or a `digest`, or say why there is none in `unversioned` |
+| Evidence with a blank `source` | Name the source |
+
 ## Changes in 0.4
 
 Only the envelope changes. See

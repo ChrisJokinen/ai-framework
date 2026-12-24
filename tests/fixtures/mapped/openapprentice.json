@@ -42,11 +42,11 @@
       "preserves": "The bundled Go curriculum has status `generated` (not approved) and 56 objectives.",
       "source_text": "metadata:\n  observed_on: \"2026-12-08\"\n  base_commit: 77048ab\nfacts:\n  - id: F-002\n    statement: >-\n      The bundled Go curriculum has status `generated` (not approved) and 56 objectives.\n    evidence: [src/open_apprentice/curricula/go-go1-27.json]\n    confidence: observed\n    how: \"`apprentice curriculum show go-go1-27-curriculum`, 2026-12-07.\"\n",
       "unmapped": {
-        "observed_on": "'observed_at' takes only a full timestamp, and the source gives a date.",
-        "how": "The command is kept as the locator. Its date is dropped for the same reason as 'observed_on'."
+        "observed_on": "The file's date for all its facts. This fact gives its own date, kept as 'observed_at'.",
+        "how": "Split into 'method', 'procedure', and 'observed_at'."
       },
       "record": {
-        "schema_version": "0.2",
+        "schema_version": "0.5",
         "id": "F-002",
         "subject": "Bundled Go curriculum",
         "classification": "known",
@@ -57,8 +57,10 @@
             "summary": "The bundled Go curriculum has status `generated` (not approved) and 56 objectives.",
             "surface": "runtime",
             "basis": "measured",
-            "locator": "`apprentice curriculum show go-go1-27-curriculum`",
-            "revision": "77048ab"
+            "revision": "77048ab",
+            "method": "run",
+            "procedure": "apprentice curriculum show go-go1-27-curriculum",
+            "observed_at": "2026-12-07"
           }
         ]
       }
