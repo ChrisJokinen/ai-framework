@@ -132,8 +132,10 @@ class MappedRecordTests(unittest.TestCase):
         for result in results:
             with self.subTest(result["quote"]):
                 self.assertIn(result["state"], {"passed", "skipped"})
+                self.assertTrue(result["quote"].strip())
                 self.assertIn(result["quote"], report)
                 if result["state"] == "skipped":
+                    self.assertTrue(result["reason"].strip())
                     self.assertIn(result["reason"], report)
 
 
