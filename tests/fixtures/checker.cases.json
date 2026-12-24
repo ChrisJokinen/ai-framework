@@ -4213,6 +4213,425 @@
           }
         }
       }
+    },
+    {
+      "name": "criterion of an old version does not excuse another link, old version first",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"version\": \"2\", \"criteria\": [{\"id\": \"AC-1\", \"statement\": \"Holds.\"}]}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"satisfies\", \"target\": \"X-1#AC-9\", \"target_version\": \"1\"}, {\"type\": \"depends_on\", \"target\": \"X-1#AC-9\"}]}]"
+      },
+      "errors": [
+        [
+          "unknown-criterion",
+          "spec/items.json X-2"
+        ]
+      ],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/items.json X-2"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "X-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "criterion of an old version does not excuse another link, old version last",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"version\": \"2\", \"criteria\": [{\"id\": \"AC-1\", \"statement\": \"Holds.\"}]}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-1#AC-9\"}, {\"type\": \"satisfies\", \"target\": \"X-1#AC-9\", \"target_version\": \"1\"}]}]"
+      },
+      "errors": [
+        [
+          "unknown-criterion",
+          "spec/items.json X-2"
+        ]
+      ],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/items.json X-2"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "X-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "criterion superseded in another project",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"other-project:X-1#AC-1\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-2"
+        ]
+      ],
+      "warnings": [
+        [
+          "unchecked",
+          "spec/items.json X-2"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "X-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "two versions of one target",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"version\": \"2\", \"criteria\": [{\"id\": \"AC-1\", \"statement\": \"Holds.\"}]}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-1@2\", \"target_version\": \"1\"}]}]"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/items.json X-2"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "X-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "criterion of an old version does not excuse another link, old version first when also configured",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"version\": \"2\", \"criteria\": [{\"id\": \"AC-1\", \"statement\": \"Holds.\"}]}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"satisfies\", \"target\": \"X-1#AC-9\", \"target_version\": \"1\"}, {\"type\": \"depends_on\", \"target\": \"X-1#AC-9\"}]}]"
+      },
+      "errors": [
+        [
+          "unknown-criterion",
+          "spec/items.json X-2"
+        ]
+      ],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/items.json X-2"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "X-\\d+"
+            },
+            "schema": "document-envelope",
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "items"
+                ],
+                "paths": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "criterion of an old version does not excuse another link, old version last when also configured",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"version\": \"2\", \"criteria\": [{\"id\": \"AC-1\", \"statement\": \"Holds.\"}]}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-1#AC-9\"}, {\"type\": \"satisfies\", \"target\": \"X-1#AC-9\", \"target_version\": \"1\"}]}]"
+      },
+      "errors": [
+        [
+          "unknown-criterion",
+          "spec/items.json X-2"
+        ]
+      ],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/items.json X-2"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "X-\\d+"
+            },
+            "schema": "document-envelope",
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "items"
+                ],
+                "paths": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "criterion superseded in another project when also configured",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"other-project:X-1#AC-1\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-2"
+        ]
+      ],
+      "warnings": [
+        [
+          "unchecked",
+          "spec/items.json X-2"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "X-\\d+"
+            },
+            "schema": "document-envelope",
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "items"
+                ],
+                "paths": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "two versions of one target when also configured",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"version\": \"2\", \"criteria\": [{\"id\": \"AC-1\", \"statement\": \"Holds.\"}]}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-1@2\", \"target_version\": \"1\"}]}]"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/items.json X-2"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "X-\\d+"
+            },
+            "schema": "document-envelope",
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "items"
+                ],
+                "paths": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "correction superseding one criterion",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"criteria\": [{\"id\": \"AC-1\", \"statement\": \"Holds.\"}], \"lifecycle\": \"superseded\"}]",
+        "spec/known.json": "[{\"id\": \"K-1\", \"subject\": \"Exports\", \"classification\": \"uncertain\", \"status\": \"assumed\", \"needed_validation\": \"A test.\", \"supersedes\": \"X-1#AC-1\"}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/known.json K-1"
+        ]
+      ],
+      "warnings": [
+        [
+          "not-replaced",
+          "spec/items.json X-1"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "X-\\d+"
+            },
+            "schema": "document-envelope"
+          },
+          "known": {
+            "files": [
+              "spec/known.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "correction superseding one criterion when also configured",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"criteria\": [{\"id\": \"AC-1\", \"statement\": \"Holds.\"}], \"lifecycle\": \"superseded\"}]",
+        "spec/known.json": "[{\"id\": \"K-1\", \"subject\": \"Exports\", \"classification\": \"uncertain\", \"status\": \"assumed\", \"needed_validation\": \"A test.\", \"supersedes\": \"X-1#AC-1\"}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/known.json K-1"
+        ]
+      ],
+      "warnings": [
+        [
+          "not-replaced",
+          "spec/items.json X-1"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "X-\\d+"
+            },
+            "schema": "document-envelope"
+          },
+          "known": {
+            "files": [
+              "spec/known.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d"
+            },
+            "schema": "knowledge-record",
+            "references": [
+              {
+                "field": "supersedes",
+                "to": [
+                  "items"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "criteria after records that are elsewhere or undefined, in text",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"criteria\": [{\"id\": \"AC-1\", \"statement\": \"Holds.\"}]}]",
+        "docs/more.md": "other-project:X-1#X-2\nX-8#X-9\n"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "docs/more.md:2"
+        ]
+      ],
+      "warnings": [
+        [
+          "unchecked",
+          "docs/more.md:1"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "X-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        },
+        "mentions": [
+          {
+            "files": [
+              "docs/more.md"
+            ],
+            "sets": [
+              "items"
+            ]
+          }
+        ]
+      }
     }
   ]
 }

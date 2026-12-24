@@ -9,7 +9,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 from urllib.parse import unquote
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -192,7 +192,6 @@ class Checker:
         self.ids: dict[str, dict[str, Record]] = {name: {} for name in self.sets}
         # (set, field) -> ID -> positions of the records that name it
         self.referenced: dict[tuple[str, str], dict[str, set[int]]] = {}
-        self.outdated: set[tuple[str, str]] = set()  # (where, reference) whose stated version is not the current one
         self.cited_files: dict[tuple[str, str], set[Path]] = {}
         # relationship type -> ID -> the IDs it points to, for the types that may not form a loop
         self.links: dict[str, dict[str, list[str]]] = {kind: {} for kind in NO_LOOPS}
@@ -351,12 +350,17 @@ class Checker:
             f"no record has '{field_name}', so it was not checked; fix the name or mark it optional",
         )
 
-    def items(self, name: str, spec: dict, kind: str) -> Iterator[tuple[int, Record, Any]]:
-        """Yield each value of a configured field, split when a separator is set."""
+    def items(self, name: str, spec: dict, kind: str) -> Iterator[tuple[int, Record, Any, list]]:
+        """Yield each value of a configured field, split when a separator is set.
+
+        With it come the versions kept beside it, such as target_version beside target. They are
+        left out if one text lists several values, because they may not apply to all of them.
+        """
         present = False
         for position, record in self.readable(name):
-            for value in select(record.data, spec["field"].split(".")):
-                present = True
+            for holder, key in holders(record.data, spec["field"].split(".")):
+                present, value = True, holder[key]
+                versions = list(leaves(holder.get(f"{key}_version")))
                 if kind == "paths":
                     values = list(self.locators(value))
                 else:
@@ -366,7 +370,7 @@ class Checker:
                     for part in parts:
                         part = part.strip() if isinstance(part, str) else part
                         if part not in spec.get("none", []):
-                            yield position, record, part
+                            yield position, record, part, versions if len(parts) == 1 else []
         if self.readable(name) and not present and not spec.get("optional"):
             self.unused(f"sets.{name}", spec["field"])
 
@@ -407,14 +411,12 @@ class Checker:
         for reference in spec.get("references", []):
             targets = reference["to"]
             seen = self.referenced.setdefault((name, reference["field"]), {})
-            for _, record in self.readable(name):
-                self.check_stated_versions(record, reference["field"], targets)
-            for position, record, value in self.items(name, reference, "references"):
+            for position, record, value, versions in self.items(name, reference, "references"):
                 count += 1
                 if reference.get("paths") and isinstance(value, str) and "/" in value:
                     self.check_path(record.where, reference["field"], self.root, value)
                     continue
-                identifier = self.check_reference(record.where, reference["field"], value, targets)
+                identifier = self.check_reference(record.where, reference["field"], value, targets, versions)
                 if identifier:
                     seen.setdefault(identifier, set()).add(position)
         return count
@@ -422,16 +424,22 @@ class Checker:
     def set_of(self, identifier: str) -> str | None:
         return next((name for name, ids in self.ids.items() if identifier in ids), None)
 
-    def check_reference(self, where: str, field_name: str, value: Any, targets: list[str], hint: str = "") -> str | None:
-        """Check an ID, with an optional project, version, and criterion; return the ID if the targets define it."""
+    def check_reference(
+        self, where: str, field_name: str, value: Any, targets: list[str], versions: Iterable = (), hint: str = ""
+    ) -> str | None:
+        """Check an ID, with an optional project, version, and criterion; return the ID if the targets define it.
+
+        'versions' are those stated beside the reference. A criterion of another version is not looked up.
+        """
         parsed = REFERENCE.fullmatch(value) if isinstance(value, str) else None
         if parsed and parsed["project"]:
             self.warn(where, "unchecked", f"{value} is in another project and was not checked")
             return None
         found = self.set_of(parsed["id"]) if parsed else None
         if parsed and found in targets:
-            current = self.check_version(where, parsed["id"], parsed["version"])
-            if parsed["criterion"] and current and (where, value) not in self.outdated:
+            stated = [parsed["version"], *(f"@{str(version).strip()}" for version in versions)]
+            current = [self.check_version(where, parsed["id"], version) for version in stated]
+            if parsed["criterion"] and all(current):
                 self.check_criterion(where, parsed["id"], parsed["criterion"])
             return parsed["id"]
         self.error(
@@ -440,19 +448,6 @@ class Checker:
             + (f"in {found}, not " if found else "not defined in ") + ", ".join(targets) + hint,
         )
         return None
-
-    def check_stated_versions(self, record: Record, field_name: str, targets: list[str]) -> None:
-        """Check a version kept beside a reference, such as target_version beside target."""
-        for holder, key in holders(record.data, field_name.split(".")):
-            for version in leaves(holder.get(f"{key}_version")):
-                for value in leaves(holder[key]):
-                    self.check_stated_version(record.where, str(value).strip(), version, targets)
-
-    def check_stated_version(self, where: str, value: str, version: Any, targets: list[str]) -> None:
-        identifier = value.partition("#")[0]
-        if any(identifier in self.ids[target] for target in targets):
-            if not self.check_version(where, identifier, f"@{str(version).strip()}"):
-                self.outdated.add((where, value))
 
     def check_version(self, where: str, identifier: str, version: str | None) -> bool:
         """Warn when a reference such as '@2' names a version that is not the current one; return if it is current."""
@@ -552,6 +547,9 @@ class Checker:
         """Check a link to a record; return the target without its version."""
         parsed = REFERENCE.fullmatch(target)
         criterion = parsed["criterion"] if parsed else None
+        partial = kind == "supersedes" and criterion
+        if partial:
+            self.error(record.where, "bad-target", f"'supersedes' names {target}, but replaces whole records, not one criterion")
         identifier = parsed["id"] if parsed and not parsed["project"] else None
         if kind in TARGETS and TARGETS[kind][0] == set():
             elsewhere = parsed and parsed["project"]
@@ -563,14 +561,10 @@ class Checker:
             )
             return target
         if not configured:
-            for version in leaves(link.get("target_version")):
-                self.check_stated_version(record.where, target, version, list(self.ids))
+            versions = list(leaves(link.get("target_version")))
             hint = f"; write './{target}' for a file in the top folder" if kind in TARGETS and TARGETS[kind][1] else ""
-            identifier = self.check_reference(record.where, "relationships.target", target, list(self.ids), hint)
-        if not identifier or not self.set_of(identifier):
-            return target
-        if kind == "supersedes" and criterion:
-            self.error(record.where, "bad-target", f"'supersedes' names {target}, but replaces whole records, not one criterion")
+            identifier = self.check_reference(record.where, "relationships.target", target, list(self.ids), versions, hint)
+        if partial or not identifier or not self.set_of(identifier):
             return target
         own = record.data.get("id")
         if identifier == own:
@@ -716,11 +710,16 @@ class Checker:
         if not isinstance(earlier, str) or not earlier.strip():
             return
         earlier = earlier.strip()
+        parsed = REFERENCE.fullmatch(earlier)
+        partial = parsed and parsed["criterion"]
+        if partial:
+            self.error(record.where, "bad-target", f"'supersedes' names {earlier}, but replaces whole records, not one criterion")
         if configured:
-            parsed = REFERENCE.fullmatch(earlier)
             identifier = parsed["id"] if parsed and not parsed["project"] and self.set_of(parsed["id"]) else None
         else:
             identifier = self.check_reference(record.where, "supersedes", earlier, list(self.ids))
+        if partial:
+            return
         if identifier and identifier == own:
             self.error(record.where, "self-link", "'supersedes' names the record itself")
         elif identifier and isinstance(own, str):
@@ -782,7 +781,7 @@ class Checker:
         for item in spec.get("paths", []):
             files = self.cited_files.setdefault((name, item["field"]), set())
             base = self.root / item.get("base", ".")
-            for _, record, value in self.items(name, item, "paths"):
+            for _, record, value, _ in self.items(name, item, "paths"):
                 count += 1
                 path = self.check_path(record.where, item["field"], base, value)
                 if path:
@@ -885,9 +884,9 @@ class Checker:
         """Return the '#criterion' written after an ID in text, without the punctuation that may follow it."""
         written = re.match(r"#([^\s/#@:]+)", rest)
         home = self.set_of(identifier)
-        if not written or not home or self.sets[home].get("schema") != "document-envelope":
+        if not written or home and self.sets[home].get("schema") != "document-envelope":
             return ""
-        for criterion in criteria_of(self.ids[home][identifier]):
+        for criterion in criteria_of(self.ids[home][identifier]) if home else []:
             if re.match(re.escape(criterion) + r"(?![.+-]?\w)", written[1]):
                 return f"#{criterion}"
         name = re.match(r"\w+(?:[.+-]\w+)*", written[1])
