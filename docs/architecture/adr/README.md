@@ -33,3 +33,4 @@ needs explicit maintainer approval. What has been built is tracked in the
 | ADR-017 | [Evidence and provenance](ADR-017-evidence-and-provenance.md) |
 | ADR-018 | [Format versions and compatibility](ADR-018-format-versions-and-compatibility.md) |
 | ADR-019 | [Record versions and approval](ADR-019-record-versions-and-approval.md) |
+| ADR-020 | [Edits to approved records](ADR-020-edits-to-approved-records.md) |

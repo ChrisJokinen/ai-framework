@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os.path
 import re
+import tempfile
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -15,6 +16,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry
 
 from . import __version__
+from .history import HistoryError, Snapshot
 from .readers import heading_anchors, parse_json, parse_tables, parse_yaml, prose_lines
 
 SCHEMAS = {
@@ -50,6 +52,8 @@ TARGETS: dict[str, tuple[set[str] | None, bool]] = {
 }
 MAY_BE_OLD = ("supersedes", "derived_from")  # types that may point to a record no longer in use
 RETIRED = ("superseded", "deprecated", "withdrawn")
+# ADR-020: changes to these fields do not need a new approval. The version is compared separately.
+NOT_TEXT = {"status", "relationships", "lifecycle", "lifecycle_reason", "approval", "schema_version", "version"}
 NO_LOOPS = ("depends_on", "derived_from", "supersedes")
 KNOWLEDGE_KINDS = {
     "questioned": "question", "answered": "question", "decided": "decision",
@@ -116,6 +120,17 @@ def schema_errors(schema: dict, record: Any) -> list[str]:
     return [f"{error.json_path}: {error.message}" for error in validator.iter_errors(record)]
 
 
+def same(first: Any, second: Any) -> bool:
+    """Equal in content and type; Python treats 1 and True as equal."""
+    if type(first) is not type(second):
+        return False
+    if isinstance(first, dict):
+        return first.keys() == second.keys() and all(same(value, second[key]) for key, value in first.items())
+    if isinstance(first, list):
+        return len(first) == len(second) and all(map(same, first, second))
+    return first == second
+
+
 def select(value: Any, parts: list[str]) -> Iterator[Any]:
     """Yield the values at a dotted path, looking inside lists on the way."""
     if not parts:
@@ -156,6 +171,7 @@ def leaves(value: Any) -> Iterator[Any]:
 
 class Checker:
     def __init__(self, root: Path, config: dict) -> None:
+        self.given = Path(os.path.abspath(root))  # as written, so without following links
         self.root = root.resolve()
         self.config = config
         self.sets: dict[str, dict] = config["sets"]
@@ -580,7 +596,7 @@ class Checker:
             self.warn(record.where, "retired-target", f"'{kind}' names {identifier}, which is {state}")
 
     def check_superseded(self) -> None:
-        sets = [name for name, spec in self.sets.items() if spec.get("schema") == "document-envelope"]
+        sets = self.envelopes()
         if any(not record.readable for name in sets for record in self.records[name]):
             return  # the replacement may be a record that could not be read
         replaced = {target for targets in self.links["supersedes"].values() for target in targets}
@@ -855,9 +871,132 @@ class Checker:
                 self.report.warnings -= matches
                 self.report.accepted.update({finding: item["reason"] for finding in matches})
 
+    # --- history -----------------------------------------------------------
+
+    def check_history(self, since: str, config_path: Path | None) -> None:
+        """Apply ADR-020: approved records may not change without a new version or approval."""
+        with tempfile.TemporaryDirectory() as folder:
+            try:
+                snapshot = Snapshot(self.root, since, Path(folder))
+                earlier = self.earlier(snapshot, config_path)
+            except HistoryError as exc:
+                raise ConfigError(f"cannot compare with '{since}': {exc}") from exc
+        commit = f"{snapshot.commit[:7]}"
+        for finding in earlier.report.errors:
+            if finding.code in ("unreadable", "outside-project"):
+                self.warn(finding.where, "not-compared", f"could not be read at {commit}: {finding.message}")
+        current: dict[str, Record] = {}
+        for name in self.envelopes():
+            for record in self.records[name]:
+                if isinstance(record.data.get("id"), str):
+                    current.setdefault(record.data["id"], record)
+        unreadable = {finding.where for finding in self.report.errors if finding.code == "unreadable"}
+        count = 0
+        for old in (record for records in earlier.records.values() for record in records):
+            identifier = old.data.get("id")
+            if not old.data.get("approval") or not isinstance(identifier, str):
+                continue
+            if not old.readable:
+                self.warn(old.where, "not-compared", f"was written for an unsupported format at {commit}")
+                continue
+            count += 1
+            new = current.get(identifier)
+            if new:
+                if new.readable:
+                    self.check_edit(old.data, new, commit)
+            elif old.path not in unreadable:
+                self.error(
+                    old.where, "approved-record-missing",
+                    f"{identifier} was approved at {commit} and is gone; keep it and mark it withdrawn or superseded",
+                )
+        self.report.summary.append(
+            f"history: {count} approved record{'' if count == 1 else 's'} compared with {commit}, from '{since}'"
+        )
+
+    def earlier(self, snapshot: Snapshot, config_path: Path | None) -> Checker:
+        """Load the envelope records of an earlier commit, using the configuration of that time."""
+        found = self.earlier_config(snapshot, config_path)
+        config = self.config
+        if found:
+            try:
+                config = load_config(found)
+            except ConfigError as exc:
+                raise HistoryError(str(exc).replace(f"{snapshot.folder}/", "the earlier ")) from exc
+        else:
+            self.report.summary.append("history: no earlier configuration was found, so the current configuration was used")
+        needed = ("files", "exclude", "table", "records", "id", "schema")
+        sets = {
+            name: {key: spec[key] for key in needed if key in spec}
+            for name, spec in config["sets"].items() if spec.get("schema") == "document-envelope"
+        }
+        checker = Checker(snapshot.folder, {"version": config["version"], "sets": sets})
+        for name, spec in sets.items():
+            snapshot.fill(checker.files(spec, name))
+            checker.records[name] = checker.load_set(name, spec)
+            checker.check_schema(name, spec)
+        return checker
+
+    def earlier_config(self, snapshot: Snapshot, config_path: Path | None) -> Path | None:
+        """Find the configuration of an earlier commit, which may have had another name."""
+        folder, relative = snapshot.folder, None
+        if config_path:
+            # Follow links as they were then, not as they are now, so compare the paths as written.
+            entry = Path(os.path.abspath(config_path))
+            roots = [root for root in (self.given, self.root) if root in entry.parents]
+            relative = entry.relative_to(roots[0]) if roots else None
+        if relative and os.path.lexists(folder / relative):
+            found = (folder / relative).resolve()
+            if folder not in found.parents or not found.is_file():
+                raise HistoryError(f"the earlier {relative} links to a file outside the project's history")
+            snapshot.fill([found])
+            return found
+        if not relative:
+            return None  # the configuration is kept outside the project
+        # It may have been renamed: look at files that are gone, and at the default place.
+        default = folder / ".ai-spec/checker.yaml"
+        possible = [
+            path for path in snapshot.objects
+            if path == default.resolve()
+            or path.suffix.lower() in (".yaml", ".yml", ".json")
+            and not os.path.lexists(self.root / path.relative_to(folder))
+        ]
+        snapshot.fill(possible)
+        candidates = []
+        for path in possible:
+            try:
+                text = path.read_text(encoding="utf-8")
+                content = parse_json(text) if path.suffix.lower() == ".json" else parse_yaml(text)
+            except (OSError, ValueError, RecursionError):
+                continue
+            if isinstance(content, dict) and {"version", "sets"} <= content.keys():
+                candidates.append(path)
+        if len(candidates) > 1:
+            names = ", ".join(sorted(path.relative_to(folder).as_posix() for path in candidates))
+            raise HistoryError(f"{relative} did not exist then, and it is unclear which configuration it replaces: {names}")
+        return candidates[0] if candidates else None
+
+    def envelopes(self) -> list[str]:
+        return [name for name, spec in self.sets.items() if spec.get("schema") == "document-envelope"]
+
+    def check_edit(self, old: dict, record: Record, commit: str) -> None:
+        new = record.data
+        edited = [key for key in sorted({*old, *new} - NOT_TEXT) if not same(old.get(key), new.get(key))]
+        before, now = old["approval"], new.get("approval")
+        if isinstance(now, dict):
+            fine = not isinstance(before, dict) or not same(before.get("approved_at"), now.get("approved_at"))
+            fix = "if the approver confirms the new text, update approved_at; otherwise make it a new draft version"
+        else:
+            fine = not same(old.get("version"), new.get("version"))
+            fix = "give the draft a new version"
+        if edited and not fine:
+            self.error(
+                record.where, "edited-after-approval",
+                f"{', '.join(edited)} changed since it was approved at {commit}; {fix}",
+            )
+
     # --- run ---------------------------------------------------------------
 
-    def run(self) -> Report:
+    def run(self, since: str | None = None, config_path: Path | None = None) -> Report:
         for name, spec in self.sets.items():
             self.records[name] = self.load_set(name, spec)
             if "id" in spec:
@@ -884,6 +1023,8 @@ class Checker:
         self.check_mentions()
         self.check_links()
         self.check_coverage()
+        if since is not None:
+            self.check_history(since, config_path)
         self.accept_warnings()
         return self.report
 
@@ -906,8 +1047,9 @@ def load_config(path: Path) -> dict:
     return config
 
 
-def check(root: Path, config: dict) -> Report:
+def check(root: Path, config: dict, since: str | None = None, config_path: Path | None = None) -> Report:
+    """Check a project. 'since' also compares approved records with an earlier commit."""
     try:
-        return Checker(root, config).run()
+        return Checker(root, config).run(since, config_path)
     except re.error as exc:
         raise ConfigError(f"invalid regular expression {exc.pattern!r}: {exc}") from exc

@@ -19,13 +19,14 @@ uv tool install git+https://github.com/ChrisJokinen/ai-framework
 ai-spec-check                       # uses .ai-spec/checker.yaml in the current folder
 ai-spec-check path/to/project --config path/to/checker.yaml
 ai-spec-check --strict              # also fail on warnings; recommended for CI
+ai-spec-check --since origin/main   # also catch edits to approved records
 ```
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | No problems found. Without `--strict`, there may still be warnings. |
 | 1 | Problems found, or unaccepted warnings with `--strict` |
-| 2 | The check could not run, for example because the configuration is invalid |
+| 2 | The check could not run, for example because the configuration is invalid or `--since` has no history to compare with |
 
 ## Configuration
 
@@ -126,8 +127,38 @@ fields:
   approval.approved_by: { values: [Sam Lee, Program board], optional: true }
 ```
 
-The checker cannot tell whether that person really approved, or that approved text was edited without
-a new version.
+The checker cannot tell whether that person really approved.
+
+### Edits to approved records
+
+`--since` names a commit, branch, or tag. Each record that was approved when your branch split off from
+it is compared with the current files, using the rules in
+[ADR-020](../../docs/architecture/adr/ADR-020-edits-to-approved-records.md). This needs Git, and covers
+sets that use `schema: document-envelope`.
+
+| Code | Problem |
+| --- | --- |
+| `edited-after-approval` | The text changed without a new version or a renewed approval |
+| `approved-record-missing` | An approved record was deleted or given another ID |
+| `not-compared` (warning) | The earlier record could not be read |
+
+- **For a typo**, ask the approver to confirm the new text, then update `approved_at`. If it was
+  approved the same day, include the time.
+- **For a change in meaning**, give the record a new `version` and set it back to `draft`, without the
+  approval.
+- **Changes to `status`, links, and the lifecycle fields** are not edits.
+- **Earlier files are read with the configuration of that time**, even if it was renamed since. If the
+  configuration is kept outside the project, or did not exist yet, the current one is used and the
+  summary says so.
+
+In CI, download the full history. With GitHub Actions:
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+- run: ai-spec-check --strict --since origin/main
+```
 
 ### Evidence
 

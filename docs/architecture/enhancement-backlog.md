@@ -40,6 +40,7 @@ IDs are stable and are not reused. `ai-spec-check` verifies this table in CI.
 | AF-B06 | Define format, document, and requirement version axes | Done | AF-B01, AF-B05 |
 | AF-B07 | Define lifecycle and approval event records | Done | AF-B02, AF-B03, AF-B06 |
 | AF-B26 | Ship a structural checker | Done | — |
+| AF-B27 | Detect edits to approved records | Done | AF-B07 |
 
 ### Now
 
@@ -47,7 +48,6 @@ Finish the core model that is already partly built.
 
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
-| AF-B27 | Detect edits to approved records | Not started | AF-B07 |
 
 ### Next
 
@@ -208,7 +208,7 @@ versions.
 
 **Done:** [ADR-019](adr/ADR-019-record-versions-and-approval.md) ties each approval to one version and
 an optional scope. The envelope and the checker enforce it, along with replacement of old records.
-Editing approved text without a new version is not detected yet; that is AF-B27.
+AF-B27 detects approved text that was edited without a new version.
 
 Specify draft, approved, superseded, deprecated, and withdrawn states;
 approval events; and supersession chains.
@@ -457,6 +457,9 @@ layout. Released in v0.1.0 as [`ai-spec-check`](../../packages/ai-spec/README.md
 SecondStart's CI. See [ADR-009](adr/ADR-009-checker-language-and-configuration.md).
 
 ### AF-B27: Detect edits to approved records
+
+**Done:** `ai-spec-check --since` compares approved records with an earlier commit, as set out in
+[ADR-020](adr/ADR-020-edits-to-approved-records.md).
 
 Compare the current records with an earlier commit, so that approved text cannot change without a new
 version. See [ADR-019](adr/ADR-019-record-versions-and-approval.md).

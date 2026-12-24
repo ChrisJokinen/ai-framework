@@ -83,8 +83,9 @@ No project uses approvals in this format yet, so they have been tested only on s
 - An approval no longer carries over to a new version unnoticed.
 - Approved records that state no version need one. In this repository, that affects one released
   sample and the OpenApprentice example.
-- **A forgotten version change is still not caught.** The checker sees only the current files, so it
-  cannot tell that approved text changed. Comparing with an earlier commit would catch it, which is planned as AF-B27.
+- **A forgotten version change is caught only by comparing with an earlier commit.** The current files
+  do not show that approved text changed. See
+  [ADR-020](ADR-020-edits-to-approved-records.md).
 - The checker cannot tell whether the named person really approved, or whether an agent wrote the
   name.
 
