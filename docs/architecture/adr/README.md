@@ -1,0 +1,30 @@
+# Architecture decisions
+
+Each decision has one record, and the record itself states its current status.
+
+| Status | Meaning |
+| --- | --- |
+| Proposed | The question is recorded, but no answer has been chosen |
+| Direction | The project owner has chosen a direction that guides planning. Open questions remain, and nothing is claimed as built |
+| Accepted | Decided |
+
+A Proposed record may contain a proposed answer, as ADR-006 does. Moving a record to Accepted
+needs explicit maintainer approval. What has been built is tracked in the
+[backlog](../enhancement-backlog.md), not here.
+
+| ID | Decision |
+| --- | --- |
+| ADR-001 | [`.ai-spec` as vendor-neutral specification](ADR-001-ai-spec-vendor-neutral.md) |
+| ADR-002 | [Local-first architecture](ADR-002-local-first-architecture.md) |
+| ADR-003 | [SDD as the primary development model](ADR-003-sdd-primary-model.md) |
+| ADR-004 | [BDD relationship to SDD](ADR-004-bdd-relationship-to-sdd.md) |
+| ADR-005 | [Semantic change analysis](ADR-005-semantic-change-analysis.md) |
+| ADR-006 | [Specification drift detection](ADR-006-specification-drift-detection.md) |
+| ADR-007 | [AI provider abstraction](ADR-007-ai-provider-abstraction.md) |
+| ADR-008 | [Open-source vs commercial boundary](ADR-008-open-source-vs-commercial-boundary.md) |
+| ADR-009 | [Checker language and configuration](ADR-009-checker-language-and-configuration.md) |
+| ADR-010 | [Shared entity and relationship model](ADR-010-entity-and-relationship-model.md) |
+| ADR-011 | [Specification versions, lifecycle, and approval](ADR-011-specification-versions-and-lifecycle.md) |
+| ADR-012 | [Verification evidence and unknown coverage](ADR-012-verification-evidence-and-coverage.md) |
+| ADR-013 | [Independent review](ADR-013-independent-review.md) |
+| ADR-014 | [File-based persistence](ADR-014-file-based-persistence.md) |

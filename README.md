@@ -102,7 +102,7 @@ This makes OpenApprentice a useful example of applying the ideas—not a runtime
 
 **Future direction**
 
-Architecture and roadmap documents propose expanding the shared model, defining specification identity and lifecycle, formalizing verification and review records, and adding traceability and impact analysis. These are proposals, not delivery commitments or current behavior. See the [architecture audit and enhancement proposals](docs/architecture/architecture-audit-enhancements.md), [proposed enhancement architecture](docs/architecture/enhancement-architecture.md), and [proposed roadmap](docs/architecture/enhancement-roadmap.md).
+Architecture documents propose expanding the shared model, defining specification identity and lifecycle, formalizing verification and review records, and adding traceability and impact analysis. These are proposals, not delivery commitments or current behavior. See the [architecture decisions](docs/architecture/adr/README.md), [backlog](docs/architecture/enhancement-backlog.md), and [proposed enhancement architecture](docs/architecture/enhancement-architecture.md).
 
 ## Getting started
 

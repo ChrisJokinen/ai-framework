@@ -1,16 +1,14 @@
-# Architecture Enhancement Implementation Backlog
+# Backlog
 
-## Status and scope
+This is the only list of planned framework work. It is planning guidance, not a commitment or
+authorization to begin. Refine each item against real project records before starting it.
 
-This backlog decomposes the approved enhancement architecture into
-implementation-sized work items. It is planning guidance, not authorization
-to begin engineering. Each item must be refined against the repository and
-compatibility fixtures before implementation.
+- [Architecture decisions](adr/README.md) say what has been decided and what is still open.
+- [Enhancement architecture](enhancement-architecture.md) describes the proposed design.
 
-The initial delivery remains vendor-neutral, local-first, file-based, and
-backward-compatible. Do not introduce a graph database, hosted service, or
-provider-specific contract without a demonstrated requirement and a separate
-decision.
+Work stays vendor-neutral, local-first, file-based, and backward-compatible. Do not introduce a
+graph database, hosted service, or provider-specific contract without a demonstrated requirement
+and a separate decision.
 
 ## Delivery rules
 
@@ -24,15 +22,73 @@ decision.
 - Keep canonical records authoritative; derived indexes must be rebuildable.
 - Keep each accepted architectural decision distinct from unresolved
   implementation details and policy choices.
+- Review schema, migration, and package changes that share a contract together.
 
-## Work breakdown
+## Items
 
-### Phase 0: Compatibility baseline
+IDs are stable and are not reused. `ai-spec-check` verifies this table in CI.
 
-#### AF-B00 — Establish representative compatibility fixtures
+### Done
 
-**Priority:** P0
-**Dependencies:** None
+| ID | Item | Progress | Depends on |
+| --- | --- | --- | --- |
+| AF-B26 | Ship a structural checker | Done | — |
+
+### Now
+
+Finish the core model that is already partly built.
+
+| ID | Item | Progress | Depends on |
+| --- | --- | --- | --- |
+| AF-B00 | Establish representative compatibility fixtures | Partly done | — |
+| AF-B01 | Define entity identity and reference rules | Partly done | AF-B00 |
+| AF-B02 | Define the initial typed relationship vocabulary | Partly done | AF-B01 |
+| AF-B03 | Define provenance and evidence references | Partly done | AF-B01 |
+| AF-B05 | Version existing schemas and test compatibility | Partly done | AF-B00, AF-B01, AF-B02, AF-B03 |
+| AF-B06 | Define format, document, and requirement version axes | Not started | AF-B01, AF-B05 |
+| AF-B07 | Define lifecycle and approval event records | Partly done | AF-B02, AF-B03, AF-B06 |
+
+### Next
+
+Make the records useful for verification and traceability.
+
+| ID | Item | Progress | Depends on |
+| --- | --- | --- | --- |
+| AF-B04 | Establish canonical file persistence and derived indexes | Not started | AF-B01, AF-B02, AF-B03 |
+| AF-B08 | Define migration and compatibility behavior | Not started | AF-B05, AF-B06, AF-B07 |
+| AF-B09 | Define verification contracts | Not started | AF-B02, AF-B03, AF-B06, AF-B07 |
+| AF-B10 | Define immutable execution records | Not started | AF-B03, AF-B09 |
+| AF-B11 | Define evidence freshness and invalidation | Not started | AF-B03, AF-B06, AF-B10 |
+| AF-B15 | Define requirement-to-component and requirement-to-test links | Partly done | AF-B02, AF-B06, AF-B07 |
+| AF-B16 | Define coverage queries and reports | Partly done | AF-B09, AF-B10, AF-B15 |
+| AF-B21 | Validate additive compatibility mapping | Partly done | AF-B08, AF-B15, AF-B16 |
+| AF-B23 | Define evidence gates | Not started | AF-B09, AF-B11 |
+| AF-B25 | Define expiring external facts | Not started | AF-B03, AF-B11 |
+
+### Later
+
+Independent review, change-impact analysis, and layering. Start these when a project needs them.
+
+| ID | Item | Progress | Depends on |
+| --- | --- | --- | --- |
+| AF-B12 | Define reviewer roles and independence policy | Not started | AF-B03, AF-B07, AF-B09 |
+| AF-B13 | Define review, finding, and disposition records | Not started | AF-B02, AF-B03, AF-B12, AF-B16 |
+| AF-B14 | Specify adversarial review workflow | Not started | AF-B07, AF-B09, AF-B10, AF-B12, AF-B13 |
+| AF-B17 | Define normalized structural change records | Not started | AF-B01, AF-B04 |
+| AF-B18 | Implement first structural analyzer adapter | Not started | AF-B17 |
+| AF-B19 | Define specification-impact traversal | Not started | AF-B15, AF-B17 |
+| AF-B20 | Define verification-impact planning | Not started | AF-B11, AF-B16, AF-B18, AF-B19 |
+| AF-B22 | Run six end-to-end reference scenarios | Not started | AF-B14, AF-B16, AF-B20, AF-B21 |
+| AF-B24 | Define layered specifications | Not started | AF-B02, AF-B04 |
+
+## Details
+
+### AF-B00: Establish representative compatibility fixtures
+
+**Done so far:** mapped records from OpenApprentice and SecondStart, with provenance and
+unmapped fields.
+
+**Remaining:** a traceability row, and a verification report with passed and skipped checks.
 
 Capture minimal, reviewed fixtures representing:
 
@@ -53,12 +109,12 @@ Capture minimal, reviewed fixtures representing:
 **Validation:** Fixture review and baseline schema/validator checks. Do not
 claim runtime compatibility based on static fixtures alone.
 
-### Phase 1: Core model
+### AF-B01: Define entity identity and reference rules
 
-#### AF-B01 — Define entity identity and reference rules
+**Done so far:** the checker enforces unique IDs and reports malformed, duplicate, and dangling
+references; relationships accept `target_version`.
 
-**Priority:** P0
-**Dependencies:** AF-B00
+**Remaining:** ID namespace rules, and references that resolve to an exact approved version.
 
 Specify project-scoped identity, entity kind, stable logical ID, and optional
 version reference. Define how source paths and locators differ from entity
@@ -71,10 +127,13 @@ identity.
 - A reference can identify an exact approved requirement version.
 - Invalid, ambiguous, and dangling references have defined diagnostics.
 
-#### AF-B02 — Define the initial typed relationship vocabulary
+### AF-B02: Define the initial typed relationship vocabulary
 
-**Priority:** P0
-**Dependencies:** AF-B01
+**Done so far:** the envelope enforces the vocabulary and namespaced extensions, and accepts
+confidence and a target version.
+
+**Remaining:** direction, cardinality, target kinds, source versions, and provenance on
+relationships.
 
 Specify direction, cardinality, target kinds, and validation rules for
 `derived_from`, `constrains`, `satisfies`, `implemented_by`, `verified_by`,
@@ -89,10 +148,13 @@ Specify direction, cardinality, target kinds, and validation rules for
 - Relationship source and target versions are preserved.
 - Confidence and provenance are machine-readable.
 
-#### AF-B03 — Define provenance and evidence references
+### AF-B03: Define provenance and evidence references
 
-**Priority:** P0
-**Dependencies:** AF-B01
+**Done so far:** evidence separates measured from inferred and origin from support, and a
+`known` claim needs a revision.
+
+**Remaining:** collection method, content digest, explicitly unversioned evidence, and redaction
+rules.
 
 Extend the existing knowledge-record evidence concepts for reusable
 provenance, collection method, revision, timestamp, confidence, and optional
@@ -105,10 +167,7 @@ content digest or immutable artifact reference.
 - A correction creates a superseding record rather than replacing history.
 - Sensitive command output and credentials are not copied into records.
 
-#### AF-B04 — Establish canonical file persistence and derived indexes
-
-**Priority:** P0
-**Dependencies:** AF-B01, AF-B02, AF-B03
+### AF-B04: Establish canonical file persistence and derived indexes
 
 Specify the repository-local canonical file layout and rules for rebuilding
 derived indexes. Define how duplicate IDs, concurrent edits, and stale indexes
@@ -121,10 +180,12 @@ are surfaced.
 - Local operation requires no hosted service.
 - A documented round-trip preserves unknown extension fields where allowed.
 
-#### AF-B05 — Version existing schemas and test compatibility
+### AF-B05: Version existing schemas and test compatibility
 
-**Priority:** P0
-**Dependencies:** AF-B00, AF-B01, AF-B02, AF-B03
+**Done so far:** `schema_version`, valid and invalid contract cases, and a list of newly
+rejected records.
+
+**Remaining:** a compatibility policy for the schemas, and legacy or migration fixtures.
 
 Add an explicit versioning and compatibility policy for the provisional
 envelope, knowledge record, and semantic change contract before evolving
@@ -138,12 +199,7 @@ their shapes.
 - Breaking changes are detectable and produce actionable migration errors.
 - Contract tests cover valid, invalid, legacy, and extension records.
 
-### Phase 2: Specification identity and governance
-
-#### AF-B06 — Define format, document, and requirement version axes
-
-**Priority:** P0
-**Dependencies:** AF-B01, AF-B05
+### AF-B06: Define format, document, and requirement version axes
 
 Document the distinct meanings and serialization of framework release,
 specification format, specification document, and individual requirement
@@ -155,10 +211,12 @@ versions.
 - Requirement identity remains stable as its version changes.
 - References and evidence can name the exact applicable version.
 
-#### AF-B07 — Define lifecycle and approval event records
+### AF-B07: Define lifecycle and approval event records
 
-**Priority:** P0
-**Dependencies:** AF-B02, AF-B03, AF-B06
+**Done so far:** lifecycle states, approvals with a name and date, and reasons for deprecation
+or withdrawal.
+
+**Remaining:** immutable approved versions, approval scope, and supersession chains.
 
 Specify draft, approved, superseded, deprecated, and withdrawn states;
 approval events; and supersession chains.
@@ -171,10 +229,7 @@ approval events; and supersession chains.
 - Agents can propose changes but cannot silently approve them.
 - Withdrawn and deprecated records include a reason and applicable scope.
 
-#### AF-B08 — Define migration and compatibility behavior
-
-**Priority:** P0
-**Dependencies:** AF-B05, AF-B06, AF-B07
+### AF-B08: Define migration and compatibility behavior
 
 Define version negotiation, migration reporting, unknown-field handling, and
 compatibility mapping for existing project formats.
@@ -186,12 +241,7 @@ compatibility mapping for existing project formats.
 - Lossy migration is reported and never performed silently.
 - Round-trip tests cover legacy records and their extensions.
 
-### Phase 3: Verification foundation
-
-#### AF-B09 — Define verification contracts
-
-**Priority:** P0
-**Dependencies:** AF-B02, AF-B03, AF-B06, AF-B07
+### AF-B09: Define verification contracts
 
 Specify criterion, method, preconditions, required evidence, source/spec
 version, and the difference between execution result and compliance judgment.
@@ -206,10 +256,7 @@ version, and the difference between execution result and compliance judgment.
   substitution.
 - Successful test execution alone cannot establish requirement compliance.
 
-#### AF-B10 — Define immutable execution records
-
-**Priority:** P1
-**Dependencies:** AF-B03, AF-B09
+### AF-B10: Define immutable execution records
 
 Specify append-only verification attempts, environment/tool identity, output
 references, timestamps, actors, and reproducibility information.
@@ -222,10 +269,7 @@ references, timestamps, actors, and reproducibility information.
 - Skipped, errored, and blocked attempts are never counted as passing.
 - Sensitive outputs can be redacted while retaining an explicit evidence gap.
 
-#### AF-B11 — Define evidence freshness and invalidation
-
-**Priority:** P1
-**Dependencies:** AF-B03, AF-B06, AF-B10
+### AF-B11: Define evidence freshness and invalidation
 
 Specify how source changes, specification revisions, tool changes, and
 environment changes affect evidence validity.
@@ -236,12 +280,7 @@ environment changes affect evidence validity.
 - Invalidated evidence remains historically available.
 - The system reports stale or unassessed evidence distinctly from failure.
 
-### Phase 4: Adversarial review
-
-#### AF-B12 — Define reviewer roles and independence policy
-
-**Priority:** P1
-**Dependencies:** AF-B03, AF-B07, AF-B09
+### AF-B12: Define reviewer roles and independence policy
 
 Specify reviewer identity, implementation/review context separation,
 conflict-of-interest declarations, approved-spec access, and human escalation.
@@ -255,10 +294,7 @@ conflict-of-interest declarations, approved-spec access, and human escalation.
 - When identity or independence cannot be established, the review reports
   that limitation.
 
-#### AF-B13 — Define review, finding, and disposition records
-
-**Priority:** P1
-**Dependencies:** AF-B02, AF-B03, AF-B12
+### AF-B13: Define review, finding, and disposition records
 
 Define review scope and outcome, evidence-backed findings, severity,
 confidence, disposition, owner, rationale, and reassessment linkage.
@@ -269,11 +305,9 @@ confidence, disposition, owner, rationale, and reassessment linkage.
 - Finding history is append-only.
 - A correction leads to reassessment; it does not erase the original finding.
 - Dismissal or acceptance requires rationale and appropriate authority.
+- Coverage reports identify findings that affect approved requirements.
 
-#### AF-B14 — Specify adversarial review workflow
-
-**Priority:** P1
-**Dependencies:** AF-B07, AF-B09, AF-B10, AF-B12, AF-B13
+### AF-B14: Specify adversarial review workflow
 
 Define orchestration handoffs from implementation through independent review,
 disposition, correction, reassessment, and final human approval.
@@ -286,12 +320,13 @@ disposition, correction, reassessment, and final human approval.
 - A review cannot pass while required blocking findings remain unresolved.
 - Human escalation is available for disputed or consequential findings.
 
-### Phase 5: Traceability and coverage
+### AF-B15: Define requirement-to-component and requirement-to-test links
 
-#### AF-B15 — Define requirement-to-component and requirement-to-test links
+**Done so far:** the checker resolves links between any configured records and files, and
+reports missing targets.
 
-**Priority:** P1
-**Dependencies:** AF-B02, AF-B06, AF-B07
+**Remaining:** defined links among rules, requirements, components, tests, and changes, and
+marking inferred links.
 
 Specify links among rules, requirements, decisions, components, tests, and
 changes.
@@ -303,10 +338,11 @@ changes.
 - Deleted, moved, or renamed targets produce diagnostics rather than silently
   disappearing.
 
-#### AF-B16 — Define coverage queries and reports
+### AF-B16: Define coverage queries and reports
 
-**Priority:** P1
-**Dependencies:** AF-B09, AF-B10, AF-B13, AF-B15
+**Done so far:** the checker reports records that another set must reference but does not.
+
+**Remaining:** reports of what is implemented, tested, and verified.
 
 Define query semantics for implemented, tested, verified, untested, unverified,
 and affected requirements.
@@ -316,15 +352,9 @@ and affected requirements.
 - Reports answer which requirements are implemented, tested, and verified.
 - Reports identify business rules without tests.
 - Reports identify changed code without an associated requirement.
-- Reports identify findings that affect approved requirements.
 - Unknown or incomplete links remain visible and are not counted as coverage.
 
-### Phase 6: Change impact
-
-#### AF-B17 — Define normalized structural change records
-
-**Priority:** P2
-**Dependencies:** AF-B01, AF-B04
+### AF-B17: Define normalized structural change records
 
 Specify a language-neutral component/change output for files, symbols,
 dependencies, calls, interfaces, and data relationships.
@@ -335,10 +365,7 @@ dependencies, calls, interfaces, and data relationships.
 - Unsupported languages and unobserved dependency types are explicit.
 - Structural facts are not mislabeled as semantic conclusions.
 
-#### AF-B18 — Implement first structural analyzer adapter
-
-**Priority:** P2
-**Dependencies:** AF-B17
+### AF-B18: Implement first structural analyzer adapter
 
 Choose a representative language and implement an adapter only after
 deterministic output and supported coverage are specified.
@@ -350,10 +377,7 @@ deterministic output and supported coverage are specified.
 - Unsupported constructs are reported as coverage limitations.
 - Tests include multi-module dependencies and a shared component.
 
-#### AF-B19 — Define specification-impact traversal
-
-**Priority:** P2
-**Dependencies:** AF-B15, AF-B17
+### AF-B19: Define specification-impact traversal
 
 Traverse changed components and relationships to requirements, rules,
 decisions, and contracts; keep semantic inference separate from deterministic
@@ -365,10 +389,7 @@ graph traversal.
 - Ambiguous and missing links produce unknown impact.
 - An empty result names searched surfaces and coverage limitations.
 
-#### AF-B20 — Define verification-impact planning
-
-**Priority:** P2
-**Dependencies:** AF-B11, AF-B16, AF-B18, AF-B19
+### AF-B20: Define verification-impact planning
 
 Identify tests, verification records, and obligations affected by structural
 or specification changes.
@@ -380,12 +401,11 @@ or specification changes.
 - Required reruns are distinguishable from optional regression suggestions.
 - Incomplete traceability cannot yield a clean/no-impact assertion.
 
-### Phase 7: OpenApprentice validation
+### AF-B21: Validate additive compatibility mapping
 
-#### AF-B21 — Validate additive compatibility mapping
+**Done so far:** a checker configuration for OpenApprentice and two hand-mapped records.
 
-**Priority:** P1
-**Dependencies:** AF-B08, AF-B15, AF-B16
+**Remaining:** mapping its features, traceability, and verification records.
 
 Map OpenApprentice's existing project-owned features, rules, traceability,
 evidence, and verification records to the Framework model without changing
@@ -399,10 +419,7 @@ the application repository.
 - The compatibility result distinguishes verified mappings from inferred
   mappings.
 
-#### AF-B22 — Run six end-to-end reference scenarios
-
-**Priority:** P2
-**Dependencies:** AF-B14, AF-B16, AF-B20, AF-B21
+### AF-B22: Run six end-to-end reference scenarios
 
 Validate:
 
@@ -421,78 +438,50 @@ Validate:
 - No scenario relies on assumed, unimplemented OpenApprentice behavior.
 - Any compatibility gaps feed back into the format and migration design.
 
-### Later candidates from SecondStart
+### AF-B23: Define evidence gates
 
-[SecondStart](https://github.com/ChrisJokinen/SecondStart) applies the approach to a program
-blueprint with no application code. It suggests three items, not yet scheduled:
+A check passes only with evidence, a date, and a named confirmer. An unanswered check counts as
+failed, and a passed check reopens when it stops being true. Suggested by
+[SecondStart](https://github.com/ChrisJokinen/SecondStart).
 
-- **AF-B23, evidence gates (depends on AF-B09, AF-B11):** a check passes only with evidence, a
-  date, and a named confirmer. An unanswered check counts as failed, and a passed check reopens
-  when it stops being true.
-- **AF-B24, layered specifications (depends on AF-B02, AF-B04):** a general core with narrower
-  profiles on top. A profile may add stricter rules but may not weaken a core rule.
-- **AF-B25, expiring external facts (depends on AF-B03, AF-B11):** facts with no commit to track
-  record who can confirm them and when they were last checked.
+### AF-B24: Define layered specifications
 
-## Dependency summary
+A general core with narrower profiles on top. A profile may add stricter rules but may not weaken
+a core rule. Suggested by SecondStart.
 
-```text
-AF-B00
-  -> AF-B01
-      -> AF-B02
-      -> AF-B03
-      -> AF-B04
-      -> AF-B05
-          -> AF-B06
-              -> AF-B07
-                  -> AF-B08
-              -> AF-B09
-                  -> AF-B10
-                      -> AF-B11
-      -> AF-B15
-      -> AF-B17
+### AF-B25: Define expiring external facts
 
-AF-B07 + AF-B09 + AF-B10
-  -> AF-B12
-      -> AF-B13
-          -> AF-B14
+Facts with no commit to track record who can confirm them and when they were last checked.
+Suggested by SecondStart.
 
-AF-B09 + AF-B10 + AF-B13 + AF-B15
-  -> AF-B16
+### AF-B26: Ship a structural checker
 
-AF-B17
-  -> AF-B18
+A local command that checks IDs, references, evidence links, and coverage in a project's own
+layout. Released in v0.1.0 as [`ai-spec-check`](../../packages/ai-spec/README.md) and used in
+SecondStart's CI. See [ADR-009](adr/ADR-009-checker-language-and-configuration.md).
 
-AF-B15 + AF-B17
-  -> AF-B19
+## Expected results for AF-B22
 
-AF-B11 + AF-B16 + AF-B18 + AF-B19
-  -> AF-B20
+| Scenario | Required result |
+|---|---|
+| Add a learning module | Link approved feature/rule requirements to module components, tests, evidence, and review |
+| Change competency evaluation | Trace independent evidence, assisted evidence, and deterministic verification without conflating them with mastery |
+| Modify progression rules | Identify affected progression components, tests, verification evidence, and findings |
+| Introduce defective implementation | Independent review finds defects and preserves original findings until reassessed |
+| Revise an existing requirement | Preserve the old approved version and expose affected components, tests, evidence, and findings |
+| Change a shared component | Report structural consumers and semantic/verification impact across all affected features |
 
-AF-B08 + AF-B15 + AF-B16
-  -> AF-B21
+OpenApprentice compatibility work should preserve existing feature IDs, rule
+IDs, YAML layouts, and validator behavior where practical. New framework
+fields should be additions or explicit mapped extensions rather than silent
+replacement.
 
-AF-B14 + AF-B16 + AF-B20 + AF-B21
-  -> AF-B22
-```
+## Risks
 
-The graph shows technical prerequisites, not mandatory delivery batching.
-Schema, migration, and package changes that share a contract should be
-reviewed together; analyzer implementations can proceed independently once
-the normalized output contract is stable.
-
-## Decisions and refinements still required
-
-The architecture directions are approved, but refinement is still needed for:
-
-- Exact ID syntax and namespace rules.
-- Canonical file layout and serialization.
-- Which project extensions are allowed.
-- Approval authority and reviewer identity guarantees.
-- Evidence retention and redaction.
-- First language analyzer selection and supported construct coverage.
-- Local/CI policy for unknown or partial analysis.
-- Whether a migration utility is required for the first format revision.
-
-These are implementation details or policy refinements; they do not justify
-silently changing the approved architectural directions.
+- Schema overreach before real adoption.
+- Ambiguous relationship semantics.
+- Test automation fabricating semantic compliance.
+- Snapshot inconsistency.
+- Implemented but insufficient analyzer coverage.
+- Reviewer context that is not genuinely independent.
+- Complexity added before file-based persistence proves inadequate.

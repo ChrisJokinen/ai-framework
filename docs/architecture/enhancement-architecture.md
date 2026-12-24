@@ -4,7 +4,8 @@
 
 This document proposes an architecture. Existing framework behavior and
 provisional schemas remain in place until approved implementation changes
-are made.
+are made. The [architecture decisions](adr/README.md) record which directions have been chosen,
+and the [backlog](enhancement-backlog.md) tracks what has been built.
 
 ## Design stance
 
