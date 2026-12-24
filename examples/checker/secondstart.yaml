@@ -55,7 +55,7 @@ coverage:
     with: Positions
     where: {field: Evidence, values: [Owner direction]}
 registered_files:
-  - {files: [ideation/*], exclude: [ideation/README.md, ideation/.gitkeep], in: evidence, field: Source}
+  - {files: ["ideation/**/*"], exclude: [ideation/README.md, ideation/.gitkeep], in: evidence, field: Source}
 numbered_sections:
   - set: evidence
     field: Source

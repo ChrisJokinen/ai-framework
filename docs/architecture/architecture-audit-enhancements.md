@@ -1,5 +1,8 @@
 # Architecture Audit: Proposed Enhancements
 
+> **Snapshot from 2026-12-21.** Some gaps listed here have since been closed. For current progress,
+> see the [backlog](enhancement-backlog.md) and [architecture decisions](adr/README.md).
+
 ## Purpose
 
 This document audits the AI Framework against five proposed improvements:

@@ -5,8 +5,21 @@ sets:
     files: [.ai-spec/rules/*.yaml]
     id: {field: id, pattern: 'RULE-\d{3}'}
     schema: document-envelope
+  backlog:
+    files: [docs/architecture/enhancement-backlog.md]
+    table: [ID, Item, Progress, Depends on]
+    id: {field: ID, pattern: 'AF-B\d{2}'}
+    fields:
+      Item: {required: true}
+      Progress: {required: true, values: [Done, Partly done, Not started]}
+    references:
+      - {field: Depends on, to: [backlog], separator: ",", none: ["—"]}
+  decisions:
+    files: [docs/architecture/adr/README.md]
+    table: [ID, Decision]
+    id: {field: ID, pattern: 'ADR-\d{3}'}
 mentions:
   - files: [README.md, "docs/**/*.md", ".ai-spec/**/*.md", "schemas/**/*.json"]
-    sets: [rules]
+    sets: [rules, backlog, decisions]
 links:
   files: ["*.md", ".ai-spec/**/*.md", "docs/**/*.md", "examples/**/*.md", "integrations/**/*.md", "packages/**/*.md", "schemas/**/*.md", "tests/**/*.md"]
