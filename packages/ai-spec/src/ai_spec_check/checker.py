@@ -171,6 +171,7 @@ def leaves(value: Any) -> Iterator[Any]:
 
 class Checker:
     def __init__(self, root: Path, config: dict) -> None:
+        self.given = Path(os.path.abspath(root))  # as written, so without following links
         self.root = root.resolve()
         self.config = config
         self.sets: dict[str, dict] = config["sets"]
@@ -914,16 +915,15 @@ class Checker:
 
     def earlier(self, snapshot: Snapshot, config_path: Path | None) -> Checker:
         """Load the envelope records of an earlier commit, using the configuration of that time."""
+        found = self.earlier_config(snapshot, config_path)
         config = self.config
-        path = config_path.resolve() if config_path else None
-        if path and self.root in path.parents:
-            old = snapshot.folder / path.relative_to(self.root)
-            if old.is_file():  # otherwise the project had no configuration yet
-                snapshot.fill([old.resolve()])
-                try:
-                    config = load_config(old)
-                except ConfigError as exc:
-                    raise HistoryError(str(exc).replace(f"{snapshot.folder}/", "the earlier ")) from exc
+        if found:
+            try:
+                config = load_config(found)
+            except ConfigError as exc:
+                raise HistoryError(str(exc).replace(f"{snapshot.folder}/", "the earlier ")) from exc
+        else:
+            self.report.summary.append("history: no earlier configuration was found, so the current configuration was used")
         needed = ("files", "exclude", "table", "records", "id", "schema")
         sets = {
             name: {key: spec[key] for key in needed if key in spec}
@@ -935,6 +935,45 @@ class Checker:
             checker.records[name] = checker.load_set(name, spec)
             checker.check_schema(name, spec)
         return checker
+
+    def earlier_config(self, snapshot: Snapshot, config_path: Path | None) -> Path | None:
+        """Find the configuration of an earlier commit, which may have had another name."""
+        folder, relative = snapshot.folder, None
+        if config_path:
+            # Follow links as they were then, not as they are now, so compare the paths as written.
+            entry = Path(os.path.abspath(config_path))
+            roots = [root for root in (self.given, self.root) if root in entry.parents]
+            relative = entry.relative_to(roots[0]) if roots else None
+        if relative and os.path.lexists(folder / relative):
+            found = (folder / relative).resolve()
+            if folder not in found.parents or not found.is_file():
+                raise HistoryError(f"the earlier {relative} links to a file outside the project's history")
+            snapshot.fill([found])
+            return found
+        if not relative:
+            return None  # the configuration is kept outside the project
+        # It may have been renamed: look at files that are gone, and at the default place.
+        default = folder / ".ai-spec/checker.yaml"
+        possible = [
+            path for path in snapshot.objects
+            if path == default.resolve()
+            or path.suffix.lower() in (".yaml", ".yml", ".json")
+            and not os.path.lexists(self.root / path.relative_to(folder))
+        ]
+        snapshot.fill(possible)
+        candidates = []
+        for path in possible:
+            try:
+                text = path.read_text(encoding="utf-8")
+                content = parse_json(text) if path.suffix.lower() == ".json" else parse_yaml(text)
+            except (OSError, ValueError, RecursionError):
+                continue
+            if isinstance(content, dict) and {"version", "sets"} <= content.keys():
+                candidates.append(path)
+        if len(candidates) > 1:
+            names = ", ".join(sorted(path.relative_to(folder).as_posix() for path in candidates))
+            raise HistoryError(f"{relative} did not exist then, and it is unclear which configuration it replaces: {names}")
+        return candidates[0] if candidates else None
 
     def envelopes(self) -> list[str]:
         return [name for name, spec in self.sets.items() if spec.get("schema") == "document-envelope"]

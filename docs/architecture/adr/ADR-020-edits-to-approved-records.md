@@ -39,7 +39,8 @@ Two facts limit the solution:
    passes without comparing.
 7. **It stays local and read-only.** It runs the installed `git` to read earlier files, uses no
    network, and changes nothing in the project. Earlier files are read with the configuration of
-   their time, so moving records does not hide an edit.
+   their time, so moving records does not hide an edit. If that
+   configuration had another name and it is unclear which one it was, the check fails to run.
 
 The checker reports:
 

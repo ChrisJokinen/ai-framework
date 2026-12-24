@@ -147,6 +147,9 @@ sets that use `schema: document-envelope`.
 - **For a change in meaning**, give the record a new `version` and set it back to `draft`, without the
   approval.
 - **Changes to `status`, links, and the lifecycle fields** are not edits.
+- **Earlier files are read with the configuration of that time**, even if it was renamed since. If the
+  configuration is kept outside the project, or did not exist yet, the current one is used and the
+  summary says so.
 
 In CI, download the full history. With GitHub Actions:
 

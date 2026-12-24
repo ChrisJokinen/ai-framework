@@ -204,8 +204,8 @@ class HistoryTests(ProjectTestCase):
             code = main([str(root or self.root), *arguments])
         return code, output.getvalue()
 
-    def findings(self, since="main"):
-        path = self.root / ".ai-spec/checker.yaml"
+    def findings(self, since="main", config=".ai-spec/checker.yaml"):
+        path = self.root / config
         report = check(self.root, load_config(path), since, path)
         self.summary = report.summary
         return sorted([f.code, f.where] for f in report.errors | report.warnings)
@@ -265,6 +265,91 @@ class HistoryTests(ProjectTestCase):
         config["sets"]["rules"]["files"] = ["moved/*.json"]
         self.write({".ai-spec/checker.yaml": yaml.safe_dump(config)})
         self.assertEqual(self.findings(), [["edited-after-approval", "moved/rules.json R-1"]])
+
+    def move(self, config, old=".ai-spec/checker.yaml"):
+        """Edit the approved rule while moving it and the configuration, which names its new place."""
+        (self.root / "spec/rules.json").unlink()
+        self.rules(self.changed(title="New"), path="moved/rules.json")
+        settings = copy.deepcopy(self.CONFIG)
+        settings["sets"]["rules"]["files"] = ["moved/*.json"]
+        if old:
+            (self.root / old).unlink()
+        self.write({config: yaml.safe_dump(settings)})
+
+    def test_a_moved_configuration_does_not_hide_an_edit(self):
+        edited = [["edited-after-approval", "moved/rules.json R-1"]]
+        for name, old in (("renamed", ".ai-spec/checker.yaml"), ("copied", None)):
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                self.root = Path(folder)
+                self.start(self.RULE)
+                self.move("config/checker.yaml", old)
+                self.assertEqual(self.findings(config="config/checker.yaml"), edited)
+
+    def test_a_configuration_link_is_followed_as_it_was(self):
+        self.start(self.RULE)
+        (self.root / ".ai-spec/checker.yaml").rename(self.root / ".ai-spec/first.yaml")
+        (self.root / ".ai-spec/checker.yaml").symlink_to("first.yaml")
+        self.commit()
+        self.move(".ai-spec/second.yaml")
+        (self.root / ".ai-spec/checker.yaml").symlink_to("second.yaml")
+        self.assertEqual(self.findings("HEAD"), [["edited-after-approval", "moved/rules.json R-1"]])
+        with tempfile.TemporaryDirectory() as folder:  # the project itself reached through a link
+            self.root, real = Path(folder) / "link", self.root
+            self.root.symlink_to(real)
+            self.assertEqual(self.findings("HEAD"), [["edited-after-approval", "moved/rules.json R-1"]])
+
+    def test_an_earlier_configuration_that_cannot_be_settled_fails(self):
+        self.start(self.RULE)
+        self.write({"other.yaml": yaml.safe_dump(self.CONFIG)})
+        self.commit()
+        (self.root / "other.yaml").unlink()
+        self.move("config/checker.yaml")
+        with self.assertRaisesRegex(ConfigError, "other.yaml"):
+            self.findings("HEAD", "config/checker.yaml")
+        with tempfile.TemporaryDirectory() as outside:
+            self.root = Path(outside) / "project"
+            self.root.mkdir()
+            (Path(outside) / "checker.yaml").write_text(yaml.safe_dump(self.CONFIG), encoding="utf-8")
+            self.start(self.RULE)
+            (self.root / ".ai-spec/checker.yaml").unlink()
+            (self.root / ".ai-spec/checker.yaml").symlink_to("../../checker.yaml")
+            self.commit()
+            with self.assertRaisesRegex(ConfigError, "outside"):
+                self.findings("HEAD")
+
+    def test_the_first_configuration_is_used_for_earlier_records(self):
+        self.start(self.RULE)
+        self.git("rm", "-q", ".ai-spec/checker.yaml")
+        self.commit()
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(self.CONFIG)})
+        self.rules(self.changed(title="New"))
+        self.assertEqual(self.findings("HEAD"), [["edited-after-approval", "spec/rules.json R-1"]])
+        self.assertIn("current configuration", " ".join(self.summary))
+
+    def test_missing_files_are_never_downloaded(self):
+        self.start(self.RULE)
+        self.rules(self.changed(title="New"))
+        self.commit()
+        self.git("config", "uploadpack.allowFilter", "true")
+        with tempfile.TemporaryDirectory() as folder:
+            self.git("clone", "-q", "--filter=blob:none", f"file://{self.root}", folder)
+            self.git("config", "protocol.file.allow", "always", folder=folder)
+            before = self.git("count-objects", "-v", folder=folder)
+            code, output = self.run_main("--since", "origin/main", root=folder)
+            self.assertEqual(before, self.git("count-objects", "-v", folder=folder))
+        self.assertEqual(code, 2, output)
+
+    def test_many_records_are_compared(self):
+        records = [{**self.RULE, "id": f"R-{number}"} for number in range(300)]
+        config = copy.deepcopy(self.CONFIG)
+        config["sets"]["rules"]["id"]["pattern"] = r"R-\d+"
+        self.start(config=config)
+        for record in records:
+            self.rules(record, path=f"spec/{record['id']}.json")
+        self.commit()
+        self.rules({**records[299], "title": "New"}, path="spec/R-299.json")
+        self.assertIn(["edited-after-approval", "spec/R-299.json R-299"], self.findings("HEAD"))
+        self.assertIn("300 approved records", self.summary[-1])
 
     def test_a_broken_file_is_not_also_reported_as_deleted(self):
         self.start(self.RULE)

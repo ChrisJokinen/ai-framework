@@ -17,10 +17,11 @@ def git(root: Path, *arguments: str, data: bytes | None = None) -> bytes:
     # A Git hook sets variables that would point these commands at something other than 'root'.
     ignored = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR")
     environment = {key: value for key, value in os.environ.items() if key not in ignored}
-    # No protocol is allowed, so Git cannot fetch objects that are missing from a partial clone.
-    command = ["git", "-c", "protocol.allow=never", *arguments]
+    # In a partial clone, Git would download missing objects. This list of allowed protocols overrides
+    # any configuration, and names none that exists. Newer versions of Git also have a direct switch.
+    environment.update(GIT_ALLOW_PROTOCOL="none", GIT_NO_LAZY_FETCH="1")
     try:
-        done = subprocess.run(command, cwd=root, env=environment, input=data, capture_output=True)
+        done = subprocess.run(["git", *arguments], cwd=root, env=environment, input=data, capture_output=True)
     except OSError as exc:
         raise HistoryError(f"git could not be started: {exc}") from exc
     if done.returncode:
@@ -69,15 +70,16 @@ class Snapshot:
     def read(self, identifiers: list[bytes]) -> list[bytes]:
         if not identifiers:
             return []
-        output, contents = git(self.root, "cat-file", "--batch", data=b"\n".join(identifiers) + b"\n"), []
+        output = git(self.root, "cat-file", "--batch", data=b"\n".join(identifiers) + b"\n")
+        contents, position = [], 0
         for identifier in identifiers:
-            header, _, output = output.partition(b"\n")
-            parts = header.split()
+            end = output.index(b"\n", position)
+            parts = output[position:end].split()
             if len(parts) != 3:
                 raise HistoryError(f"an earlier file is missing from the local Git history ({identifier.decode()})")
-            size = int(parts[2])
-            contents.append(output[:size])
-            output = output[size + 1:]
+            start, size = end + 1, int(parts[2])
+            contents.append(output[start:start + size])
+            position = start + size + 1  # a line break follows each file
         return contents
 
     def fill(self, paths: list[Path]) -> None:
