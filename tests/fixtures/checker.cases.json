@@ -981,6 +981,10 @@
         [
           "wrong-kind",
           "spec/features/one.json FEATURE-001"
+        ],
+        [
+          "self-link",
+          "spec/features/one.json FEATURE-001"
         ]
       ],
       "warnings": []
@@ -1236,6 +1240,939 @@
                 ]
               }
             ]
+          }
+        }
+      }
+    },
+    {
+      "name": "every link type used correctly",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}, {\"type\": \"conflicts_with\", \"target\": \"Q-1\"}]}, {\"kind\": \"question\", \"id\": \"Q-1\", \"status\": \"proposed\", \"title\": \"Q-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"R-2\"}, {\"type\": \"depends_on\", \"target\": \"X-1\"}, {\"type\": \"derived_from\", \"target\": \"docs/guide.md#limits\"}, {\"type\": \"derived_from\", \"target\": \"Q-1\"}, {\"type\": \"satisfies\", \"target\": \"X-1\"}, {\"type\": \"implemented_by\", \"target\": \"docs/guide.md\"}, {\"type\": \"verified_by\", \"target\": \"./notes/a.md\"}, {\"type\": \"supported_by\", \"target\": \"Q-1\"}, {\"type\": \"supported_by\", \"target\": \"docs/guide.md\"}, {\"type\": \"acme:seen_with\", \"target\": \"Q-1\"}, {\"type\": \"acme:seen_with\", \"target\": \"docs/guide.md\"}]}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "rule link to a question",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"question\", \"id\": \"Q-1\", \"status\": \"proposed\", \"title\": \"Q-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"Q-1\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "rule link to a file",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"docs/guide.md\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "feature implemented by a record",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"question\", \"id\": \"Q-1\", \"status\": \"proposed\", \"title\": \"Q-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"implemented_by\", \"target\": \"Q-1\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "top-level file written without ./",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"verified_by\", \"target\": \"Makefile\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "rule superseded by another kind",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "dependency on a file",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"docs/guide.md\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "project's own kind may be a target",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"acme:playbook\", \"id\": \"P-1\", \"status\": \"proposed\", \"title\": \"P-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"P-1\"}, {\"type\": \"satisfies\", \"target\": \"P-1\"}]}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "undefined target is found without configuration",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"R-9\"}]}]"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "undefined target of a project's own type",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"acme:seen_with\", \"target\": \"R-9\"}]}]"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "missing file target is found without configuration",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"implemented_by\", \"target\": \"src/gone.py\"}]}]"
+      },
+      "errors": [
+        [
+          "missing-file",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "link to an older version without configuration",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"version\": \"2\"}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"R-1\", \"target_version\": \"1\"}]}]"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "version-mismatch",
+          "spec/items.json X-1"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "link to another project",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"acme:R-1\"}]}]"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "unchecked",
+          "spec/items.json X-1"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "same link twice",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"R-1\"}, {\"type\": \"constrained_by\", \"target\": \"R-1\", \"confidence\": \"inferred\"}]}]"
+      },
+      "errors": [
+        [
+          "duplicate-link",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "same file twice, written differently",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"implemented_by\", \"target\": \"docs/guide.md\"}, {\"type\": \"implemented_by\", \"target\": \"./docs/guide.md\"}]}]"
+      },
+      "errors": [
+        [
+          "duplicate-link",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "two types for one target are not duplicates",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"satisfies\", \"target\": \"X-1\"}, {\"type\": \"depends_on\", \"target\": \"X-1\"}]}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "record linked to itself",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}]}]"
+      },
+      "errors": [
+        [
+          "self-link",
+          "spec/items.json R-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "records that supersede each other",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-2\"}]}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}]}]"
+      },
+      "errors": [
+        [
+          "link-loop",
+          "spec/items.json R-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "longer loop, reported once",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-0\", \"status\": \"proposed\", \"title\": \"X-0\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-1\"}]}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-2\"}]}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-3\"}]}, {\"kind\": \"feature\", \"id\": \"X-3\", \"status\": \"proposed\", \"title\": \"X-3\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-1\"}]}]"
+      },
+      "errors": [
+        [
+          "link-loop",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "shared dependency is not a loop",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-1\"}]}, {\"kind\": \"feature\", \"id\": \"X-3\", \"status\": \"proposed\", \"title\": \"X-3\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-1\"}, {\"type\": \"depends_on\", \"target\": \"X-2\"}]}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "records may conflict with each other",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"relationships\": [{\"type\": \"conflicts_with\", \"target\": \"R-2\"}]}, {\"kind\": \"rule\", \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"conflicts_with\", \"target\": \"R-1\"}]}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "links of different types do not form a loop",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"X-2\"}]}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [{\"type\": \"derived_from\", \"target\": \"X-1\"}]}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "link evidence that exists",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}}, {\"kind\": \"question\", \"id\": \"Q-1\", \"status\": \"proposed\", \"title\": \"Q-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"R-1\", \"confidence\": \"known\", \"evidence\": [\"docs/guide.md#limits\", \"Q-1\"]}]}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "link evidence that does not exist",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"R-1\", \"evidence\": [\"gone/x.md\", \"Q-9\"]}]}]"
+      },
+      "errors": [
+        [
+          "missing-file",
+          "spec/items.json X-1"
+        ],
+        [
+          "unknown-id",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "target in the project's own format has no known kind",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"RULE-001\"}, {\"type\": \"depends_on\", \"target\": \"RULE-002\"}]}]"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "unchecked",
+          "sets.items"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "decision and question in knowledge records",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"K-1\"}, {\"type\": \"depends_on\", \"target\": \"K-2\"}]}]",
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"uncertain\", \"status\": \"decided\", \"question\": \"q\", \"answer\": \"a\", \"decision\": \"d\"}, {\"id\": \"K-2\", \"subject\": \"s\", \"classification\": \"unknown\", \"status\": \"questioned\", \"question\": \"q\"}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          },
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "rule link to a question in knowledge records",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"K-2\"}]}]",
+        "spec/knowledge.json": "[{\"id\": \"K-1\", \"subject\": \"s\", \"classification\": \"uncertain\", \"status\": \"decided\", \"question\": \"q\", \"answer\": \"a\", \"decision\": \"d\"}, {\"id\": \"K-2\", \"subject\": \"s\", \"classification\": \"unknown\", \"status\": \"questioned\", \"question\": \"q\"}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          },
+          "knowledge": {
+            "files": [
+              "spec/knowledge.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "K-\\d+"
+            },
+            "schema": "knowledge-record"
+          }
+        }
+      }
+    },
+    {
+      "name": "undefined target is reported once when also configured",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"depends_on\", \"target\": \"R-9\"}]}]"
+      },
+      "errors": [
+        [
+          "unknown-id",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope",
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "items"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "malformed relationships are only schema problems",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": \"R-1\"}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"proposed\", \"title\": \"X-2\", \"payload\": {}, \"relationships\": [\"R-1\", {\"type\": [\"depends_on\"], \"target\": 7}]}]"
+      },
+      "errors": [
+        [
+          "schema",
+          "spec/items.json X-1"
+        ],
+        [
+          "schema",
+          "spec/items.json X-2"
+        ],
+        [
+          "schema",
+          "spec/items.json X-2"
+        ],
+        [
+          "schema",
+          "spec/items.json X-2"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "folder as an implementation or test target",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"implemented_by\", \"target\": \"docs/\"}, {\"type\": \"verified_by\", \"target\": \"notes/\"}]}]"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "file link to a record in another project",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"verified_by\", \"target\": \"other-project:TEST-1\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "file link to a record in another project when also configured",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"verified_by\", \"target\": \"other-project:TEST-1\"}]}]"
+      },
+      "errors": [
+        [
+          "bad-target",
+          "spec/items.json X-1"
+        ]
+      ],
+      "warnings": [
+        [
+          "unchecked",
+          "spec/items.json X-1"
+        ]
+      ],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope",
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "items"
+                ],
+                "paths": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "malformed kind on the linked record",
+      "change": {
+        "spec/items.json": "[{\"kind\": [\"rule\"], \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"relationships\": []}, {\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"proposed\", \"title\": \"X-1\", \"payload\": {}, \"relationships\": [{\"type\": \"constrained_by\", \"target\": \"R-1\"}]}]"
+      },
+      "errors": [
+        [
+          "schema",
+          "spec/items.json R-1"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
+          }
+        }
+      }
+    },
+    {
+      "name": "malformed kind on the linking record",
+      "change": {
+        "spec/items.json": "[{\"kind\": \"rule\", \"id\": \"R-1\", \"status\": \"proposed\", \"title\": \"R-1\", \"payload\": {}, \"relationships\": []}, {\"kind\": [\"rule\"], \"id\": \"R-2\", \"status\": \"proposed\", \"title\": \"R-2\", \"payload\": {}, \"relationships\": [{\"type\": \"supersedes\", \"target\": \"R-1\"}]}]"
+      },
+      "errors": [
+        [
+          "schema",
+          "spec/items.json R-2"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "items": {
+            "files": [
+              "spec/items.json"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "[A-Z]+-\\d+"
+            },
+            "schema": "document-envelope"
           }
         }
       }

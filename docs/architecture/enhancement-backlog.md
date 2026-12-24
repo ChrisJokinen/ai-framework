@@ -34,6 +34,7 @@ IDs are stable and are not reused. `ai-spec-check` verifies this table in CI.
 | --- | --- | --- | --- |
 | AF-B00 | Establish representative compatibility fixtures | Done | — |
 | AF-B01 | Define entity identity and reference rules | Done | AF-B00 |
+| AF-B02 | Define the initial typed relationship vocabulary | Done | AF-B01 |
 | AF-B26 | Ship a structural checker | Done | — |
 
 ### Now
@@ -42,7 +43,6 @@ Finish the core model that is already partly built.
 
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
-| AF-B02 | Define the initial typed relationship vocabulary | Partly done | AF-B01 |
 | AF-B03 | Define provenance and evidence references | Partly done | AF-B01 |
 | AF-B05 | Version existing schemas and test compatibility | Partly done | AF-B00, AF-B01, AF-B02, AF-B03 |
 | AF-B06 | Define format, document, and requirement version axes | Not started | AF-B01, AF-B05 |
@@ -127,16 +127,11 @@ identity.
 
 ### AF-B02: Define the initial typed relationship vocabulary
 
-**Done so far:** the envelope enforces the vocabulary and namespaced extensions, and accepts
-confidence and a target version.
+**Done:** [ADR-016](adr/ADR-016-relationship-types.md) defines each type, its direction, and what it
+may point to. The envelope and the checker enforce it.
 
-**Remaining:** direction, cardinality, target kinds, source versions, and provenance on
-relationships. The AF-B00 samples also need a way for a feature to name the rules that apply to it.
-
-Specify direction, cardinality, target kinds, and validation rules for
-`derived_from`, `constrains`, `satisfies`, `implemented_by`, `verified_by`,
-`supported_by`, `supersedes`, `conflicts_with`, `affected_by`, and
-`disposition_of`.
+Specify direction, cardinality, target kinds, and validation rules for each
+relationship type.
 
 **Acceptance criteria:**
 

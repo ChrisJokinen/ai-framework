@@ -14,7 +14,8 @@ strings do not give those links a machine-readable meaning.
 - Typed, many-to-many relationships, with version and confidence metadata.
 - Version-qualified references. ADR-015 defines IDs and references.
 - Evidence and provenance on records.
-- A small normative initial vocabulary, with explicitly namespaced project extensions.
+- A small normative initial vocabulary, with explicitly namespaced project extensions. ADR-016
+  defines the types.
 
 ## Alternatives
 
@@ -34,4 +35,3 @@ strings do not give those links a machine-readable meaning.
 ## Open questions
 
 - Which project extensions are allowed?
-- What direction, cardinality, and target kinds does each relationship type have?

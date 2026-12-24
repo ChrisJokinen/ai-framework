@@ -63,7 +63,10 @@
             "type": "derived_from",
             "target": "RULE-001",
             "target_version": "1",
-            "confidence": "known"
+            "confidence": "known",
+            "evidence": [
+              "docs/export.md#rules"
+            ]
           }
         ]
       }
@@ -109,6 +112,39 @@
           {
             "type": "implemented_by",
             "target": "./Makefile"
+          }
+        ]
+      }
+    },
+    {
+      "name": "inferred link without evidence",
+      "record": {
+        "kind": "feature",
+        "id": "FEATURE-001",
+        "status": "proposed",
+        "title": "Add a settings export",
+        "payload": {},
+        "relationships": [
+          {
+            "type": "constrained_by",
+            "target": "RULE-001",
+            "confidence": "inferred"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dependency",
+      "record": {
+        "kind": "feature",
+        "id": "FEATURE-001",
+        "status": "proposed",
+        "title": "Add a settings export",
+        "payload": {},
+        "relationships": [
+          {
+            "type": "depends_on",
+            "target": "FEATURE-002"
           }
         ]
       }
@@ -288,6 +324,84 @@
       "base": "revised record that states its version",
       "change": {
         "version": "2\n"
+      }
+    },
+    {
+      "name": "known link without evidence",
+      "base": "typed relationship",
+      "change": {
+        "relationships": [
+          {
+            "type": "derived_from",
+            "target": "RULE-001",
+            "confidence": "known"
+          }
+        ]
+      }
+    },
+    {
+      "name": "known link with an empty evidence list",
+      "base": "typed relationship",
+      "change": {
+        "relationships": [
+          {
+            "type": "derived_from",
+            "target": "RULE-001",
+            "confidence": "known",
+            "evidence": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank link evidence",
+      "base": "typed relationship",
+      "change": {
+        "relationships": [
+          {
+            "type": "derived_from",
+            "target": "RULE-001",
+            "evidence": [
+              " "
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "replaced type constrains",
+      "base": "typed relationship",
+      "change": {
+        "relationships": [
+          {
+            "type": "constrains",
+            "target": "RULE-001"
+          }
+        ]
+      }
+    },
+    {
+      "name": "removed type affected_by",
+      "base": "typed relationship",
+      "change": {
+        "relationships": [
+          {
+            "type": "affected_by",
+            "target": "RULE-001"
+          }
+        ]
+      }
+    },
+    {
+      "name": "removed type disposition_of",
+      "base": "typed relationship",
+      "change": {
+        "relationships": [
+          {
+            "type": "disposition_of",
+            "target": "RULE-001"
+          }
+        ]
       }
     }
   ]

@@ -19,6 +19,22 @@ A schema checks one record at a time, so it cannot tell whether an ID is unique 
 target exists; `ai-spec-check` covers those. Neither can tell whether the person named in an
 approval really gave it.
 
+## Changes in 0.4
+
+Only the envelope changes. See
+[ADR-016](../docs/architecture/adr/ADR-016-relationship-types.md).
+
+- **New relationship types:** `constrained_by` and `depends_on`.
+- **New on relationships:** an optional `evidence` list of paths or record IDs.
+
+Records that were valid before and are now rejected:
+
+| Record | How to fix it |
+| --- | --- |
+| Relationship type `constrains` | Remove it, and add `constrained_by` to the record it pointed to |
+| Relationship types `affected_by` and `disposition_of` | Remove them, or use your own `namespace:type` |
+| Relationship with `confidence: known` and no `evidence` | Add the evidence, or use `inferred` |
+
 ## Changes in 0.3
 
 See [ADR-015](../docs/architecture/adr/ADR-015-record-identity-and-references.md).
