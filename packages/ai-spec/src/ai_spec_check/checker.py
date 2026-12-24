@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os.path
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -29,6 +30,26 @@ RESERVED = re.compile(r"[\s/#@:]")
 PROJECT = r"[a-z][a-z0-9-]*:"
 VERSION = r"@[A-Za-z0-9_]+(?:[.+-][A-Za-z0-9_]+)*"
 REFERENCE = re.compile(rf"(?P<project>{PROJECT})?(?P<id>[^\s/#@:]+)(?P<version>{VERSION})?")
+
+# ADR-016: the kinds of record each relationship type may point to, and whether it may point to a file.
+RULES = {"rule", "requirement", "security-requirement"}
+ANY = None
+TARGETS: dict[str, tuple[set[str] | None, bool]] = {
+    "constrained_by": (RULES | {"architecture", "decision"}, False),
+    "depends_on": (ANY, False),
+    "derived_from": (ANY, True),
+    "satisfies": (RULES | {"feature"}, False),
+    "implemented_by": (set(), True),
+    "verified_by": (set(), True),
+    "supported_by": (ANY, True),
+    "supersedes": (ANY, False),
+    "conflicts_with": (ANY, False),
+}
+NO_LOOPS = ("depends_on", "derived_from", "supersedes")
+KNOWLEDGE_KINDS = {
+    "questioned": "question", "answered": "question", "decided": "decision",
+    "assumed": "assumption", "conflicting": "conflict", "observed": "observation",
+}
 
 CODE_SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 
@@ -138,6 +159,8 @@ class Checker:
         # (set, field) -> ID -> positions of the records that name it
         self.referenced: dict[tuple[str, str], dict[str, set[int]]] = {}
         self.cited_files: dict[tuple[str, str], set[Path]] = {}
+        # relationship type -> ID -> the IDs it points to, for the types that may not form a loop
+        self.links: dict[str, dict[str, list[str]]] = {kind: {} for kind in NO_LOOPS}
         self.texts: dict[Path, str | None] = {}
         self.anchors: dict[Path, set[str]] = {}
         self.validate_config()
@@ -350,22 +373,32 @@ class Checker:
                 if reference.get("paths") and isinstance(value, str) and "/" in value:
                     self.check_path(record.where, reference["field"], self.root, value)
                     continue
-                parsed = REFERENCE.fullmatch(value) if isinstance(value, str) else None
-                if parsed and parsed["project"]:
-                    self.warn(record.where, "unchecked", f"{value} is in another project and was not checked")
-                elif parsed and any(parsed["id"] in self.ids[target] for target in targets):
-                    seen.setdefault(parsed["id"], set()).add(position)
-                    self.check_version(record.where, parsed["id"], parsed["version"])
-                else:
-                    found = next((n for n, ids in self.ids.items() if parsed and parsed["id"] in ids), None)
-                    self.error(
-                        record.where, "wrong-kind" if found else "unknown-id",
-                        f"'{reference['field']}' names {value!r}, which is "
-                        + (f"in {found}, not " if found else "not defined in ") + ", ".join(targets),
-                    )
+                identifier = self.check_reference(record.where, reference["field"], value, targets)
+                if identifier:
+                    seen.setdefault(identifier, set()).add(position)
             for record in self.records[name]:
                 self.check_stated_versions(record, reference["field"], targets)
         return count
+
+    def set_of(self, identifier: str) -> str | None:
+        return next((name for name, ids in self.ids.items() if identifier in ids), None)
+
+    def check_reference(self, where: str, field_name: str, value: Any, targets: list[str]) -> str | None:
+        """Check an ID, with an optional project and version; return it if it is defined in the targets."""
+        parsed = REFERENCE.fullmatch(value) if isinstance(value, str) else None
+        if parsed and parsed["project"]:
+            self.warn(where, "unchecked", f"{value} is in another project and was not checked")
+            return None
+        found = self.set_of(parsed["id"]) if parsed else None
+        if parsed and found in targets:
+            self.check_version(where, parsed["id"], parsed["version"])
+            return parsed["id"]
+        self.error(
+            where, "wrong-kind" if found else "unknown-id",
+            f"'{field_name}' names {value!r}, which is "
+            + (f"in {found}, not " if found else "not defined in ") + ", ".join(targets),
+        )
+        return None
 
     def check_stated_versions(self, record: Record, field_name: str, targets: list[str]) -> None:
         """Check a version kept beside a reference, such as target_version beside target."""
@@ -380,10 +413,120 @@ class Checker:
         """Warn when a reference such as '@2' names a version that is not the current one."""
         if version is None:
             return
-        current = next(ids[identifier] for ids in self.ids.values() if identifier in ids).data.get("version")
+        current = self.ids[self.set_of(identifier)][identifier].data.get("version")
         if current is None or str(current) != version[1:]:
             states = "states no version" if current is None else f"is now version {current}"
             self.warn(where, "version-mismatch", f"names {identifier} version {version[1:]}, but {identifier} {states}")
+
+    # --- relationships -----------------------------------------------------
+
+    def check_relationships(self, name: str, spec: dict) -> int:
+        """Apply ADR-016 to records in the envelope format. The schema reports malformed ones."""
+        field_name = "relationships.target"
+        # A configured reference already checks that the target exists.
+        configured = field_name in [item["field"] for item in spec.get("references", [])]
+        count = 0
+        for record in self.records[name]:
+            seen: set[tuple[str, str]] = set()
+            relationships = record.data.get("relationships")
+            for link in relationships if isinstance(relationships, list) else []:
+                kind, target = (link.get("type"), link.get("target")) if isinstance(link, dict) else (None, None)
+                if not (isinstance(kind, str) and isinstance(target, str) and target.strip()):
+                    continue
+                count += 1
+                target = target.strip()
+                self.check_link_evidence(record.where, link.get("evidence"))
+                if "/" in target:
+                    path, mark, heading = target.partition("#")
+                    same = target if "://" in target else os.path.normpath(path) + mark + heading
+                    if kind in TARGETS and not TARGETS[kind][1]:
+                        self.error(record.where, "bad-target", f"'{kind}' names the file '{target}', but needs a record")
+                    elif not configured:
+                        self.check_path(record.where, field_name, self.root, target)
+                else:
+                    same = self.check_linked_record(name, record, kind, link, target, configured)
+                if (kind, same) in seen:
+                    self.error(record.where, "duplicate-link", f"'{kind}' names '{target}' more than once")
+                seen.add((kind, same))
+        return count
+
+    def check_linked_record(self, name: str, record: Record, kind: str, link: dict, target: str, configured: bool) -> str:
+        """Check a link to a record; return the target without its version."""
+        parsed = REFERENCE.fullmatch(target)
+        identifier = parsed["id"] if parsed and not parsed["project"] else None
+        if kind in TARGETS and TARGETS[kind][0] == set():
+            if configured and not (identifier and self.set_of(identifier)):
+                return target  # already reported as undefined
+            self.error(
+                record.where, "bad-target",
+                f"'{kind}' names '{target}', but needs a file; write './{target}' for a file in the top folder",
+            )
+            return target
+        if not configured:
+            identifier = self.check_reference(record.where, "relationships.target", target, list(self.ids))
+            if identifier:
+                for version in leaves(link.get("target_version")):
+                    self.check_version(record.where, identifier, f"@{str(version).strip()}")
+        if not identifier or not self.set_of(identifier):
+            return target
+        own = record.data.get("id")
+        if identifier == own:
+            self.error(record.where, "self-link", f"'{kind}' names the record itself")
+        elif kind in self.links and isinstance(own, str):
+            self.links[kind].setdefault(own, []).append(identifier)
+        if kind in TARGETS and identifier != own:
+            self.check_target_kind(name, record, kind, identifier)
+        return identifier
+
+    def check_target_kind(self, name: str, record: Record, kind: str, identifier: str) -> None:
+        allowed = {record.data.get("kind")} if kind == "supersedes" else TARGETS[kind][0]
+        if allowed is ANY:
+            return
+        home = self.set_of(identifier)
+        found = self.ids[home][identifier].data
+        schema = self.sets[home].get("schema")
+        if schema == "document-envelope":
+            actual = found.get("kind")
+        elif schema == "knowledge-record":
+            actual = KNOWLEDGE_KINDS.get(str(found.get("status")))
+        else:
+            self.warn(
+                f"sets.{name}", "unchecked",
+                f"'{kind}' names records in {home}, which has its own format, so their kind was not checked",
+            )
+            return
+        own_kind = isinstance(actual, str) and ":" in actual and kind != "supersedes"
+        if actual not in allowed and not own_kind:
+            expected = ", ".join(sorted(map(str, allowed)))
+            self.error(record.where, "bad-target", f"'{kind}' names {identifier}, a {actual}, but needs: {expected}")
+
+    def check_link_evidence(self, where: str, evidence: Any) -> None:
+        for value in leaves(evidence):
+            if isinstance(value, str) and "/" in value:
+                self.check_path(where, "relationships.evidence", self.root, value.strip())
+            elif isinstance(value, str) and value.strip():
+                self.check_reference(where, "relationships.evidence", value.strip(), list(self.ids))
+
+    def check_loops(self) -> None:
+        """Report loops, visiting each record once and without recursion, so long chains are safe."""
+        for kind, links in self.links.items():
+            done: set[str] = set()
+            for start in sorted(links):
+                chain = {} if start in done else {start: iter(links[start])}  # keeps insertion order
+                while chain:
+                    identifier, targets = next(reversed(chain.items()))
+                    target = next(targets, None)
+                    if target is None:
+                        done.add(identifier)
+                        del chain[identifier]
+                    elif target in chain:
+                        loop = list(chain)[list(chain).index(target):]
+                        first = loop.index(min(loop))
+                        loop = loop[first:] + loop[:first]
+                        where = self.ids[self.set_of(loop[0])][loop[0]].where
+                        self.error(where, "link-loop", f"'{kind}' forms a loop: {' -> '.join([*loop, loop[0]])}")
+                    elif target not in done:
+                        chain[target] = iter(links.get(target, []))
 
     # --- evidence ----------------------------------------------------------
 
@@ -586,8 +729,11 @@ class Checker:
             self.check_fields(name, spec)
             references, paths = self.check_references(name, spec), self.check_paths(name, spec)
             self.report.summary.append(f"{name}: {len(self.records[name])} records, {references} references, {paths} paths")
+            if spec.get("schema") == "document-envelope":
+                self.report.summary.append(f"{name}: {self.check_relationships(name, spec)} relationships")
             if not self.records[name]:
                 self.warn(f"sets.{name}", "empty-set", "has no records")
+        self.check_loops()
         self.check_registered_files()
         self.check_numbered_sections()
         self.check_mentions()

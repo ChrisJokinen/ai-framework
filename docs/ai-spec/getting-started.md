@@ -79,7 +79,7 @@ title: Add a settings export
 status: proposed
 lifecycle: draft
 relationships:
-  - type: derived_from
+  - type: constrained_by
     target: ARCH-001
 payload:
   acceptance_criteria:
@@ -96,7 +96,8 @@ who approved it and when.
 Replace the example paths, commands, fields, and status values with choices
 that fit your repository. Keep IDs stable once other records refer to them.
 [ADR-015](../architecture/adr/ADR-015-record-identity-and-references.md) describes how IDs, versions,
-and references work.
+and references work, and [ADR-016](../architecture/adr/ADR-016-relationship-types.md) lists the
+relationship types.
 
 ## Make evidence and uncertainty visible
 

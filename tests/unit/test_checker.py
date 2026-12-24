@@ -64,6 +64,34 @@ class CaseTests(ProjectTestCase):
                     self.assertEqual(found, sorted(case.get(kind, [])), kind)
 
 
+class LinkTests(ProjectTestCase):
+    def check_dependencies(self, links):
+        records = [
+            {"kind": "feature", "id": f"X-{n}", "status": "proposed", "title": "t", "payload": {},
+             "relationships": [{"type": "depends_on", "target": f"X-{t}"} for t in targets]}
+            for n, targets in links.items()
+        ]
+        self.write({"items.json": json.dumps(records)})
+        items = {"files": ["items.json"], "id": {"field": "id", "pattern": r"X-\d+"}, "schema": "document-envelope"}
+        return sorted((f.code, f.message) for f in check(self.root, {"version": "0.1", "sets": {"items": items}}).errors)
+
+    def test_many_shared_dependencies_are_checked_quickly(self):
+        """Following every route separately would take 2**60 steps."""
+        links = {n: [n + 2, n + 3] if n % 2 else [n + 1, n + 2] for n in range(120)}
+        self.assertEqual(self.check_dependencies({**links, 120: [], 121: [], 122: []}), [])
+
+    def test_a_very_long_loop_is_reported(self):
+        length = sys.getrecursionlimit() + 100
+        chain = {n: [n + 1] for n in range(1, length)}
+        [(code, message)] = self.check_dependencies({**chain, length: [1]})
+        self.assertEqual(code, "link-loop")
+        self.assertTrue(message.endswith(f"X-{length} -> X-1"), message[-40:])
+
+    def test_separate_loops_are_each_reported(self):
+        found = self.check_dependencies({1: [2], 2: [1], 3: [4], 4: [3], 5: [1, 3]})
+        self.assertEqual([code for code, _ in found], ["link-loop"] * 2)
+
+
 class ConfigTests(ProjectTestCase):
     def test_unusable_configurations_are_refused(self):
         def unknown_set(c): c["mentions"][0]["sets"] = ["nope"]

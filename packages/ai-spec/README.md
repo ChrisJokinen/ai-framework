@@ -55,7 +55,7 @@ links: {files: ["docs/**/*.md"]}
 | `sets.*.references` | Named IDs exist in the allowed sets, at the version named. With `paths: true`, values containing `/` are checked as files |
 | `sets.*.paths` | Named files and Markdown headings exist inside the project |
 | `sets.*.fields` | Fields are present and use the allowed values |
-| `sets.*.schema` | Records fit a framework schema or your own |
+| `sets.*.schema` | Records fit a framework schema or your own. With `document-envelope`, [relationships](#relationships) are checked too |
 | `coverage` | Every record of one set is referenced by another. `where` limits it to some records; `with` also requires a value in a second field |
 | `registered_files` | Every file in a folder is listed in a register |
 | `numbered_sections` | Citations such as `E023 §9` match a numbered heading |
@@ -74,6 +74,26 @@ with a YAML anchor (`files: &documents [...]`) and repeat it as `files: *documen
 A configured field that appears in no record is a problem, because a misspelled name would
 otherwise switch its check off. If the field really can be absent everywhere, add
 `optional: true`.
+
+### Relationships
+
+If a set uses `schema: document-envelope`, its `relationships` are checked without further
+configuration. [ADR-016](../../docs/architecture/adr/ADR-016-relationship-types.md) lists the types
+and what each may point to.
+
+| Code | Problem |
+| --- | --- |
+| `bad-target` | The target is the wrong kind of record, or a file where a record is needed, or the reverse |
+| `duplicate-link` | One record has the same type and target twice |
+| `self-link` | A record links to itself |
+| `link-loop` | `depends_on`, `derived_from`, or `supersedes` links lead back to where they started |
+
+Targets and `evidence` must also exist. Give each set of linked records an `id`, or the checker
+cannot find them. If you list `relationships.target` under `references`, that entry decides where
+targets may be, and needs `paths: true` to allow files.
+
+A link to a record in your own format gives an `unchecked` warning if the type needs a certain kind
+of record, because the checker cannot tell what kind it is.
 
 ### Record versions and other projects
 

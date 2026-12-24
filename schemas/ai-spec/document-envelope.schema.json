@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/document-envelope.schema.json",
   "title": "AI Spec Document Envelope",
-  "$comment": "Provisional schema, version 0.3. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
+  "$comment": "Provisional schema, version 0.4. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
   "type": "object",
   "additionalProperties": false,
   "required": ["kind", "id", "status", "title", "payload"],
@@ -89,13 +89,13 @@
         "required": ["type", "target"],
         "properties": {
           "type": {
-            "description": "The initial vocabulary from the enhancement architecture. Projects add their own as 'namespace:type'.",
+            "description": "Reads as a sentence: this record, type, target. ADR-016 gives each meaning and what it may point to. Projects add their own as 'namespace:type'.",
             "type": "string",
             "anyOf": [
               {
                 "enum": [
-                  "derived_from", "constrains", "satisfies", "implemented_by", "verified_by",
-                  "supported_by", "supersedes", "conflicts_with", "affected_by", "disposition_of"
+                  "constrained_by", "depends_on", "derived_from", "satisfies", "implemented_by",
+                  "verified_by", "supported_by", "supersedes", "conflicts_with"
                 ]
               },
               { "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9_-]*$" }
@@ -110,10 +110,19 @@
             "$ref": "#/$defs/text"
           },
           "confidence": {
+            "description": "How sure the author is that the link holds. When absent, nothing is claimed.",
             "type": "string",
             "enum": ["known", "inferred", "uncertain", "unknown"]
+          },
+          "evidence": {
+            "description": "Paths or record IDs that show the link holds.",
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/$defs/text" }
           }
-        }
+        },
+        "if": { "required": ["confidence"], "properties": { "confidence": { "const": "known" } } },
+        "then": { "required": ["evidence"] }
       }
     }
   },

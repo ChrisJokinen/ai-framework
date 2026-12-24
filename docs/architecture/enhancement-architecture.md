@@ -55,18 +55,17 @@ The exact serialized syntax is an implementation decision.
 Relationships should be typed, many-to-many, version-aware, and
 confidence-bearing.
 
-Initial relationship types:
+The [relationship types](adr/ADR-016-relationship-types.md):
 
+- `constrained_by`
+- `depends_on`
 - `derived_from`
-- `constrains`
 - `satisfies`
 - `implemented_by`
 - `verified_by`
 - `supported_by`
 - `supersedes`
 - `conflicts_with`
-- `affected_by`
-- `disposition_of`
 
 Each relationship should contain:
 

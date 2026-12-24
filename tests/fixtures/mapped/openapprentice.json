@@ -9,7 +9,6 @@
     "BUSINESS-001's 'confidence: authoritative' has no matching field; it is kept in payload.",
     "F-002's later 'note' is not carried over; under append-only records it would be a superseding record.",
     "FEATURE-046 is an excerpt: its purpose, design, acceptance criteria, and scope are left out of the source text. So are the report's decisions and list of work done.",
-    "FEATURE-046's applicable rules have no built-in relationship type. 'constrains' runs from the rule to the feature, and 'satisfies' would claim more than the source does.",
     "Nothing links an acceptance criterion to its test, so 'verified_by' names tests for the feature as a whole. It does not mean they ran or passed.",
     "There is no schema for a verification report. It is an extension kind whose results sit in payload, which the schema does not check. AF-B09 and AF-B10 cover this.",
     "The envelope requires an implementation status, which a report does not have, so its status is 'unknown'.",
@@ -87,27 +86,27 @@
         },
         "relationships": [
           {
-            "type": "openapprentice:applicable_rule",
+            "type": "constrained_by",
             "target": "BUSINESS-005"
           },
           {
-            "type": "openapprentice:applicable_rule",
+            "type": "constrained_by",
             "target": "BUSINESS-008"
           },
           {
-            "type": "openapprentice:applicable_rule",
+            "type": "constrained_by",
             "target": "BUSINESS-013"
           },
           {
-            "type": "openapprentice:applicable_rule",
+            "type": "constrained_by",
             "target": "SECURITY-007"
           },
           {
-            "type": "openapprentice:applicable_rule",
+            "type": "constrained_by",
             "target": "SECURITY-009"
           },
           {
-            "type": "openapprentice:applicable_rule",
+            "type": "constrained_by",
             "target": "ARCH-005"
           },
           {
