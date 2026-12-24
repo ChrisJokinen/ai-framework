@@ -4,7 +4,7 @@ Each decision has one record, and the record itself states its current status.
 
 | Status | Meaning |
 | --- | --- |
-| Proposed | The question is recorded, but no answer has been chosen |
+| Proposed | The question is recorded, but no answer has been approved |
 | Direction | The project owner has chosen a direction that guides planning. Open questions remain, and nothing is claimed as built |
 | Accepted | Decided |
 
