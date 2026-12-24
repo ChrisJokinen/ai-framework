@@ -5,15 +5,22 @@
     "format": "YAML"
   },
   "unmapped": [
-    "The rule's 'confidence: authoritative' has no matching field; it is kept in payload.",
-    "The rule does not say whether it is implemented, so status is 'unknown'.",
-    "F-002's later 'note' is not carried over; under append-only records it would be a superseding record."
+    "BUSINESS-001 does not say whether it is implemented, so its status is 'unknown'.",
+    "BUSINESS-001's 'confidence: authoritative' has no matching field; it is kept in payload.",
+    "F-002's later 'note' is not carried over; under append-only records it would be a superseding record.",
+    "FEATURE-046 is an excerpt: its purpose, design, acceptance criteria, and scope are left out of the source text. So are the report's decisions and list of work done.",
+    "FEATURE-046's applicable rules have no built-in relationship type. 'constrains' runs from the rule to the feature, and 'satisfies' would claim more than the source does.",
+    "Nothing links an acceptance criterion to its test, so 'verified_by' names tests for the feature as a whole. It does not mean they ran or passed.",
+    "There is no schema for a verification report. It is an extension kind whose results sit in payload, which the schema does not check. AF-B09 and AF-B10 cover this.",
+    "The envelope requires an implementation status, which a report does not have, so its status is 'unknown'.",
+    "The report does not name the commit it tested, who ran it, or a reason for every skipped test."
   ],
   "records": [
     {
       "schema": "document-envelope",
       "preserves": "Progression depends on demonstrated competency, not on lesson completion or time spent alone. Students must not be forced through material they have already demonstrated they understand.",
       "source_text": "- id: BUSINESS-001\n  title: Evidence-based progression\n  severity: critical\n  statement: >\n    Progression depends on demonstrated competency, not on lesson completion or time spent alone. Students must not be forced through material they have already demonstrated they understand.\n  evidence:\n    - docs/PROJECT_CHARTER.md#operating-principles\n    - docs/PROJECT_CHARTER.md#learning-modes\n  confidence: authoritative\n",
+      "unmapped": {},
       "record": {
         "schema_version": "0.2",
         "kind": "rule",
@@ -35,6 +42,10 @@
       "schema": "knowledge-record",
       "preserves": "The bundled Go curriculum has status `generated` (not approved) and 56 objectives.",
       "source_text": "metadata:\n  observed_on: \"2026-12-08\"\n  base_commit: 77048ab\nfacts:\n  - id: F-002\n    statement: >-\n      The bundled Go curriculum has status `generated` (not approved) and 56 objectives.\n    evidence: [src/open_apprentice/curricula/go-go1-27.json]\n    confidence: observed\n    how: \"`apprentice curriculum show go-go1-27-curriculum`, 2026-12-07.\"\n",
+      "unmapped": {
+        "observed_on": "'observed_at' takes only a full timestamp, and the source gives a date.",
+        "how": "The command is kept as the locator. Its date is dropped for the same reason as 'observed_on'."
+      },
       "record": {
         "schema_version": "0.2",
         "id": "F-002",
@@ -49,6 +60,161 @@
             "basis": "measured",
             "locator": "`apprentice curriculum show go-go1-27-curriculum`",
             "revision": "77048ab"
+          }
+        ]
+      }
+    },
+    {
+      "schema": "document-envelope",
+      "preserves": "PHP content package, layer 2: relationships and runnable examples",
+      "source_text": "# .ai-spec/features/FEATURE-046.yaml\nid: FEATURE-046\nname: \"PHP content package, layer 2: relationships and runnable examples\"\nstatus: implemented\napproval: approved\ncreated: \"2026-12-22\"\nwork_item: WORK-025\nreview: \"Decided by the developer on 2026-12-22: examples are both plain illustrations and demonstrations of surprising behavior; relationships and examples ship in one pull request (1b); each example is a standalone script whose expected output is written in it and checked in the sandbox (2a). Design approved by the developer on 2026-12-22.\"\napplicable_rules:\n  business: [BUSINESS-005, BUSINESS-008, BUSINESS-013]\n  security: [SECURITY-007, SECURITY-009]\n  architecture: [ARCH-005]\n# .ai-spec/traceability/matrix.yaml\nlinks:\n  - feature: FEATURE-046\n    code:\n      - content-packages/php/content-package.json\n      - content-packages/php/knowledge/php.json\n    tests:\n      - tests/unit/test_php_content_package.py\n      - plugins/php/tests/php_examples.py\n      - plugins/php/tests/test_php_examples.py\n      - plugins/php/tests/test_php_example_runs.py\n    status: implemented\n",
+      "unmapped": {},
+      "record": {
+        "schema_version": "0.2",
+        "kind": "feature",
+        "id": "FEATURE-046",
+        "status": "implemented",
+        "lifecycle": "approved",
+        "approval": {
+          "approved_by": "the developer",
+          "approved_at": "2026-12-22",
+          "rationale": "Decided by the developer on 2026-12-22: examples are both plain illustrations and demonstrations of surprising behavior; relationships and examples ship in one pull request (1b); each example is a standalone script whose expected output is written in it and checked in the sandbox (2a). Design approved by the developer on 2026-12-22."
+        },
+        "title": "PHP content package, layer 2: relationships and runnable examples",
+        "payload": {
+          "created": "2026-12-22",
+          "work_item": "WORK-025"
+        },
+        "relationships": [
+          {
+            "type": "openapprentice:applicable_rule",
+            "target": "BUSINESS-005"
+          },
+          {
+            "type": "openapprentice:applicable_rule",
+            "target": "BUSINESS-008"
+          },
+          {
+            "type": "openapprentice:applicable_rule",
+            "target": "BUSINESS-013"
+          },
+          {
+            "type": "openapprentice:applicable_rule",
+            "target": "SECURITY-007"
+          },
+          {
+            "type": "openapprentice:applicable_rule",
+            "target": "SECURITY-009"
+          },
+          {
+            "type": "openapprentice:applicable_rule",
+            "target": "ARCH-005"
+          },
+          {
+            "type": "implemented_by",
+            "target": "content-packages/php/content-package.json"
+          },
+          {
+            "type": "implemented_by",
+            "target": "content-packages/php/knowledge/php.json"
+          },
+          {
+            "type": "verified_by",
+            "target": "tests/unit/test_php_content_package.py"
+          },
+          {
+            "type": "verified_by",
+            "target": "plugins/php/tests/php_examples.py"
+          },
+          {
+            "type": "verified_by",
+            "target": "plugins/php/tests/test_php_examples.py"
+          },
+          {
+            "type": "verified_by",
+            "target": "plugins/php/tests/test_php_example_runs.py"
+          }
+        ]
+      }
+    },
+    {
+      "schema": "document-envelope",
+      "preserves": "pytest -q: 1087 passed, 19 skipped in 564.03s after the review fixes (1080 before) (the new sandbox test skips locally, no runtime here); tests/unit/test_php_content_package.py 40 passed; all 65 examples passed in the pinned PHP 8.5.14 image through host Docker; apprentice content validate valid (php-content@0.2.0); ruff check and format clean (237 files); mypy clean (98 files); check_ai_spec.py and validate_repository.py pass; markdownlint 0 errors; lychee --offline OK.",
+      "source_text": "# .ai-spec/execution/current.yaml\nwork_025_php_content_layer2_session:\n  id: work-025-php-content-layer2-2026-12-22\n  branch: feature/work-025-php-relationships-examples\n  feature: FEATURE-046\n  status: done\n  verification: \"pytest -q: 1087 passed, 19 skipped in 564.03s after the review fixes (1080 before) (the new sandbox test skips locally, no runtime here); tests/unit/test_php_content_package.py 40 passed; all 65 examples passed in the pinned PHP 8.5.14 image through host Docker; apprentice content validate valid (php-content@0.2.0); ruff check and format clean (237 files); mypy clean (98 files); check_ai_spec.py and validate_repository.py pass; markdownlint 0 errors; lychee --offline OK.\"\n",
+      "unmapped": {},
+      "record": {
+        "schema_version": "0.2",
+        "kind": "openapprentice:verification-report",
+        "id": "work-025-php-content-layer2-2026-12-22",
+        "status": "unknown",
+        "title": "Verification of FEATURE-046",
+        "payload": {
+          "session_status": "done",
+          "branch": "feature/work-025-php-relationships-examples",
+          "report": "pytest -q: 1087 passed, 19 skipped in 564.03s after the review fixes (1080 before) (the new sandbox test skips locally, no runtime here); tests/unit/test_php_content_package.py 40 passed; all 65 examples passed in the pinned PHP 8.5.14 image through host Docker; apprentice content validate valid (php-content@0.2.0); ruff check and format clean (237 files); mypy clean (98 files); check_ai_spec.py and validate_repository.py pass; markdownlint 0 errors; lychee --offline OK.",
+          "results": [
+            {
+              "check": "pytest -q",
+              "state": "passed",
+              "count": 1087,
+              "quote": "1087 passed"
+            },
+            {
+              "check": "pytest -q",
+              "state": "skipped",
+              "count": 19,
+              "reason": "the new sandbox test skips locally, no runtime here",
+              "reason_covers": "part",
+              "quote": "19 skipped"
+            },
+            {
+              "check": "tests/unit/test_php_content_package.py",
+              "state": "passed",
+              "count": 40,
+              "quote": "40 passed"
+            },
+            {
+              "check": "examples, run through host Docker",
+              "state": "passed",
+              "count": 65,
+              "quote": "all 65 examples passed in the pinned PHP 8.5.14 image"
+            },
+            {
+              "check": "apprentice content validate",
+              "state": "passed",
+              "quote": "apprentice content validate valid"
+            },
+            {
+              "check": "ruff check and format",
+              "state": "passed",
+              "quote": "ruff check and format clean"
+            },
+            {
+              "check": "mypy",
+              "state": "passed",
+              "quote": "mypy clean"
+            },
+            {
+              "check": "check_ai_spec.py and validate_repository.py",
+              "state": "passed",
+              "quote": "check_ai_spec.py and validate_repository.py pass"
+            },
+            {
+              "check": "markdownlint",
+              "state": "passed",
+              "quote": "markdownlint 0 errors"
+            },
+            {
+              "check": "lychee --offline",
+              "state": "passed",
+              "quote": "lychee --offline OK"
+            }
+          ]
+        },
+        "relationships": [
+          {
+            "type": "openapprentice:reports_on",
+            "target": "FEATURE-046"
           }
         ]
       }

@@ -23,6 +23,16 @@ project uses these schemas; the mapping was written by hand.
 | [`openapprentice.json`](mapped/openapprentice.json) | Software | YAML |
 | [`secondstart.json`](mapped/secondstart.json) | Program and policy blueprint, no application code | Markdown tables |
 
-Each file records the source revision, the source text, and what could not be mapped. Source
-IDs are kept. These few records show that the schemas can hold them, not that either project
+Each project owns its records and their layout; neither is a framework format. Each file records
+the source revision, the source text, and what could not be mapped. Source IDs are kept. These few records show that the schemas can hold them, not that either project
 is fully compatible. The SecondStart content is a proposal, not approved policy.
+
+The OpenApprentice file also holds two samples for later work on traceability and verification:
+
+- **Traceability:** FEATURE-046 linked to its rules, code, and tests.
+- **Verification report:** what one session reported for that feature, including 19 skipped tests. A
+  skip is a missing reading, not a pass. The feature's sandbox test skipped in that run, and running
+  the examples separately in the pinned image does not change that result.
+
+In that file, a record's `unmapped` lists each source field whose value was not kept. A test fails
+if a value goes missing without being listed.
