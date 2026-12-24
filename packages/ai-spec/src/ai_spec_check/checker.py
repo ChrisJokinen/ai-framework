@@ -1,0 +1,489 @@
+"""Check specification records against a project's checker configuration."""
+from __future__ import annotations
+
+import json
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Iterator
+from urllib.parse import unquote
+
+from jsonschema import Draft202012Validator, FormatChecker
+from referencing import Registry
+
+from .readers import heading_anchors, parse_json, parse_tables, parse_yaml, prose_lines
+
+SCHEMAS = {
+    "document-envelope": "ai-spec/document-envelope.schema.json",
+    "knowledge-record": "domain/knowledge-record.schema.json",
+    "change-contract": "semantic/change-contract.schema.json",
+}
+CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
+
+FORMATS = FormatChecker(formats=["date"])
+
+
+@FORMATS.checks("date-time")
+def _is_date_time(value: object) -> bool:
+    """jsonschema ignores date-time unless an extra package is installed."""
+    if not isinstance(value, str):
+        return True
+    match = re.fullmatch(
+        r"(\d{4}-\d\d-\d\d)[Tt](\d\d:\d\d:\d\d)(?:\.\d+)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)", value
+    )
+    try:
+        return bool(match and datetime.fromisoformat(f"{match[1]}T{match[2]}"))
+    except ValueError:
+        return False
+
+
+class ConfigError(Exception):
+    """The configuration cannot be used, so nothing was checked."""
+
+
+@dataclass(frozen=True, order=True)
+class Finding:
+    where: str
+    code: str
+    message: str
+
+
+@dataclass
+class Record:
+    where: str
+    path: str
+    data: dict[str, Any]
+
+
+@dataclass
+class Report:
+    errors: set[Finding] = field(default_factory=set)
+    warnings: set[Finding] = field(default_factory=set)
+    summary: list[str] = field(default_factory=list)
+
+
+def bundled_schema(name: str) -> dict:
+    here = Path(__file__).resolve()
+    for folder in (here.parent / "schemas", here.parents[4] / "schemas"):
+        if (folder / name).is_file():
+            return json.loads((folder / name).read_text(encoding="utf-8"))
+    raise ConfigError(f"bundled schema {name} is missing; reinstall ai-spec-check")
+
+
+def schema_errors(schema: dict, record: Any) -> list[str]:
+    # An explicit empty registry stops a $ref from being fetched over the network.
+    validator = Draft202012Validator(schema, format_checker=FORMATS, registry=Registry())
+    return [f"{error.json_path}: {error.message}" for error in validator.iter_errors(record)]
+
+
+def select(value: Any, parts: list[str]) -> Iterator[Any]:
+    """Yield the values at a dotted path, looking inside lists on the way."""
+    if not parts:
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from select(item, parts)
+    elif isinstance(value, dict):
+        whole = ".".join(parts)
+        if whole in value:
+            yield value[whole]
+        elif parts[0] in value:
+            yield from select(value[parts[0]], parts[1:])
+
+
+def leaves(value: Any) -> Iterator[Any]:
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        for item in value:
+            yield from leaves(item)
+    elif value is not None:
+        yield value
+
+
+class Checker:
+    def __init__(self, root: Path, config: dict) -> None:
+        self.root = root.resolve()
+        self.config = config
+        self.sets: dict[str, dict] = config["sets"]
+        self.report = Report()
+        self.records: dict[str, list[Record]] = {}
+        self.ids: dict[str, dict[str, Record]] = {name: {} for name in self.sets}
+        self.referenced: dict[tuple[str, str], set[str]] = {}
+        self.cited_files: dict[tuple[str, str], set[Path]] = {}
+        self.texts: dict[Path, str | None] = {}
+        self.anchors: dict[Path, set[str]] = {}
+        self.validate_config()
+
+    def error(self, where: str, code: str, message: str) -> None:
+        self.report.errors.add(Finding(where, code, message))
+
+    def warn(self, where: str, code: str, message: str) -> None:
+        self.report.warnings.add(Finding(where, code, message))
+
+    # --- configuration -----------------------------------------------------
+
+    def validate_config(self) -> None:
+        def known(name: str, where: str, need_ids: bool = True) -> None:
+            if name not in self.sets:
+                raise ConfigError(f"{where} names unknown set '{name}'")
+            if need_ids and "id" not in self.sets[name]:
+                raise ConfigError(f"{where} needs set '{name}' to define an id")
+
+        def declared(name: str, kind: str, value: str, where: str) -> None:
+            known(name, where, need_ids=False)
+            if value not in [item["field"] for item in self.sets[name].get(kind, [])]:
+                raise ConfigError(f"{where}: '{value}' is not in the {kind} of set '{name}'")
+
+        for name, spec in self.sets.items():
+            for reference in spec.get("references", []):
+                for target in reference["to"]:
+                    known(target, f"sets.{name}.references")
+        for item in self.config.get("mentions", []):
+            for name in item["sets"]:
+                known(name, "mentions")
+        for item in self.config.get("coverage", []):
+            known(item["every"], "coverage")
+            declared(item["in"], "references", item["field"], "coverage")
+        for item in self.config.get("registered_files", []):
+            declared(item["in"], "paths", item["field"], "registered_files")
+        for item in self.config.get("numbered_sections", []):
+            known(item["set"], "numbered_sections")
+            declared(item["set"], "paths", item["field"], "numbered_sections")
+            if re.compile(item["heading"]).groups != 1:
+                raise ConfigError("numbered_sections.heading needs exactly one group, the number")
+            if set(re.compile(item["citation"]).groupindex) != {"id", "section"}:
+                raise ConfigError("numbered_sections.citation needs groups named id and section")
+
+    def schema(self, name: str) -> dict:
+        if name in SCHEMAS:
+            return bundled_schema(SCHEMAS[name])
+        path = self.inside(name)
+        try:
+            schema = parse_json(path.read_text(encoding="utf-8")) if path else None
+            if not isinstance(schema, dict):
+                raise ValueError("not a JSON object inside the project")
+            Draft202012Validator.check_schema(schema)
+        except Exception as exc:
+            raise ConfigError(f"schema {name} cannot be used: {str(exc).splitlines()[0]}") from exc
+        return schema
+
+    # --- files -------------------------------------------------------------
+
+    def inside(self, relative: str) -> Path | None:
+        """Resolve a project-relative path; None if it leaves the project."""
+        path = (self.root / relative).resolve()
+        return path if path == self.root or self.root in path.parents else None
+
+    def name(self, path: Path) -> str:
+        return path.relative_to(self.root).as_posix()
+
+    def files(self, item: dict, where: str) -> list[Path]:
+        excluded = {p.resolve() for pattern in item.get("exclude", []) for p in self.root.glob(pattern)}
+        found: set[Path] = set()
+        for pattern in item["files"]:
+            matches = {p for p in self.root.glob(pattern) if p.is_file()}
+            if not matches:
+                self.error(where, "no-files", f"'{pattern}' matches no files, so nothing was checked")
+            for match in matches:
+                if self.inside(str(match)) is None:
+                    self.error(where, "outside-project", f"'{self.name(match)}' links outside the project")
+                elif match.resolve() not in excluded:
+                    found.add(match.resolve())
+        return sorted(found)
+
+    def text(self, path: Path) -> str | None:
+        """Return the file's text, or report it as unreadable once."""
+        if path not in self.texts:
+            try:
+                self.texts[path] = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as exc:
+                self.texts[path] = None
+                self.error(self.name(path), "unreadable", f"cannot be read: {exc}")
+        return self.texts[path]
+
+    # --- records -----------------------------------------------------------
+
+    def load_set(self, name: str, spec: dict) -> list[Record]:
+        records: list[Record] = []
+        for path in self.files(spec, f"sets.{name}"):
+            text = self.text(path)
+            if text is None:
+                continue
+            where = self.name(path)
+            try:
+                if "table" in spec:
+                    rows = parse_tables(text, spec["table"])
+                    records += [Record(f"{where}:{line}", where, row) for line, row in rows]
+                    continue
+                if path.suffix.lower() == ".json":
+                    document = parse_json(text)
+                elif path.suffix.lower() in (".yaml", ".yml"):
+                    document = parse_yaml(text)
+                else:
+                    raise ValueError("only YAML, JSON, and Markdown tables (with 'table') are supported")
+                if "records" in spec:
+                    values = list(select(document, spec["records"].split(".")))
+                    if len(values) != 1 or not isinstance(values[0], list):
+                        raise ValueError(f"'{spec['records']}' is not a list of records")
+                    document = values[0]
+                entries = document if isinstance(document, list) else [document]
+                if not all(isinstance(entry, dict) for entry in entries):
+                    raise ValueError("expected a mapping or a list of mappings")
+            except (ValueError, RecursionError) as exc:
+                self.error(where, "unreadable", f"records cannot be read: {exc}")
+                continue
+            for index, entry in enumerate(entries):
+                label = entry.get(spec["id"]["field"]) if "id" in spec else None
+                suffix = f" {label}" if isinstance(label, str) and label else f" [{index}]"
+                records.append(Record(where + (suffix if len(entries) > 1 or label else ""), where, entry))
+        return records
+
+    def register(self, name: str, spec: dict) -> None:
+        for record in self.records[name]:
+            identifier = record.data.get(spec["field"])
+            if not isinstance(identifier, str) or not re.fullmatch(spec["pattern"], identifier):
+                self.error(record.where, "bad-id", f"id {identifier!r} does not match {spec['pattern']}")
+                continue
+            first = next((ids[identifier] for ids in self.ids.values() if identifier in ids), None)
+            if first:
+                self.error(record.where, "duplicate-id", f"{identifier} is already defined in {first.where}")
+            else:
+                self.ids[name][identifier] = record
+
+    def items(self, name: str, spec: dict, kind: str) -> Iterator[tuple[Record, Any]]:
+        """Yield each value of a configured field, split when a separator is set."""
+        present = False
+        for record in self.records[name]:
+            for value in select(record.data, spec["field"].split(".")):
+                present = True
+                if kind == "paths":
+                    values = list(self.locators(value))
+                else:
+                    values = list(leaves(value))
+                for item in values:
+                    parts = item.split(spec["separator"]) if "separator" in spec and isinstance(item, str) else [item]
+                    for part in parts:
+                        part = part.strip() if isinstance(part, str) else part
+                        if part not in spec.get("none", []):
+                            yield record, part
+        if self.records[name] and not present:
+            self.warn(f"sets.{name}", "field-never-used", f"no record has '{spec['field']}'; is it misspelled?")
+
+    def locators(self, value: Any) -> Iterator[Any]:
+        """Like leaves, but joins {path, locator: '#heading'} into one locator."""
+        if isinstance(value, dict) and isinstance(value.get("path"), str):
+            locator = value.get("locator")
+            if locator is None:
+                yield value["path"]
+            else:
+                yield value["path"] + (locator if str(locator).startswith("#") else f"#{locator}")
+        elif isinstance(value, (dict, list)):
+            for item in value.values() if isinstance(value, dict) else value:
+                yield from self.locators(item)
+        elif value is not None:
+            yield value
+
+    def check_fields(self, name: str, spec: dict) -> None:
+        for field_name, rule in spec.get("fields", {}).items():
+            for record in self.records[name]:
+                values = [v for found in select(record.data, field_name.split(".")) for v in leaves(found)]
+                values = [v for v in values if not (isinstance(v, str) and not v.strip())]
+                if not values and rule.get("required"):
+                    self.error(record.where, "missing-field", f"'{field_name}' is required")
+                for value in values:
+                    if "values" in rule and value not in rule["values"]:
+                        self.error(record.where, "bad-value", f"'{field_name}' is {value!r}, not one of {rule['values']}")
+                    if "pattern" in rule and not re.fullmatch(rule["pattern"], str(value)):
+                        self.error(record.where, "bad-value", f"'{field_name}' {value!r} does not match {rule['pattern']}")
+
+    def check_references(self, name: str, spec: dict) -> int:
+        count = 0
+        for reference in spec.get("references", []):
+            targets = reference["to"]
+            seen = self.referenced.setdefault((name, reference["field"]), set())
+            for record, value in self.items(name, reference, "references"):
+                count += 1
+                if any(isinstance(value, str) and value in self.ids[target] for target in targets):
+                    seen.add(value)
+                else:
+                    self.error(
+                        record.where, "unknown-id",
+                        f"'{reference['field']}' names {value!r}, which is not defined in {', '.join(targets)}",
+                    )
+        return count
+
+    # --- evidence ----------------------------------------------------------
+
+    def check_target(self, where: str, base: Path, target: str, code: str) -> Path | None:
+        """Check a path with an optional #heading; return the file if it exists."""
+        path_text, _, fragment = target.partition("#")
+        path = (base / path_text).resolve() if path_text else base
+        if path != self.root and self.root not in path.parents:
+            self.error(where, code, f"'{target}' is outside the project")
+            return None
+        if not path.exists():
+            self.error(where, code, f"'{path_text}' does not exist")
+            return None
+        if fragment and path.suffix.lower() == ".md" and path.is_file():
+            if path not in self.anchors:
+                text = self.text(path)
+                if text is None:
+                    return None
+                self.anchors[path] = heading_anchors(text)
+            if fragment not in self.anchors[path]:
+                self.error(where, "missing-heading", f"'{path_text or self.name(path)}' has no heading '#{fragment}'")
+        elif fragment:
+            self.warn(where, "unchecked", f"'#{fragment}' in {path_text} was not checked; only Markdown headings are")
+        return path
+
+    def check_paths(self, name: str, spec: dict) -> int:
+        count = 0
+        for item in spec.get("paths", []):
+            files = self.cited_files.setdefault((name, item["field"]), set())
+            base = self.root / item.get("base", ".")
+            for record, value in self.items(name, item, "paths"):
+                count += 1
+                if not isinstance(value, str) or not value or value.startswith("#"):
+                    self.error(record.where, "missing-file", f"'{item['field']}' value {value!r} is not a path")
+                elif re.match(r"[a-z][a-z0-9+.-]*://", value, re.I):
+                    self.warn(record.where, "unchecked", f"{value} is external and was not checked")
+                else:
+                    path = self.check_target(record.where, base, value, "missing-file")
+                    if path:
+                        files.add(path)
+        return count
+
+    def check_registered_files(self) -> None:
+        for item in self.config.get("registered_files", []):
+            for path in self.files(item, "registered_files"):
+                if path not in self.cited_files[(item["in"], item["field"])]:
+                    self.error(self.name(path), "unregistered-file", f"is not listed in '{item['field']}' of {item['in']}")
+
+    def check_numbered_sections(self) -> None:
+        for item in self.config.get("numbered_sections", []):
+            spec = next(p for p in self.sets[item["set"]]["paths"] if p["field"] == item["field"])
+            sections: dict[str, Counter[str]] = {}
+            for identifier, record in self.ids[item["set"]].items():
+                counts: Counter[str] = Counter()
+                for value in select(record.data, item["field"].split(".")):
+                    for locator in self.locators(value):
+                        path = self.inside(f"{spec.get('base', '.')}/{str(locator).partition('#')[0]}")
+                        text = self.text(path) if path and path.is_file() else None
+                        for _, line in prose_lines(text or ""):
+                            match = re.match(item["heading"], line)
+                            if match:
+                                counts[match.group(1)] += 1
+                sections[identifier] = counts
+            total = 0
+            for path in self.files(item, "numbered_sections"):
+                for number, line in enumerate((self.text(path) or "").splitlines(), 1):
+                    for match in re.finditer(item["citation"], line):
+                        total += 1
+                        where, cited, section = f"{self.name(path)}:{number}", match["id"], match["section"]
+                        if cited not in sections:
+                            self.error(where, "unknown-id", f"{cited} is not defined")
+                        elif not sections[cited][section]:
+                            self.error(where, "missing-section", f"{cited} has no section {section}")
+                        elif sections[cited][section] > 1:
+                            self.warn(where, "ambiguous-section", f"{cited} has {sections[cited][section]} sections numbered {section}")
+            self.report.summary.append(f"numbered sections: {total} citations")
+
+    # --- documents ---------------------------------------------------------
+
+    def check_mentions(self) -> None:
+        for item in self.config.get("mentions", []):
+            defined = set().union(*(self.ids[name] for name in item["sets"]))
+            patterns = "|".join(f"(?:{self.sets[name]['id']['pattern']})" for name in item["sets"])
+            pattern = re.compile(rf"(?<![\w-])(?:{patterns})(?!\w)")
+            total = 0
+            for path in self.files(item, "mentions"):
+                for number, line in enumerate((self.text(path) or "").splitlines(), 1):
+                    for match in pattern.finditer(line):
+                        total += 1
+                        if match.group() not in defined:
+                            self.error(f"{self.name(path)}:{number}", "unknown-id", f"{match.group()} is not defined")
+            self.report.summary.append(f"mentions: {total} IDs in text")
+
+    def check_links(self) -> None:
+        if "links" not in self.config:
+            return
+        total = 0
+        for path in self.files(self.config["links"], "links"):
+            for number, line in prose_lines(self.text(path) or ""):
+                line = re.sub(r"(`+)(?!`).*?(?<!`)\1(?!`)", "", line)
+                targets = re.findall(r"\]\(\s*(?:<([^>]*)>|([^\s)]+))", line)
+                targets += re.findall(r"^ {0,3}\[[^\]]+\]:\s*(?:<([^>]*)>|(\S+))", line)
+                for bracketed, plain in targets:
+                    target = unquote(bracketed or plain)
+                    if re.match(r"[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("//"):
+                        continue
+                    total += 1
+                    base = path if target.startswith("#") else path.parent
+                    self.check_target(f"{self.name(path)}:{number}", base, target, "broken-link")
+        self.report.summary.append(f"links: {total} relative links (external links are not checked)")
+
+    def check_coverage(self) -> None:
+        for item in self.config.get("coverage", []):
+            covered = self.referenced[(item["in"], item["field"])]
+            condition = item.get("where")
+            needed = 0
+            for identifier, record in self.ids[item["every"]].items():
+                if condition:
+                    values = [v for f in select(record.data, condition["field"].split(".")) for v in leaves(f)]
+                    if not set(map(str, values)) & set(condition["values"]):
+                        continue
+                needed += 1
+                if identifier not in covered:
+                    self.error(record.where, "not-covered", f"{identifier} is not in '{item['field']}' of {item['in']}")
+            self.report.summary.append(f"coverage: {needed} {item['every']} checked against {item['in']}")
+
+    # --- run ---------------------------------------------------------------
+
+    def run(self) -> Report:
+        for name, spec in self.sets.items():
+            self.records[name] = self.load_set(name, spec)
+            if "id" in spec:
+                self.register(name, spec["id"])
+        for name, spec in self.sets.items():
+            if "schema" in spec:
+                schema = self.schema(spec["schema"])
+                for record in self.records[name]:
+                    try:
+                        found = schema_errors(schema, record.data)
+                    except Exception as exc:  # such as a $ref that cannot be resolved
+                        raise ConfigError(f"schema {spec['schema']} cannot be used: {exc}") from exc
+                    for message in found:
+                        self.error(record.where, "schema", message)
+            self.check_fields(name, spec)
+            references, paths = self.check_references(name, spec), self.check_paths(name, spec)
+            self.report.summary.append(f"{name}: {len(self.records[name])} records, {references} references, {paths} paths")
+            if not self.records[name]:
+                self.warn(f"sets.{name}", "empty-set", "has no records")
+        self.check_registered_files()
+        self.check_numbered_sections()
+        self.check_mentions()
+        self.check_links()
+        self.check_coverage()
+        return self.report
+
+
+def load_config(path: Path) -> dict:
+    try:
+        text = path.read_text(encoding="utf-8")
+        config = parse_json(text) if path.suffix.lower() == ".json" else parse_yaml(text)
+    except (OSError, ValueError) as exc:
+        raise ConfigError(f"{path}: {exc}") from exc
+    problems = schema_errors(bundled_schema(CONFIG_SCHEMA), config)
+    if problems:
+        raise ConfigError(f"{path} is not a valid configuration:\n  " + "\n  ".join(problems))
+    return config
+
+
+def check(root: Path, config: dict) -> Report:
+    try:
+        return Checker(root, config).run()
+    except re.error as exc:
+        raise ConfigError(f"invalid regular expression {exc.pattern!r}: {exc}") from exc

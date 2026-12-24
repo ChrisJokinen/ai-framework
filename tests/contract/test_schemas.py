@@ -20,6 +20,7 @@ SCHEMAS = {
     "document-envelope": ROOT / "schemas/ai-spec/document-envelope.schema.json",
     "knowledge-record": ROOT / "schemas/domain/knowledge-record.schema.json",
     "change-contract": ROOT / "schemas/semantic/change-contract.schema.json",
+    "checker-config": ROOT / "schemas/ai-spec/checker-config.schema.json",
 }
 SCHEMA_BASE = "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/"
 

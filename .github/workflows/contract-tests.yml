@@ -20,3 +20,21 @@ jobs:
           python-version: "3.12"
       - run: python3 -m pip install -r tests/requirements.txt
       - run: python3 -m unittest discover -s tests/contract -v
+
+  checker:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python3 -m pip install .
+      - run: python3 -m unittest discover -s tests/unit -v
+        env:
+          AI_SPEC_CHECK_INSTALLED: "1"
+      - run: ai-spec-check

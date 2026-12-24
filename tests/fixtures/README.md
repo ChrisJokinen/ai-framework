@@ -6,6 +6,12 @@ Each `*.cases.json` file holds `valid` records and `invalid` cases. An invalid c
 valid `base` and one `change` to it, written as a JSON merge patch in which `null` removes a
 field. Because the base is valid, the change must be what causes the rejection.
 
+## Checker cases
+
+`checker.cases.json` holds one small clean project, and cases that each change some of its files
+(`null` removes one). `errors` and `warnings` list every expected finding as a code and location,
+so an extra finding fails the test too.
+
 ## Mapped records
 
 `mapped/` shows records from two real projects expressed in the framework schemas. Neither

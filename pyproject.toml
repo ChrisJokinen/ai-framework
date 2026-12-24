@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ai-spec-check"
+version = "0.1.0"
+description = "Checks the structure of a project's specification records: IDs, references, evidence links, and coverage."
+readme = "packages/ai-spec/README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = [
+    "jsonschema>=4.18",
+    "PyYAML>=6.0",
+]
+
+[project.scripts]
+ai-spec-check = "ai_spec_check.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/ChrisJokinen/ai-framework"
+
+[tool.hatch.build.targets.wheel]
+packages = ["packages/ai-spec/src/ai_spec_check"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"schemas" = "ai_spec_check/schemas"
+
+[tool.hatch.build.targets.sdist]
+include = ["packages/ai-spec", "schemas", "LICENSE"]

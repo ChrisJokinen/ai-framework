@@ -8,14 +8,16 @@ They define shape, not final product behavior.
 | [Document envelope](ai-spec/document-envelope.schema.json) | Common outer fields for a rule, feature, requirement, or other document |
 | [Knowledge record](domain/knowledge-record.schema.json) | An observation, question, assumption, conflict, or decision, with its evidence |
 | [Change contract](semantic/change-contract.schema.json) | The semantic impact of a change |
+| [Checker configuration](ai-spec/checker-config.schema.json) | Where a project keeps its records, for [`ai-spec-check`](../packages/ai-spec/README.md) |
 
 Valid and invalid examples are in [`tests/fixtures`](../tests/fixtures/README.md).
 
 Use a JSON Schema 2020-12 validator with format checking turned on. Many validators
 ignore `format` by default, which would let malformed dates through.
 
-A schema checks one record at a time. It cannot tell whether an ID is unique, whether
-a link target exists, or whether the person named in an approval really gave it.
+A schema checks one record at a time, so it cannot tell whether an ID is unique or a link
+target exists; `ai-spec-check` covers those. Neither can tell whether the person named in an
+approval really gave it.
 
 ## Changes in 0.2
 
