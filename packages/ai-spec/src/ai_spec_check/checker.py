@@ -24,6 +24,12 @@ SCHEMAS = {
 CONFIG_VERSIONS = ("0.1",)
 CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
 
+# ADR-015: these characters mark paths, headings, versions, and other projects.
+RESERVED = re.compile(r"[\s/#@:]")
+PROJECT = r"[a-z][a-z0-9-]*:"
+VERSION = r"@[A-Za-z0-9_]+(?:[.+-][A-Za-z0-9_]+)*"
+REFERENCE = re.compile(rf"(?P<project>{PROJECT})?(?P<id>[^\s/#@:]+)(?P<version>{VERSION})?")
+
 CODE_SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 
 FORMATS = FormatChecker(formats=["date"])
@@ -255,6 +261,9 @@ class Checker:
             if not isinstance(identifier, str) or not re.fullmatch(spec["pattern"], identifier):
                 self.error(record.where, "bad-id", f"id {identifier!r} does not match {spec['pattern']}")
                 continue
+            if RESERVED.search(identifier):
+                self.error(record.where, "bad-id", f"id {identifier!r} contains a space or one of / # @ :, which are reserved")
+                continue
             first = next((ids[identifier] for ids in self.ids.values() if identifier in ids), None)
             if first:
                 self.error(record.where, "duplicate-id", f"{identifier} is already defined in {first.where}")
@@ -325,14 +334,45 @@ class Checker:
             seen = self.referenced.setdefault((name, reference["field"]), {})
             for position, record, value in self.items(name, reference, "references"):
                 count += 1
-                if any(isinstance(value, str) and value in self.ids[target] for target in targets):
-                    seen.setdefault(value, set()).add(position)
+                if reference.get("paths") and isinstance(value, str) and "/" in value:
+                    self.check_path(record.where, reference["field"], self.root, value)
+                    continue
+                parsed = REFERENCE.fullmatch(value) if isinstance(value, str) else None
+                if parsed and parsed["project"]:
+                    self.warn(record.where, "unchecked", f"{value} is in another project and was not checked")
+                elif parsed and any(parsed["id"] in self.ids[target] for target in targets):
+                    seen.setdefault(parsed["id"], set()).add(position)
+                    self.check_version(record.where, parsed["id"], parsed["version"])
                 else:
+                    found = next((n for n, ids in self.ids.items() if parsed and parsed["id"] in ids), None)
                     self.error(
-                        record.where, "unknown-id",
-                        f"'{reference['field']}' names {value!r}, which is not defined in {', '.join(targets)}",
+                        record.where, "wrong-kind" if found else "unknown-id",
+                        f"'{reference['field']}' names {value!r}, which is "
+                        + (f"in {found}, not " if found else "not defined in ") + ", ".join(targets),
                     )
+            for record in self.records[name]:
+                self.check_stated_versions(record, reference["field"], targets)
         return count
+
+    def check_stated_versions(self, record: Record, field_name: str, targets: list[str]) -> None:
+        """Check a version kept beside a reference, such as target_version beside target."""
+        *parents, last = field_name.split(".")
+        for found in select(record.data, parents):
+            for holder in found if isinstance(found, list) else [found]:
+                if isinstance(holder, dict) and last in holder:
+                    for version in leaves(holder.get(f"{last}_version")):
+                        for identifier in leaves(holder[last]):
+                            if any(isinstance(identifier, str) and identifier in self.ids[t] for t in targets):
+                                self.check_version(record.where, identifier, f"@{version}")
+
+    def check_version(self, where: str, identifier: str, version: str | None) -> None:
+        """Warn when a reference such as '@2' names a version that is not the current one."""
+        if version is None:
+            return
+        current = next(ids[identifier] for ids in self.ids.values() if identifier in ids).data.get("version")
+        if current is None or str(current) != version[1:]:
+            states = "states no version" if current is None else f"is now version {current}"
+            self.warn(where, "version-mismatch", f"names {identifier} version {version[1:]}, but {identifier} {states}")
 
     # --- evidence ----------------------------------------------------------
 
@@ -365,15 +405,19 @@ class Checker:
             base = self.root / item.get("base", ".")
             for _, record, value in self.items(name, item, "paths"):
                 count += 1
-                if not isinstance(value, str) or not value or value.startswith("#"):
-                    self.error(record.where, "missing-file", f"'{item['field']}' value {value!r} is not a path")
-                elif re.match(r"[a-z][a-z0-9+.-]*://", value, re.I):
-                    self.warn(record.where, "unchecked", f"{value} is external and was not checked")
-                else:
-                    path = self.check_target(record.where, base, value, "missing-file")
-                    if path:
-                        files.add(path)
+                path = self.check_path(record.where, item["field"], base, value)
+                if path:
+                    files.add(path)
         return count
+
+    def check_path(self, where: str, field_name: str, base: Path, value: Any) -> Path | None:
+        if not isinstance(value, str) or not value or value.startswith("#"):
+            self.error(where, "missing-file", f"'{field_name}' value {value!r} is not a path")
+        elif re.match(r"[a-z][a-z0-9+.-]*://", value, re.I):
+            self.warn(where, "unchecked", f"{value} is external and was not checked")
+        else:
+            return self.check_target(where, base, value, "missing-file")
+        return None
 
     def check_registered_files(self) -> None:
         for item in self.config.get("registered_files", []):
@@ -437,14 +481,19 @@ class Checker:
         for item in self.config.get("mentions", []):
             defined = set().union(*(self.ids[name] for name in item["sets"]))
             patterns = "|".join(f"(?:{self.sets[name]['id']['pattern']})" for name in item["sets"])
-            pattern = re.compile(rf"(?<![\w-])(?:{patterns})(?!\w)")
+            pattern = re.compile(rf"(?<![\w-])(?:{PROJECT})?(?:{patterns})(?:{VERSION})?(?!\w)")
             total = 0
             for path in self.files(item, "mentions"):
                 for number, line in enumerate((self.text(path) or "").splitlines(), 1):
                     for match in pattern.finditer(line):
                         total += 1
-                        if match.group() not in defined:
-                            self.error(f"{self.name(path)}:{number}", "unknown-id", f"{match.group()} is not defined")
+                        where, (identifier, at, version) = f"{self.name(path)}:{number}", match.group().partition("@")
+                        if ":" in identifier:
+                            self.warn(where, "unchecked", f"{match.group()} is in another project and was not checked")
+                        elif identifier not in defined:
+                            self.error(where, "unknown-id", f"{identifier} is not defined")
+                        else:
+                            self.check_version(where, identifier, at + version or None)
             self.report.summary.append(f"mentions: {total} IDs in text")
 
     def check_links(self) -> None:

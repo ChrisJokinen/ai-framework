@@ -2,12 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/domain/knowledge-record.schema.json",
   "title": "Repository Knowledge Record",
-  "$comment": "Provisional schema, version 0.2. Shape for investigation findings and developer-confirmed knowledge. Records are append-only: a correction is a new record that names the one it supersedes, never an edit. Evidence is bound to the revision it was read at, so a record's validity is a function of those revisions (see ADR-006).",
+  "$comment": "Provisional schema, version 0.3. Shape for investigation findings and developer-confirmed knowledge. Records are append-only: a correction is a new record that names the one it supersedes, never an edit. Evidence is bound to the revision it was read at, so a record's validity is a function of those revisions (see ADR-006).",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "subject", "classification", "status"],
   "$defs": {
     "text": { "type": "string", "pattern": "\\S" },
+    "identifier": {
+      "$comment": "Unique within the project and never reused. The excluded characters mark paths, headings, versions, and other projects (ADR-015).",
+      "type": "string",
+      "pattern": "^[^\\s/#@:]+$"
+    },
     "schemaVersion": {
       "$comment": "The schema version the record was written against. Optional while the schemas are provisional.",
       "type": "string",
@@ -162,7 +167,7 @@
   ],
   "properties": {
     "schema_version": { "$ref": "#/$defs/schemaVersion" },
-    "id": { "$ref": "#/$defs/text" },
+    "id": { "$ref": "#/$defs/identifier" },
     "subject": { "$ref": "#/$defs/text" },
     "aliases": {
       "$comment": "Other labels the same subject or question is known by, so one question asked under two names is not treated as two.",

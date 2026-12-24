@@ -399,6 +399,13 @@
       "change": {
         "validity_reason": null
       }
+    },
+    {
+      "name": "id containing a path",
+      "base": "known from measured evidence",
+      "change": {
+        "id": "notes/K-001"
+      }
     }
   ]
 }

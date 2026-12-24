@@ -51,8 +51,8 @@ links: {files: ["docs/**/*.md"]}
 
 | Option | Checks |
 | --- | --- |
-| `sets.*.id` | IDs are well formed and unique across all sets |
-| `sets.*.references` | Named IDs exist |
+| `sets.*.id` | IDs are well formed, unique across all sets, and free of spaces and `/ # @ :` |
+| `sets.*.references` | Named IDs exist in the allowed sets, at the version named. With `paths: true`, values containing `/` are checked as files |
 | `sets.*.paths` | Named files and Markdown headings exist inside the project |
 | `sets.*.fields` | Fields are present and use the allowed values |
 | `sets.*.schema` | Records fit a framework schema or your own |
@@ -74,6 +74,21 @@ with a YAML anchor (`files: &documents [...]`) and repeat it as `files: *documen
 A configured field that appears in no record is a problem, because a misspelled name would
 otherwise switch its check off. If the field really can be absent everywhere, add
 `optional: true`.
+
+### Record versions and other projects
+
+A record can state its current `version`, and a reference can name the version it relies on:
+
+- **In text or an ID field:** `RULE-001@2`.
+- **Beside the reference:** in a field with the same name plus `_version`, such as `target` and
+  `target_version`. This is not compared when one text value lists several IDs, as in a table cell; write
+  `RULE-001@2` there.
+
+If the record now states a different version, or none, the reference gets a `version-mismatch`
+warning. Look at the link again, then update it. A reference with no version is not compared.
+
+A record in another project is written `ai-framework:RULE-004` and is listed as `unchecked`.
+[ADR-015](../../docs/architecture/adr/ADR-015-record-identity-and-references.md) has the full rules.
 
 ### Accepting known warnings
 

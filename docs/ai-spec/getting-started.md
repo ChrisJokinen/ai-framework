@@ -95,6 +95,8 @@ who approved it and when.
 
 Replace the example paths, commands, fields, and status values with choices
 that fit your repository. Keep IDs stable once other records refer to them.
+[ADR-015](../architecture/adr/ADR-015-record-identity-and-references.md) describes how IDs, versions,
+and references work.
 
 ## Make evidence and uncertainty visible
 

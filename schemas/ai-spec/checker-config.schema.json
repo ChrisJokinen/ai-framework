@@ -357,6 +357,10 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "paths": {
+                "description": "The field also holds project files. A value containing '/' is checked as a path from the project root, and anything else as an ID.",
+                "type": "boolean"
               }
             }
           }
