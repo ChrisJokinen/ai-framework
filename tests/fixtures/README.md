@@ -10,7 +10,8 @@ field. Because the base is valid, the change must be what causes the rejection.
 
 `checker.cases.json` holds one small clean project, and cases that each change some of its files
 (`null` removes one). `errors` and `warnings` list every expected finding as a code and location,
-so an extra finding fails the test too.
+so an extra finding fails the test too. `config_change` merges changes into the configuration,
+replacing lists whole.
 
 ## Mapped records
 

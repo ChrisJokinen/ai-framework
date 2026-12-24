@@ -507,13 +507,357 @@
       "change": {
         "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}}"
       },
-      "errors": [],
-      "warnings": [
+      "errors": [
         [
           "field-never-used",
           "sets.features"
         ]
+      ],
+      "warnings": []
+    },
+    {
+      "name": "optional field may be absent",
+      "change": {
+        "spec/features/one.json": "{\"kind\": \"feature\", \"id\": \"FEATURE-001\", \"status\": \"proposed\", \"title\": \"Export\", \"payload\": {}}"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "features": {
+            "references": [
+              {
+                "field": "relationships.target",
+                "to": [
+                  "rules"
+                ],
+                "optional": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "misspelled field with allowed values",
+      "change": {},
+      "errors": [
+        [
+          "field-never-used",
+          "sets.rules"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "rules": {
+            "fields": {
+              "severty": {
+                "values": [
+                  "high"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "optional field with allowed values may be absent",
+      "change": {},
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "sets": {
+          "rules": {
+            "fields": {
+              "note": {
+                "values": [
+                  "x"
+                ],
+                "optional": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "misspelled coverage condition",
+      "change": {},
+      "errors": [
+        [
+          "field-never-used",
+          "coverage"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "coverage": [
+          {
+            "every": "rules",
+            "field": "Rule",
+            "where": {
+              "field": "severty",
+              "values": [
+                "high"
+              ]
+            },
+            "in": "trace"
+          }
+        ]
+      }
+    },
+    {
+      "name": "coverage also needs a value in another field",
+      "change": {},
+      "errors": [
+        [
+          "not-covered",
+          "spec/rules.yaml RULE-002"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "coverage": [
+          {
+            "every": "rules",
+            "field": "Rule",
+            "where": {
+              "field": "severity",
+              "values": [
+                "low"
+              ]
+            },
+            "in": "trace",
+            "with": "Features"
+          }
+        ]
+      }
+    },
+    {
+      "name": "coverage with a value in the other field",
+      "change": {
+        "spec/trace.md": "| Rule | Features |\n| --- | --- |\n| RULE-001 | FEATURE-001 |\n| RULE-002 | FEATURE-001 |\n"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "coverage": [
+          {
+            "every": "rules",
+            "field": "Rule",
+            "where": {
+              "field": "severity",
+              "values": [
+                "low"
+              ]
+            },
+            "in": "trace",
+            "with": "Features"
+          }
+        ]
+      }
+    },
+    {
+      "name": "shorthand citation is not skipped",
+      "change": {
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1, §99. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n"
+      },
+      "errors": [
+        [
+          "unread-citation",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "numbered_sections": [
+          {
+            "set": "sources",
+            "field": "File",
+            "heading": "## (\\d+)\\. ",
+            "citation": "(?P<id>E\\d{3}) §(?P<section>\\d+)(?:\\((?P<occurrence>\\d+)\\))?",
+            "marker": "§",
+            "files": [
+              "docs/*.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "badly spaced citation is not skipped",
+      "change": {
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 § 99. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n"
+      },
+      "errors": [
+        [
+          "unread-citation",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "numbered_sections": [
+          {
+            "set": "sources",
+            "field": "File",
+            "heading": "## (\\d+)\\. ",
+            "citation": "(?P<id>E\\d{3}) §(?P<section>\\d+)(?:\\((?P<occurrence>\\d+)\\))?",
+            "marker": "§",
+            "files": [
+              "docs/*.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "citation placeholder in code is allowed",
+      "change": {
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1, as in `E### §2`. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "numbered_sections": [
+          {
+            "set": "sources",
+            "field": "File",
+            "heading": "## (\\d+)\\. ",
+            "citation": "(?P<id>E\\d{3}) §(?P<section>\\d+)(?:\\((?P<occurrence>\\d+)\\))?",
+            "marker": "§",
+            "files": [
+              "docs/*.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "citation names which repeated section",
+      "change": {
+        "notes/a.md": "# A\n\n## 1. First\n\n## 1. Second\n",
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1(2). See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "numbered_sections": [
+          {
+            "set": "sources",
+            "field": "File",
+            "heading": "## (\\d+)\\. ",
+            "citation": "(?P<id>E\\d{3}) §(?P<section>\\d+)(?:\\((?P<occurrence>\\d+)\\))?",
+            "marker": "§",
+            "files": [
+              "docs/*.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "citation names a repeat that does not exist",
+      "change": {
+        "notes/a.md": "# A\n\n## 1. First\n\n## 1. Second\n",
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1(3). See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n"
+      },
+      "errors": [
+        [
+          "missing-section",
+          "docs/guide.md:5"
+        ]
+      ],
+      "warnings": [],
+      "config_change": {
+        "numbered_sections": [
+          {
+            "set": "sources",
+            "field": "File",
+            "heading": "## (\\d+)\\. ",
+            "citation": "(?P<id>E\\d{3}) §(?P<section>\\d+)(?:\\((?P<occurrence>\\d+)\\))?",
+            "marker": "§",
+            "files": [
+              "docs/*.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "known warning is accepted",
+      "change": {
+        "notes/a.md": "# A\n\n## 1. First\n\n## 1. Second\n"
+      },
+      "errors": [],
+      "warnings": [],
+      "config_change": {
+        "accepted_warnings": [
+          {
+            "code": "ambiguous-section",
+            "where": "docs/guide.md",
+            "text": "E001 has 2 sections numbered 1",
+            "reason": "Source is kept as written."
+          }
+        ]
+      },
+      "accepted": [
+        [
+          "ambiguous-section",
+          "docs/guide.md:5"
+        ]
       ]
+    },
+    {
+      "name": "one more than accepted brings them all back",
+      "change": {
+        "notes/a.md": "# A\n\n## 1. First\n\n## 1. Second\n",
+        "docs/guide.md": "# Guide\n\n## Limits\n\nRULE-001 follows E001 §1. See [limits](#limits) and [notes](../notes/a.md).\n\n```text\n[not a link](missing.md)\n```\n\nAlso E001 §1.\n"
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "ambiguous-section",
+          "docs/guide.md:11"
+        ],
+        [
+          "ambiguous-section",
+          "docs/guide.md:5"
+        ]
+      ],
+      "config_change": {
+        "accepted_warnings": [
+          {
+            "code": "ambiguous-section",
+            "where": "docs/guide.md",
+            "text": "E001 has 2 sections numbered 1",
+            "reason": "Source is kept as written."
+          }
+        ]
+      }
+    },
+    {
+      "name": "acceptance that no longer applies",
+      "change": {},
+      "errors": [],
+      "warnings": [
+        [
+          "stale-acceptance",
+          "docs/guide.md"
+        ]
+      ],
+      "config_change": {
+        "accepted_warnings": [
+          {
+            "code": "ambiguous-section",
+            "where": "docs/guide.md",
+            "text": "E001 has 2 sections numbered 1",
+            "reason": "Source is kept as written."
+          }
+        ]
+      }
     }
   ]
 }

@@ -17,7 +17,8 @@ would turn one project's layout into a standard.
 - Each project describes its records in a configuration file. The checker assumes no layout,
   ID prefix, or vocabulary.
 - It is local, deterministic, and read-only. It uses no network and no AI provider.
-- Anything it cannot read is reported as a problem.
+- Anything it cannot read is reported as a problem. So is a configured field that no record has,
+  unless it is marked optional.
 
 This applies to this tool only. It does not choose a runtime for the framework.
 
@@ -33,5 +34,6 @@ This applies to this tool only. It does not choose a runtime for the framework.
 - Expected behavior is recorded in `tests/fixtures/checker.cases.json`, separately from the
   code, so another implementation could be tested against the same cases. Patterns use Python
   regular expression syntax, which another implementation would have to support.
-- The configuration format is provisional. Its `version` field lets it change later.
+- The configuration format is provisional. Its `version` changes only when existing
+  configurations would stop working, and an unsupported version is refused with a clear message.
 - Rules that belong to one project stay in that project's own checker.

@@ -43,6 +43,10 @@
             "description": "A field listed in the references of 'in'.",
             "$ref": "#/$defs/text"
           },
+          "with": {
+            "description": "Another field listed in the references of 'in'. The covering record must have a valid value there too.",
+            "$ref": "#/$defs/text"
+          },
           "where": {
             "description": "Only records whose field has one of these values.",
             "type": "object",
@@ -120,7 +124,11 @@
             "$ref": "#/$defs/text"
           },
           "citation": {
-            "description": "Matches a citation, with groups named id and section.",
+            "description": "Matches a citation, with groups named id and section. An optional group named occurrence says which repeat of a section number is meant, counting from 1.",
+            "$ref": "#/$defs/text"
+          },
+          "marker": {
+            "description": "Text that only appears in citations, such as '§'. Any use outside a complete citation or a code span is a problem, so shorthand is not skipped.",
             "$ref": "#/$defs/text"
           },
           "files": {
@@ -155,6 +163,41 @@
             "items": {
               "$ref": "#/$defs/text"
             }
+          }
+        }
+      }
+    },
+    "accepted_warnings": {
+      "description": "Known warnings, reported separately. If more than 'count' match, none are accepted; if fewer match, the entry itself gets a warning.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "where",
+          "text",
+          "reason"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/$defs/text"
+          },
+          "where": {
+            "description": "The file, or the set as sets.NAME, that the warning is about.",
+            "$ref": "#/$defs/text"
+          },
+          "text": {
+            "description": "Text the warning message contains.",
+            "$ref": "#/$defs/text"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "reason": {
+            "$ref": "#/$defs/text"
           }
         }
       }
@@ -257,6 +300,10 @@
               "required": {
                 "type": "boolean"
               },
+              "optional": {
+                "description": "Allow the field to be absent from every record. Otherwise that is a problem, because it usually means the name is misspelled.",
+                "type": "boolean"
+              },
               "values": {
                 "type": "array",
                 "minItems": 1,
@@ -266,7 +313,13 @@
                 "$ref": "#/$defs/text"
               }
             },
-            "minProperties": 1
+            "minProperties": 1,
+            "not": {
+              "required": [
+                "required",
+                "optional"
+              ]
+            }
           }
         },
         "references": {
@@ -288,6 +341,10 @@
                 "items": {
                   "$ref": "#/$defs/text"
                 }
+              },
+              "optional": {
+                "description": "Allow the field to be absent from every record. Otherwise that is a problem, because it usually means the name is misspelled.",
+                "type": "boolean"
               },
               "separator": {
                 "description": "Split text values on this, for example a comma in a table cell.",
@@ -320,6 +377,10 @@
               "base": {
                 "description": "Folder the paths are relative to.",
                 "$ref": "#/$defs/text"
+              },
+              "optional": {
+                "description": "Allow the field to be absent from every record. Otherwise that is a problem, because it usually means the name is misspelled.",
+                "type": "boolean"
               },
               "separator": {
                 "description": "Split text values on this, for example a comma in a table cell.",

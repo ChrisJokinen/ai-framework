@@ -22,6 +22,15 @@ from ai_spec_check.readers import heading_anchors, parse_tables, parse_yaml  # n
 CASES = json.loads((ROOT / "tests/fixtures/checker.cases.json").read_text(encoding="utf-8"))
 
 
+def merge(target, patch):
+    """Merge nested mappings in place; any other value replaces the old one."""
+    for key, value in patch.items():
+        if isinstance(value, dict) and isinstance(target.get(key), dict):
+            merge(target[key], value)
+        else:
+            target[key] = value
+
+
 class ProjectTestCase(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -48,10 +57,11 @@ class CaseTests(ProjectTestCase):
             with self.subTest(case["name"]), tempfile.TemporaryDirectory() as folder:
                 self.root = Path(folder)
                 self.write({**CASES["files"], **case["change"]})
-                report = check(self.root, self.config())
-                for kind in ("errors", "warnings"):
+                config = self.config(lambda c, patch=case.get("config_change", {}): merge(c, patch))
+                report = check(self.root, config)
+                for kind in ("errors", "warnings", "accepted"):
                     found = sorted([f.code, f.where] for f in getattr(report, kind))
-                    self.assertEqual(found, sorted(case[kind]), kind)
+                    self.assertEqual(found, sorted(case.get(kind, [])), kind)
 
 
 class ConfigTests(ProjectTestCase):
@@ -96,6 +106,23 @@ class CommandTests(ProjectTestCase):
         code, output = self.run_main()
         self.assertEqual(code, 1, output)
         self.assertIn("FAILED", output)
+
+    def test_strict_fails_on_warnings_unless_accepted(self):
+        self.write({**CASES["files"], "notes/a.md": "## 1. First\n## 1. Again\n# A\n"})
+        self.config()
+        self.assertEqual(self.run_main()[0], 0)
+        self.assertEqual(self.run_main("--strict")[0], 1)
+        accepted = {"code": "ambiguous-section", "where": "docs/guide.md", "text": "E001", "reason": "Kept as written."}
+        self.config(lambda config: config.update(accepted_warnings=[accepted]))
+        code, output = self.run_main("--strict")
+        self.assertEqual(code, 0, output)
+        self.assertIn("Kept as written.", output)
+
+    def test_unsupported_version_is_named(self):
+        self.write({".ai-spec/checker.yaml": "version: '7.0'\nsets: {}\n"})
+        code, output = self.run_main()
+        self.assertEqual(code, 2)
+        self.assertIn("version '7.0' is not supported", output)
 
     def test_link_out_of_the_project_is_not_read(self):
         self.write(CASES["files"])

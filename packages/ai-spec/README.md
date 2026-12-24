@@ -18,12 +18,13 @@ uv tool install git+https://github.com/ChrisJokinen/ai-framework
 
 ai-spec-check                       # uses .ai-spec/checker.yaml in the current folder
 ai-spec-check path/to/project --config path/to/checker.yaml
+ai-spec-check --strict              # also fail on warnings; recommended for CI
 ```
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | No problems found. There may still be warnings. |
-| 1 | Problems found |
+| 0 | No problems found. Without `--strict`, there may still be warnings. |
+| 1 | Problems found, or unaccepted warnings with `--strict` |
 | 2 | The check could not run, for example because the configuration is invalid |
 
 ## Configuration
@@ -55,16 +56,57 @@ links: {files: ["docs/**/*.md"]}
 | `sets.*.paths` | Named files and Markdown headings exist inside the project |
 | `sets.*.fields` | Fields are present and use the allowed values |
 | `sets.*.schema` | Records fit a framework schema or your own |
-| `coverage` | Every record of one set is referenced by another |
+| `coverage` | Every record of one set is referenced by another. `where` limits it to some records; `with` also requires a value in a second field |
 | `registered_files` | Every file in a folder is listed in a register |
 | `numbered_sections` | Citations such as `E023 §9` match a numbered heading |
+| `numbered_sections.marker` | Every use of a symbol such as `§` is a complete citation, so shorthand like `E010 §6, §99` is reported |
 | `mentions` | IDs written in documents are defined |
 | `links` | Relative Markdown links and their headings resolve |
 
 Records can be YAML, JSON, or Markdown tables (`table: [column, ...]`). Every option is
 described in the [configuration schema](../../schemas/ai-spec/checker-config.schema.json),
 and there are two [complete examples](../../examples/checker/README.md). Quote patterns that
-contain `*` or a backslash with single quotes.
+contain `*` or a backslash with single quotes. To use one file list in several places, name it
+with a YAML anchor (`files: &documents [...]`) and repeat it as `files: *documents`.
+
+### Fields that are never found
+
+A configured field that appears in no record is a problem, because a misspelled name would
+otherwise switch its check off. If the field really can be absent everywhere, add
+`optional: true`.
+
+### Accepting known warnings
+
+```yaml
+accepted_warnings:
+  - code: ambiguous-section
+    where: spec/requirements.md
+    text: E010 has 2 sections numbered 6
+    reason: The source is kept as written.
+```
+
+Accepted warnings are still printed, with the reason. Each entry accepts exactly `count`
+warnings (1 by default). If more match, none are accepted, so a new one is noticed. If fewer
+match, the entry is reported as stale.
+
+### Repeated section numbers
+
+If a source has two sections numbered 6, `E010 §6` is ambiguous. To let citations say which one
+they mean, add an optional `occurrence` group to the citation pattern:
+
+```yaml
+citation: '\b(?P<id>E\d{3}) §(?P<section>\d+)(?:\((?P<occurrence>\d+)\))?'
+```
+
+`E010 §6(2)` then means the second section 6. If other patterns in your configuration also
+match citations, such as a field pattern, update them too.
+
+### Versions
+
+`version` is the configuration format, not the tool. It changes only when existing
+configurations would stop working. An unsupported version stops the check with exit code 2 and
+a message naming the versions this release reads. Before 1.0, pin the release or commit you
+install in CI.
 
 ## What a result means
 

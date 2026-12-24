@@ -32,6 +32,31 @@
           }
         }
       }
+    },
+    {
+      "name": "accepted warning",
+      "record": {
+        "version": "0.1",
+        "sets": {
+          "rules": {
+            "files": [
+              "rules.yaml"
+            ],
+            "id": {
+              "field": "id",
+              "pattern": "R\\d+"
+            }
+          }
+        },
+        "accepted_warnings": [
+          {
+            "code": "ambiguous-section",
+            "where": "docs/guide.md",
+            "text": "E001 has 2 sections numbered 1",
+            "reason": "Source is kept as written."
+          }
+        ]
+      }
     }
   ],
   "invalid": [
@@ -113,6 +138,35 @@
         "sets": {
           "rules": {
             "schema": "document-envelop"
+          }
+        }
+      }
+    },
+    {
+      "name": "acceptance without a reason",
+      "base": "accepted warning",
+      "change": {
+        "accepted_warnings": [
+          {
+            "code": "ambiguous-section",
+            "where": "docs/guide.md",
+            "text": "E001 has 2 sections numbered 1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "field both required and optional",
+      "base": "minimal",
+      "change": {
+        "sets": {
+          "rules": {
+            "fields": {
+              "a": {
+                "required": true,
+                "optional": true
+              }
+            }
           }
         }
       }
