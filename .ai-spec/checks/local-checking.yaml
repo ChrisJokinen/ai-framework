@@ -1,0 +1,68 @@
+# How the criteria of FEATURE-001 are verified. The results are in ../results.
+- kind: check
+  id: CHECK-001
+  version: "2"
+  title: Same result without a network
+  status: implemented
+  lifecycle: draft
+  payload:
+    method: test
+    preconditions: [Linux with unshare, ai-spec-check installed from the tested commit, A clean clone of that commit]
+    procedure: >-
+      In the clone, save the output of `ai-spec-check --strict --since origin/main`, then of the same
+      command after `unshare -rn`, which removes the network. Compare the two. As a control, open a web
+      page without `unshare -rn`, then try again with it.
+    passes_when: >-
+      Both runs exit with 0 and give identical output, and the control connects without `unshare -rn` but
+      not with it.
+    required_evidence: [Both exit codes, Whether the outputs were identical, Both outcomes of the control]
+    limits: [Covers one project on Linux, Does not cover installing the tool]
+
+- kind: check
+  id: CHECK-002
+  version: "2"
+  title: No internet connection is attempted
+  status: implemented
+  lifecycle: draft
+  payload:
+    method: test
+    preconditions: [Linux with strace, ai-spec-check installed from the tested commit, A clean clone of that commit]
+    procedure: >-
+      In the clone, run `strace -f -qq -e trace=network -o trace.txt ai-spec-check --strict --since
+      origin/main` and count the lines of trace.txt that contain AF_INET. As a control, trace a command
+      that opens a web page.
+    passes_when: The checker exits with 0, its count is 0, and the control's count is not.
+    required_evidence: [The exit code, Both counts]
+    limits: [Covers one project on Linux, Covers only the code that this project's configuration uses]
+
+- kind: check
+  id: CHECK-003
+  version: "2"
+  title: The project is left unchanged
+  status: implemented
+  lifecycle: draft
+  payload:
+    method: test
+    preconditions: [ai-spec-check installed outside the project from the tested commit, A clean clone of that commit]
+    procedure: >-
+      List every path in the clone, including .git, with its type, mode, size, modification time, and
+      SHA-256. Run `ai-spec-check --strict --since origin/main` and list them again. As a control, touch
+      one file and list them a third time.
+    passes_when: The checker exits with 0, the first two lists are identical, and the third is not.
+    required_evidence: [The exit code, The number of files compared, The outcome of the control]
+    limits: [Does not notice a file that is created and deleted during the run, Does not look outside the project]
+
+- kind: check
+  id: CHECK-004
+  version: "1"
+  title: The formats are vendor-neutral
+  status: implemented
+  lifecycle: draft
+  payload:
+    method: review
+    procedure: >-
+      Read every file in schemas/. List each field, allowed value, or pattern that names or needs one AI
+      provider, SCM platform, programming language, or hosted database.
+    passes_when: Nothing is listed, apart from the addresses that identify the schemas themselves.
+    required_evidence: [What was listed, and where]
+    limits: [Does not cover the checker's code or the documentation]
