@@ -1,0 +1,37 @@
+# Version 2 of three checks, which also need a clean exit and an online control. The checks were committed
+# before they were run. Do not edit these; add a new result instead (ADR-022).
+- id: RESULT-005
+  check: CHECK-001@2
+  specifications: ["FEATURE-001@1#AC-1"]
+  commit: 6ac13c276c384c7a9aa93f398eba2aa43924ccf6
+  state: passed
+  summary: >-
+    Both runs exited with 0 and gave identical output. The control opened a web page with the network, and
+    could not without it ("Name or service not known").
+  ran_at: "2026-12-25T17:16:01Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: &environment
+    ai-spec-check: "0.4.0"
+    python: "3.10.12"
+    git: "2.34.1"
+    linux: "5.15.0-208-generic"
+
+- id: RESULT-006
+  check: CHECK-002@2
+  specifications: ["FEATURE-001@1#AC-2"]
+  commit: 6ac13c276c384c7a9aa93f398eba2aa43924ccf6
+  state: passed
+  summary: The checker exited with 0, and its trace had 0 lines with AF_INET. The control had 18.
+  ran_at: "2026-12-25T17:16:01Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: {<<: *environment, strace: "5.16"}
+
+- id: RESULT-007
+  check: CHECK-003@2
+  specifications: ["FEATURE-001@1#AC-3"]
+  commit: 6ac13c276c384c7a9aa93f398eba2aa43924ccf6
+  state: passed
+  summary: The checker exited with 0, and all 125 files were unchanged. The control was noticed.
+  ran_at: "2026-12-25T17:16:01Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: *environment
