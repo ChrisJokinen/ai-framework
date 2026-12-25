@@ -26,6 +26,7 @@ SCHEMAS = {
     "document-envelope": ROOT / "schemas/ai-spec/document-envelope.schema.json",
     "knowledge-record": ROOT / "schemas/domain/knowledge-record.schema.json",
     "change-contract": ROOT / "schemas/semantic/change-contract.schema.json",
+    "verification-result": ROOT / "schemas/ai-spec/verification-result.schema.json",
     "checker-config": ROOT / "schemas/ai-spec/checker-config.schema.json",
 }
 SCHEMA_BASE = "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/"
@@ -114,7 +115,7 @@ class ReleasedFormatTests(unittest.TestCase):
     """ADR-018: a change that breaks released records comes with a new version and a written fix."""
 
     RELEASED = {path.stem: load(path) for path in sorted((FIXTURES / "released").glob("v*.json"))}
-    RECORDS = ("document-envelope", "knowledge-record", "change-contract")
+    RECORDS = ("document-envelope", "knowledge-record", "change-contract", "verification-result")
 
     def test_every_record_schema_states_the_format_version(self):
         for name in self.RECORDS:
@@ -209,14 +210,14 @@ class DocumentTests(unittest.TestCase):
             if not {".git", ".venv"} & set(path.relative_to(ROOT).parts):
                 yield path, path.read_text(encoding="utf-8")
 
-    def test_getting_started_examples_fit_the_envelope(self):
+    def test_getting_started_examples_fit_their_schema(self):
         text = (ROOT / "docs/ai-spec/getting-started.md").read_text(encoding="utf-8")
         blocks = re.findall(r"^```yaml\n(.*?)^```", text, re.M | re.S)
         self.assertGreaterEqual(len(blocks), 2)
         for block in blocks:
             record = yaml.safe_load(block)
             with self.subTest(record.get("id") if isinstance(record, dict) else block[:40]):
-                self.assertEqual(errors("document-envelope", record), [])
+                self.assertEqual(errors("document-envelope" if "kind" in record else "verification-result", record), [])
 
     def test_project_rules_fit_the_envelope_and_have_unique_ids(self):
         rules = yaml.safe_load((ROOT / ".ai-spec/rules/foundation.yaml").read_text(encoding="utf-8"))

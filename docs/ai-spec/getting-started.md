@@ -75,6 +75,7 @@ A feature record can link that rule to behavior and verification:
 ```yaml
 kind: feature
 id: FEATURE-001
+version: "1"
 title: Add a settings export
 status: proposed
 lifecycle: draft
@@ -96,6 +97,7 @@ test is, point `verified_by` at the file instead:
 ```yaml
 kind: check
 id: CHECK-001
+version: "1"
 title: Settings round trip
 status: proposed
 payload:
@@ -108,6 +110,23 @@ payload:
 
 Elsewhere, write the criterion as `FEATURE-001#AC-1`. The link does not say that the check ran or
 passed. [ADR-021](../architecture/adr/ADR-021-verification-contracts.md) has the details.
+
+When you run a check, record the result. It names the exact versions and commit that were tested:
+
+```yaml
+id: RESULT-001
+check: CHECK-001@1
+specifications: ["FEATURE-001@1#AC-1"]
+commit: 3f1c0a9be27d5846a1f09c3e7b2d8450c6e19fa7
+state: failed
+summary: The export lost two fields. The other 38 tests passed.
+counts: {passed: 38, failed: 2}
+ran_at: "2026-12-24T10:15:00Z"
+ran_by: Sam Lee
+```
+
+Do not edit a result later. Running the check again adds another record, so the failure stays visible
+beside a later pass. [ADR-022](../architecture/adr/ADR-022-verification-results.md) has the details.
 
 `status` says how far the work is implemented; `lifecycle` says what authority
 the document has. Moving to `lifecycle: approved` requires a `version` and an
@@ -168,7 +187,7 @@ has fields for each of these, and
 ## Make verification reproducible
 
 For each feature, identify acceptance criteria and the checks that provide
-evidence for them. After running verification, record the command, outcome,
+evidence for them. After running verification, record the commit, the outcome,
 and any skipped or errored checks. Report results separately as
 passed, failed, blocked, inconclusive, skipped, or errored, and do not call the work verified if a required criterion has no
 passing evidence. A pass is evidence that a requirement is met, not proof;

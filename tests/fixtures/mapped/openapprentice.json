@@ -10,7 +10,7 @@
     "F-002's later 'note' is not carried over; under append-only records it would be a superseding record.",
     "FEATURE-046 is an excerpt: its purpose, design, and scope are left out of the source text. So are the report's decisions and list of work done.",
     "The source does not say which test covers which acceptance criterion, so no 'verified_by' link names any 'criteria'. It does not mean they ran or passed.",
-    "There is no schema for a verification report. It is an extension kind whose results sit in payload, which the schema does not check. AF-B10 covers this.",
+    "The verification report cannot be a verification-result record, which must name the commit and the versions it tested (ADR-022). It is an extension kind whose results sit in payload, which the schema does not check.",
     "The envelope requires an implementation status, which a report does not have, so its status is 'unknown'.",
     "The report does not name the commit it tested, who ran it, or a reason for every skipped test.",
     "FEATURE-046 does not state a version. The format needs one for an approval, so '1' was assigned here."

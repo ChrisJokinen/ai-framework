@@ -46,7 +46,8 @@ name only a file.
 
 4. **A link without `criteria` does not say which ones it covers.** Tools must not assume all of them.
 5. **`verified_by` may point to a file or to a `check` record.** A file is enough to say where a test
-   is. A `check` is the contract, and a recorded result will need one (AF-B10).
+   is. A `check` is the contract, and a recorded result needs one
+   ([ADR-022](ADR-022-verification-results.md)).
 
 ### Checks
 
@@ -67,7 +68,8 @@ name only a file.
 
 ### Results
 
-7. **A result has one of six states.** AF-B10 will define the record that holds them.
+7. **A result has one of six states.** [ADR-022](ADR-022-verification-results.md) defines the record that
+   holds them.
 
    | State | Meaning |
    | --- | --- |
@@ -108,8 +110,8 @@ usual version warning (ADR-015).
 - `ai-spec-check` reports everything in the table.
 - All 201 OpenApprentice criteria fit the schema unchanged. FEATURE-046's six are kept as a fixture.
 
-**Results are defined here but not checked yet.** A made-up state in a project's own report is still
-accepted until AF-B10 adds the record. No project uses `criteria` or `check` records yet.
+A made-up state is an error in a `verification-result` record (ADR-022), but not in a project's own
+report format. No project uses `criteria` or `check` records yet.
 
 ## Alternatives
 

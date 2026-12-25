@@ -7,6 +7,7 @@ They define shape, not final product behavior.
 | --- | --- |
 | [Document envelope](ai-spec/document-envelope.schema.json) | Common outer fields for a rule, feature, requirement, or other document |
 | [Knowledge record](domain/knowledge-record.schema.json) | An observation, question, assumption, conflict, or decision, with its evidence |
+| [Verification result](ai-spec/verification-result.schema.json) | One attempt at one check, and what it tested |
 | [Change contract](semantic/change-contract.schema.json) | The semantic impact of a change |
 | [Checker configuration](ai-spec/checker-config.schema.json) | Where a project keeps its records, for [`ai-spec-check`](../packages/ai-spec/README.md) |
 
@@ -28,8 +29,12 @@ version if they still fit, and otherwise points here. See
 
 ## Changes in 0.5
 
-Not released yet. From [ADR-021](../docs/architecture/adr/ADR-021-verification-contracts.md), all on the
-envelope:
+Not released yet.
+
+**New schema:** the verification result, from
+[ADR-022](../docs/architecture/adr/ADR-022-verification-results.md).
+
+**Envelope**, from [ADR-021](../docs/architecture/adr/ADR-021-verification-contracts.md):
 
 - **`criteria`:** an optional list of what must be true, each with its own `id`.
 - **`criteria` on relationships:** which of the record's criteria the link is about.

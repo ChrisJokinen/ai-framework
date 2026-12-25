@@ -128,6 +128,138 @@ class CriteriaTests(ProjectTestCase):
         self.assertEqual(self.summary(self.record("X-1", [])), [])
 
 
+RESULT = {
+    "id": "T-1", "check": "C-1@1", "specifications": ["F-1@1#AC-1"], "commit": "0123456789" * 4,
+    "state": "failed", "summary": "Two fields were lost.", "ran_at": "2026-12-24", "ran_by": "CI",
+}
+
+
+class ResultTests(ProjectTestCase):
+    """ADR-022: what a result names must exist, and an old result stays correct."""
+
+    CHECK = {
+        "kind": "check", "id": "C-1", "version": "1", "status": "implemented", "title": "Round trip",
+        "payload": {"method": "test", "procedure": "make test", "passes_when": "Same values.", "required_evidence": ["Counts"]},
+    }
+    FEATURE = {
+        "kind": "feature", "id": "F-1", "version": "1", "status": "implemented", "title": "Export", "payload": {},
+        "criteria": [{"id": "AC-1", "statement": "Nothing is lost."}],
+    }
+    CONFIG = {"version": "0.1", "sets": {
+        "specs": {"files": ["specs.json"], "id": {"field": "id", "pattern": r"[CF]-\d"}, "schema": "document-envelope"},
+        "results": {"files": ["results.json"], "id": {"field": "id", "pattern": r"T-\d"}, "schema": "verification-result"},
+    }}
+
+    def report(self, *results, check_record=None, feature=None, more=(), config=None):
+        """Check these changes to a valid result, check, and feature."""
+        specs = [{**self.CHECK, **(check_record or {})}, {**self.FEATURE, **(feature or {})}, *more]
+        specs = [{key: value for key, value in record.items() if value is not None} for record in specs]
+        self.write({"specs.json": json.dumps(specs), "results.json": json.dumps([{**RESULT, **r} for r in results])})
+        return check(self.root, config or self.CONFIG)
+
+    def findings(self, *results, **changes):
+        report = self.report(*results, **changes)
+        return sorted([f.code, f.where] for f in report.errors | report.warnings)
+
+    def summary(self, *results, **changes):
+        report = self.report(*results, **changes)
+        self.assertEqual((report.errors, report.warnings), (set(), set()))
+        return [line.partition(": ")[2] for line in report.summary if line.startswith("results: ")][1:]
+
+    def test_problems_with_what_a_result_names(self):
+        where = "results.json T-1"
+        correcting = {"id": "T-2", "corrects": "T-1"}
+        cases = [
+            ("nothing", [{}], []),
+            ("made-up state", [{"state": "banana"}], [["schema", where]]),
+            ("undefined check", [{"check": "C-9@1"}], [["unknown-id", where]]),
+            ("a feature as the check", [{"check": "F-1@1"}], [["bad-target", where]]),
+            ("undefined specification", [{"specifications": ["F-1@1", "F-9@1"]}], [["unknown-id", where]]),
+            ("a result as the specification", [{}, {"id": "T-2", "specifications": ["T-1@1"]}], [["wrong-kind", "results.json T-2"]]),
+            ("undefined criterion", [{"specifications": ["F-1@1#AC-9"]}], [["unknown-criterion", where]]),
+            ("specification elsewhere", [{"specifications": ["shared:F-1@1"]}, {"id": "T-2", "specifications": ["shared:F-2@1"]}],
+             [["unchecked", "sets.results"]]),
+            ("output that is gone", [{"output": {"location": "logs/gone.txt"}}], []),
+            ("correction", [{}, correcting], []),
+            ("correction written first", [correcting, {}], []),
+            ("correction of an undefined result", [{"corrects": "T-9"}], [["unknown-id", where]]),
+            ("correction of a check", [{"corrects": "C-1"}], [["wrong-kind", where]]),
+            ("correction of itself", [{"corrects": "T-1"}], [["self-link", where]]),
+            ("corrections in a loop", [{"corrects": "T-2"}, correcting], [["link-loop", where]]),
+            ("malformed values", [{"check": 1, "specifications": [2, None], "corrects": {}, "state": []}], [["schema", where]] * 6),
+            ("specifications that are not a list", [{"specifications": "F-1@1"}], [["schema", where]]),
+        ]
+        for name, results, expected in cases:
+            with self.subTest(name):
+                self.assertEqual(self.findings(*results), expected)
+
+    def test_a_correction_must_be_about_the_same_check(self):
+        other = {**self.CHECK, "id": "C-2"}
+        self.assertEqual(self.findings({}, {"id": "T-2", "corrects": "T-1", "check": "C-2@1"}, more=[other]),
+                         [["bad-target", "results.json T-2"]])
+        # The version may be what was wrong.
+        self.assertEqual(self.findings({}, {"id": "T-2", "corrects": "T-1", "check": "C-1@2"}, check_record={"version": "2"}), [])
+
+    def test_a_named_record_needs_a_version(self):
+        mismatch = [["version-mismatch", "results.json T-1"]]
+        self.assertEqual(self.findings({}, check_record={"version": None}), mismatch)
+        self.assertEqual(self.findings({}, feature={"version": None}), mismatch)
+
+    def test_records_in_another_format(self):
+        config = copy.deepcopy(self.CONFIG)
+        del config["sets"]["specs"]["schema"]
+        self.assertEqual(self.findings({}, config=config), [["bad-target", "results.json T-1"], ["unchecked", "sets.results"]])
+        later = {"schema_version": "9.0", "kind": "renamed-check"}  # not known to be the wrong kind
+        self.assertEqual(self.findings({}, check_record=later), [["unsupported-version", "specs.json C-1"]])
+
+    def test_an_old_result_is_counted_and_not_a_problem(self):
+        """Nobody may edit it, so a warning could never be resolved."""
+        self.assertEqual(self.summary({}), ["1 result: 1 failed"])
+        for changes in (
+            {"check_record": {"version": "2"}},
+            {"feature": {"version": "2", "criteria": None}},
+            {"check_record": {"version": "2"}, "feature": {"version": "2"}},
+        ):
+            with self.subTest(changes):
+                self.assertEqual(self.summary({}, **changes), ["1 result: 1 failed; 1 for an earlier version"])
+
+    def test_retired_specifications_do_not_make_a_result_wrong(self):
+        retired = {"lifecycle": "withdrawn", "lifecycle_reason": "Not needed."}
+        self.assertEqual(self.summary({}, check_record=retired, feature=retired), ["1 result: 1 failed"])
+
+    def test_results_are_counted_by_state(self):
+        self.assertEqual(self.summary(
+            {}, {"id": "T-2", "state": "passed"}, {"id": "T-3", "state": "skipped"},
+            {"id": "T-4", "state": "passed", "uncommitted": "A new test."},
+            {"id": "T-5", "state": "passed", "corrects": "T-2"},
+        ), ["4 results: 2 passed (1 with uncommitted changes), 1 failed, 1 skipped; 1 corrected and not counted"])
+
+    def test_corrections_in_another_set_are_counted_the_same(self):
+        self.write({"more.json": json.dumps([{**RESULT, "id": "T-2", "state": "passed", "corrects": "T-1"}])})
+        more = {**self.CONFIG["sets"]["results"], "files": ["more.json"]}
+        for order in (["specs", "results", "more"], ["more", "results", "specs"]):
+            with self.subTest(order):
+                sets = {**self.CONFIG["sets"], "more": more}
+                config = {"version": "0.1", "sets": {name: sets[name] for name in order}}
+                report = self.report({}, config=config)
+                self.assertEqual((report.errors, report.warnings), (set(), set()))
+                self.assertIn("results: 0 results: none; 1 corrected and not counted", report.summary)
+                self.assertIn("more: 1 result: 1 passed", report.summary)
+
+    def test_malformed_ids_are_reported(self):
+        for identifier in ([], {}, 1, None):
+            with self.subTest(identifier):
+                self.assertEqual(self.findings({"id": identifier}, {"id": "T-2", "corrects": "T-1"}),
+                                 [["bad-id", "results.json [0]"], ["schema", "results.json [0]"], ["unknown-id", "results.json T-2"]])
+
+    def test_links_from_other_records(self):
+        """A result can support a claim, but it is not a check."""
+        def link(kind): return {"relationships": [{"type": kind, "target": "T-1"}]}
+        self.assertEqual(self.findings({}, feature=link("supported_by")), [])
+        self.assertEqual(self.findings({}, feature=link("verified_by")), [["bad-target", "specs.json F-1"]])
+        self.assertEqual(self.findings({}, feature=link("constrained_by")), [["bad-target", "specs.json F-1"]])
+
+
 class ConfigTests(ProjectTestCase):
     def test_unusable_configurations_are_refused(self):
         def unknown_set(c): c["mentions"][0]["sets"] = ["nope"]
@@ -278,6 +410,70 @@ class HistoryTests(ProjectTestCase):
             with self.subTest(name):
                 self.rules(self.changed(**change))
                 self.assertEqual(self.findings(), expected)
+
+    RESULTS = {"version": "0.1", "sets": {"results": {
+        "files": ["spec/*.json"], "schema": "verification-result", "id": {"field": "id", "pattern": r"T-\d"},
+    }, "specs": {"files": ["specs.json"], "schema": "document-envelope", "id": {"field": "id", "pattern": r"[CF]-\d"}}}}
+
+    def start_results(self, *results):
+        self.write({"specs.json": json.dumps([ResultTests.CHECK, ResultTests.FEATURE])})
+        self.start(*results, config=self.RESULTS)
+
+    def test_changes_to_a_result(self):
+        """ADR-022: a result may only lose secret or personal data, and must then say so."""
+        edited = [["result-edited", "spec/rules.json T-1"]]
+        note = {"redacted": "An API key."}
+        cases = [
+            ("nothing", {}, []),
+            ("the state", {"state": "passed"}, edited),
+            ("the summary", {"summary": "Fine."}, edited),
+            ("output removed", {"output": None}, edited),
+            ("a new field", {"counts": {"failed": 2}}, edited),
+            ("the format version", {"schema_version": "0.5"}, edited),
+            ("the summary, redacted", {"summary": "Failed.", **note}, []),
+            ("output and environment, redacted", {"output": None, "environment": {"host": "removed"}, **note}, []),
+            ("the state, with a redaction", {"state": "passed", **note}, edited),
+            ("the counts, with a redaction", {"counts": {"failed": 1}, **note}, edited),
+            ("the check, with a redaction", {"check": "C-1@2", **note}, edited),
+        ]
+        old = {**RESULT, "output": {"location": "https://ci.example.com/1?key=abc"}, "environment": {"host": "sam-laptop"}}
+        self.start_results(old)
+        for name, change, expected in cases:
+            with self.subTest(name):
+                self.rules({key: value for key, value in {**old, **change}.items() if value is not None})
+                self.assertEqual(self.findings(), expected)
+
+    def test_a_second_redaction_needs_its_own_note(self):
+        edited = [["result-edited", "spec/rules.json T-1"]]
+        old = {**RESULT, "redacted": "An API key."}
+        self.start_results(old)
+        self.rules({**old, "summary": "Failed."})
+        self.assertEqual(self.findings(), edited)
+        self.rules({**old, "summary": "Failed.", "redacted": "An API key and a name."})
+        self.assertEqual(self.findings(), [])
+        self.rules(RESULT)
+        self.assertEqual(self.findings(), edited)
+
+    def test_results_are_added_and_never_removed(self):
+        second = {**RESULT, "id": "T-2", "state": "passed"}
+        gone = [["result-missing", "spec/rules.json T-1"]]
+        self.start_results(RESULT)
+        self.rules(RESULT, second)
+        self.assertEqual(self.findings(), [])
+        self.assertTrue(any(line.startswith("history: 0 approved records and 1 result compared") for line in self.summary), self.summary)
+        self.rules(second)
+        self.assertEqual(self.findings(), gone)
+        # Moving a result is fine. Hiding it behind a changed configuration, or in another kind of set, is not.
+        self.rules(second, RESULT, path="spec/moved.json")
+        (self.root / "spec/rules.json").unlink()
+        self.assertEqual(self.findings(), [])
+        config = copy.deepcopy(self.RESULTS)
+        del config["sets"]["results"]["schema"]
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(config)})
+        self.assertEqual(self.findings(), gone)
+        del config["sets"]["results"]
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(config)})
+        self.assertEqual(self.findings(), gone)
 
     def test_records_without_an_approval_may_change(self):
         draft = self.changed(lifecycle="draft", approval=None)
