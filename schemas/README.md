@@ -29,7 +29,7 @@ version if they still fit, and otherwise points here. See
 
 ## Changes in 0.5
 
-Not released yet.
+Released in `v0.4.0`.
 
 **New schema:** the verification result, from
 [ADR-022](../docs/architecture/adr/ADR-022-verification-results.md).
