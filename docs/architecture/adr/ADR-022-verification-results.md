@@ -123,7 +123,7 @@ it tested, and those must not be invented.
   reported.
 - The checker cannot tell whether a result is true, or whether it holds everything the check's
   `required_evidence` asks for.
-- The new schema joins format version 0.5, which is not released yet.
+- The new schema is part of format version 0.5.
 
 ## Open questions
 
