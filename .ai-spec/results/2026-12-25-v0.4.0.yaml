@@ -1,0 +1,47 @@
+# FEATURE-001 tested against v0.4.0. Do not edit these; add a new result instead (ADR-022).
+# The checks were written after the commit that was tested, so that commit does not contain them.
+- id: RESULT-001
+  check: CHECK-001@1
+  specifications: ["FEATURE-001@1#AC-1"]
+  commit: 0d5de234376ea0dc98c21831f2f0865d62ae92fb
+  state: passed
+  summary: Both runs exited with 0 and gave identical output. The control could not connect ("Network is unreachable").
+  ran_at: "2026-12-25T14:44:14Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: &environment
+    ai-spec-check: "0.4.0"
+    python: "3.10.12"
+    git: "2.34.1"
+    linux: "5.15.0-208-generic"
+
+- id: RESULT-002
+  check: CHECK-002@1
+  specifications: ["FEATURE-001@1#AC-2"]
+  commit: 0d5de234376ea0dc98c21831f2f0865d62ae92fb
+  state: passed
+  summary: The run exited with 0, and its trace had 0 lines with AF_INET. The control had 18.
+  ran_at: "2026-12-25T14:44:14Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: {<<: *environment, strace: "5.16"}
+
+- id: RESULT-003
+  check: CHECK-003@1
+  specifications: ["FEATURE-001@1#AC-3"]
+  commit: 0d5de234376ea0dc98c21831f2f0865d62ae92fb
+  state: passed
+  summary: The run exited with 0, and all 728 files were unchanged. The control was noticed.
+  ran_at: "2026-12-25T14:44:14Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: *environment
+
+- id: RESULT-004
+  check: CHECK-004@1
+  specifications: ["FEATURE-001@1#AC-4"]
+  commit: 0d5de234376ea0dc98c21831f2f0865d62ae92fb
+  state: inconclusive
+  summary: >-
+    No AI provider or hosted database was found. Two things were. Patterns in the checker configuration
+    are Python regular expressions, and a result's commit must be a Git commit ID. RULE-001 does not say
+    whether it covers the configuration, or whether Git itself counts as an SCM platform.
+  ran_at: "2026-12-25T14:44:14Z"
+  ran_by: Claude Opus 5.6, in Claude Code

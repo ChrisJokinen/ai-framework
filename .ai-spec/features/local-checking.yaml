@@ -1,0 +1,27 @@
+kind: feature
+id: FEATURE-001
+version: "1"
+title: Check a project's records locally
+status: implemented
+lifecycle: draft
+summary: What RULE-001 and RULE-003 mean for ai-spec-check and the formats it reads.
+criteria:
+  - id: AC-1
+    statement: ai-spec-check gives the same result with no network as with one.
+  - id: AC-2
+    statement: ai-spec-check attempts no internet connection.
+  - id: AC-3
+    statement: Checking a project changes no file in it, including its Git data.
+  - id: AC-4
+    statement: >-
+      The record and configuration formats do not depend on a single AI provider, SCM platform,
+      programming language, or hosted database.
+relationships:
+  - {type: constrained_by, target: RULE-003, target_version: "1", criteria: [AC-1, AC-2, AC-3]}
+  - {type: constrained_by, target: RULE-001, target_version: "1", criteria: [AC-4]}
+  - {type: implemented_by, target: packages/ai-spec/src/ai_spec_check/checker.py, criteria: [AC-1, AC-2, AC-3]}
+  - {type: verified_by, target: CHECK-001, criteria: [AC-1]}
+  - {type: verified_by, target: CHECK-002, criteria: [AC-2]}
+  - {type: verified_by, target: CHECK-003, criteria: [AC-3]}
+  - {type: verified_by, target: CHECK-004, criteria: [AC-4]}
+payload: {}

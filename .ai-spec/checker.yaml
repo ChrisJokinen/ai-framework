@@ -5,6 +5,18 @@ sets:
     files: [.ai-spec/rules/*.yaml]
     id: {field: id, pattern: 'RULE-\d{3}'}
     schema: document-envelope
+  features:
+    files: [.ai-spec/features/*.yaml]
+    id: {field: id, pattern: 'FEATURE-\d{3}'}
+    schema: document-envelope
+  checks:
+    files: [.ai-spec/checks/*.yaml]
+    id: {field: id, pattern: 'CHECK-\d{3}'}
+    schema: document-envelope
+  results:
+    files: [.ai-spec/results/*.yaml]
+    id: {field: id, pattern: 'RESULT-\d{3}'}
+    schema: verification-result
   backlog:
     files: [docs/architecture/enhancement-backlog.md]
     table: [ID, Item, Progress, Depends on]
