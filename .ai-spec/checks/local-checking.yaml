@@ -17,6 +17,7 @@
       not with it.
     required_evidence: [Both exit codes, Whether the outputs were identical, Both outcomes of the control]
     limits: [Covers one project on Linux, Does not cover installing the tool]
+    affected_by: [packages/ai-spec/src/, schemas/, pyproject.toml]
 
 - kind: check
   id: CHECK-002
@@ -34,6 +35,7 @@
     passes_when: The checker exits with 0, its count is 0, and the control's count is not.
     required_evidence: [The exit code, Both counts]
     limits: [Covers one project on Linux, Covers only the code that this project's configuration uses]
+    affected_by: [packages/ai-spec/src/, schemas/, pyproject.toml]
 
 - kind: check
   id: CHECK-003
@@ -51,6 +53,7 @@
     passes_when: The checker exits with 0, the first two lists are identical, and the third is not.
     required_evidence: [The exit code, The number of files compared, The outcome of the control]
     limits: [Does not notice a file that is created and deleted during the run, Does not look outside the project]
+    affected_by: [packages/ai-spec/src/, schemas/, pyproject.toml]
 
 - kind: check
   id: CHECK-004
@@ -66,3 +69,4 @@
     passes_when: Nothing is listed, apart from the addresses that identify the schemas themselves.
     required_evidence: [What was listed, and where]
     limits: [Does not cover the checker's code or the documentation]
+    affected_by: [schemas/]

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/verification-result.schema.json",
   "title": "Verification Result",
-  "$comment": "Provisional schema, version 0.5. One attempt at one check (ADR-022). Records are append-only: running the check again adds a record, and a mistake is corrected by a new one. A pass is evidence, not proof that a requirement is met.",
+  "$comment": "Provisional schema, version 0.6. One attempt at one check (ADR-022). Records are append-only: running the check again adds a record, and a mistake is corrected by a new one. A pass is evidence, not proof that a requirement is met.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "check", "specifications", "commit", "state", "summary", "ran_at", "ran_by"],

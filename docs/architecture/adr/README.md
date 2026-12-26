@@ -36,3 +36,4 @@ needs explicit maintainer approval. What has been built is tracked in the
 | ADR-020 | [Edits to approved records](ADR-020-edits-to-approved-records.md) |
 | ADR-021 | [Verification contracts](ADR-021-verification-contracts.md) |
 | ADR-022 | [Verification results](ADR-022-verification-results.md) |
+| ADR-023 | [Out-of-date results](ADR-023-out-of-date-results.md) |

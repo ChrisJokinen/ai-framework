@@ -4,6 +4,8 @@ import copy
 import io
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -51,6 +53,18 @@ class ProjectTestCase(unittest.TestCase):
         change(config)
         self.write({".ai-spec/checker.yaml": yaml.safe_dump(config)})
         return load_config(self.root / ".ai-spec/checker.yaml")
+
+    def git(self, *arguments, folder=None):
+        settings = ["user.name=t", "user.email=t@example.com", "commit.gpgsign=false", "core.hooksPath=/dev/null"]
+        options = [part for setting in settings for part in ("-c", setting)]
+        done = subprocess.run(
+            ["git", *options, *arguments], cwd=folder or self.root, check=True, capture_output=True, text=True
+        )
+        return done.stdout.strip()
+
+    def commit(self, message="change"):
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", message)
 
 
 class CaseTests(ProjectTestCase):
@@ -214,25 +228,25 @@ class ResultTests(ProjectTestCase):
 
     def test_an_old_result_is_counted_and_not_a_problem(self):
         """Nobody may edit it, so a warning could never be resolved."""
-        self.assertEqual(self.summary({}), ["1 result: 1 failed"])
+        self.assertEqual(self.summary({}), ["1 result: 1 failed; 1 not known"])
         for changes in (
             {"check_record": {"version": "2"}},
             {"feature": {"version": "2", "criteria": None}},
             {"check_record": {"version": "2"}, "feature": {"version": "2"}},
         ):
             with self.subTest(changes):
-                self.assertEqual(self.summary({}, **changes), ["1 result: 1 failed; 1 for an earlier version"])
+                self.assertEqual(self.summary({}, **changes), ["1 result: 1 failed; 1 out of date"])
 
     def test_retired_specifications_do_not_make_a_result_wrong(self):
         retired = {"lifecycle": "withdrawn", "lifecycle_reason": "Not needed."}
-        self.assertEqual(self.summary({}, check_record=retired, feature=retired), ["1 result: 1 failed"])
+        self.assertEqual(self.summary({}, check_record=retired, feature=retired), ["1 result: 1 failed; 1 not known"])
 
     def test_results_are_counted_by_state(self):
         self.assertEqual(self.summary(
             {}, {"id": "T-2", "state": "passed"}, {"id": "T-3", "state": "skipped"},
             {"id": "T-4", "state": "passed", "uncommitted": "A new test."},
             {"id": "T-5", "state": "passed", "corrects": "T-2"},
-        ), ["4 results: 2 passed (1 with uncommitted changes), 1 failed, 1 skipped; 1 corrected and not counted"])
+        ), ["4 results: 2 passed (1 with uncommitted changes), 1 failed, 1 skipped; 4 not known; 1 corrected and not counted"])
 
     def test_corrections_in_another_set_are_counted_the_same(self):
         self.write({"more.json": json.dumps([{**RESULT, "id": "T-2", "state": "passed", "corrects": "T-1"}])})
@@ -244,7 +258,7 @@ class ResultTests(ProjectTestCase):
                 report = self.report({}, config=config)
                 self.assertEqual((report.errors, report.warnings), (set(), set()))
                 self.assertIn("results: 0 results: none; 1 corrected and not counted", report.summary)
-                self.assertIn("more: 1 result: 1 passed", report.summary)
+                self.assertIn("more: 1 result: 1 passed; 1 not known", report.summary)
 
     def test_malformed_ids_are_reported(self):
         for identifier in ([], {}, 1, None):
@@ -258,6 +272,256 @@ class ResultTests(ProjectTestCase):
         self.assertEqual(self.findings({}, feature=link("supported_by")), [])
         self.assertEqual(self.findings({}, feature=link("verified_by")), [["bad-target", "specs.json F-1"]])
         self.assertEqual(self.findings({}, feature=link("constrained_by")), [["bad-target", "specs.json F-1"]])
+
+
+class FreshnessTests(ProjectTestCase):
+    """ADR-023: whether a result still applies to the current commit."""
+
+    CONFIG = ResultTests.CONFIG
+
+    def start(self, affected_by=("src",), folder=None, files=None):
+        """Commit some files, and remember that commit as the one that was tested."""
+        self.git("init", "-q", "-b", "main", folder=folder)
+        self.write({"src/a.py": "1", "src/deep/b.py": "1", "docs/c.md": "1", **(files or {})})
+        self.commit()
+        self.tested = self.git("rev-parse", "HEAD")
+        self.affected_by = affected_by
+
+    def report(self, *results, check_record=None, feature=None, more=()):
+        payload = {**ResultTests.CHECK["payload"]}
+        if self.affected_by is not None:
+            payload["affected_by"] = list(self.affected_by) if isinstance(self.affected_by, tuple) else self.affected_by
+        specs = [{**ResultTests.CHECK, "payload": payload, **(check_record or {})}, {**ResultTests.FEATURE, **(feature or {})}, *more]
+        self.write({
+            "specs.json": json.dumps(specs),
+            "results.json": json.dumps([{**RESULT, "commit": self.tested, "state": "passed", **result} for result in results]),
+        })
+        return check(self.root, self.CONFIG)
+
+    def lines(self, *results, **changes):
+        """The summary of the results, and the lines about checks with no current result."""
+        report = self.report(*results, **changes)
+        self.assertEqual((report.errors, report.warnings), (set(), set()))
+        return [line for line in report.summary if re.match(r"results: \d+ results?:|C-", line)]
+
+    def assertCurrent(self, *results, **changes):
+        self.assertEqual(self.lines(*(results or [{}]), **changes), ["results: 1 result: 1 passed; 1 current"])
+
+    def assertOutdated(self, reason, *results, **changes):
+        self.assertEqual(self.lines(*(results or [{}]), **changes), [
+            "results: 1 result: 1 passed; 1 out of date", f"C-1 has no current result: T-1 is out of date, because {reason}",
+        ])
+
+    def assertUnknown(self, reason, *results, **changes):
+        self.assertEqual(self.lines(*(results or [{}]), **changes), [
+            "results: 1 result: 1 passed; 1 not known", f"C-1 has no current result: T-1 is not known to be current, because {reason}",
+        ])
+
+    def test_only_listed_files_matter(self):
+        self.start()
+        self.assertCurrent()
+        self.write({"docs/c.md": "2"})
+        self.commit()
+        self.assertCurrent()
+        self.write({"src/a.py": "2"})
+        self.assertCurrent()  # not committed yet
+        self.commit()
+        self.assertOutdated("src/a.py changed")
+        self.write({"src/a.py": "1"})
+        self.commit()
+        self.assertCurrent()  # the change was undone
+
+    def test_added_removed_and_renamed_files(self):
+        self.start()
+        self.write({"src/new.py": "1"})
+        self.commit()
+        self.assertOutdated("src/new.py changed")
+        self.git("rm", "-q", "src/new.py", "src/a.py")
+        self.commit()
+        self.assertOutdated("src/a.py changed")
+        self.git("mv", "src/deep/b.py", "docs/b.py")
+        self.write({"src/keep.py": "1"})
+        self.commit()
+        self.assertOutdated("src/a.py and 2 more files changed")
+
+    def test_ways_to_name_files(self):
+        self.start(files={"app/[slug]/page.ts": "1", "app/s/page.ts": "1", "src/é b.py": "1"})
+        for path in ("src/deep/b.py", "app/[slug]/page.ts", "src/é b.py"):
+            self.write({path: "2"})
+        self.commit()
+        cases = [
+            ("src/a.py", None), ("src/*.py", "src/é b.py changed"), ("src/deep/b.py", "src/deep/b.py changed"),
+            ("src/deep/", "src/deep/b.py changed"), ("./src/deep", "src/deep/b.py changed"),
+            ("src/**/b.py", "src/deep/b.py changed"), ("docs/**", None), ("src/é b.py", "src/é b.py changed"),
+            ("app/[slug]/page.ts", "app/[slug]/page.ts changed"), ("app/s/page.ts", None),
+            ("**/*.md", None), ("**", "app/[slug]/page.ts and 2 more files changed"),
+            (".", "app/[slug]/page.ts and 2 more files changed"),
+        ]
+        for entry, reason in cases:
+            with self.subTest(entry):
+                self.affected_by = (entry,)
+                self.assertOutdated(reason) if reason else self.assertCurrent()
+
+    def test_a_name_with_brackets_is_not_a_pattern(self):
+        self.start(affected_by=("app/[slug]/page.ts",), files={"app/[slug]/page.ts": "1", "app/s/page.ts": "1"})
+        self.write({"app/s/page.ts": "2"})
+        self.commit()
+        self.assertCurrent()
+
+    def test_git_settings_do_not_change_the_answer(self):
+        self.start(affected_by=("src/**/b.py",))
+        self.write({"src/deep/b.py": "2"})
+        self.commit()
+        for setting in ("GIT_LITERAL_PATHSPECS", "GIT_NOGLOB_PATHSPECS"):
+            with self.subTest(setting), mock.patch.dict(os.environ, {setting: "1"}):
+                self.assertOutdated("src/deep/b.py changed")
+
+    def test_entries_that_would_never_notice_a_change(self):
+        self.start(files={"empty/.keep": ""})
+        for entry, code in (
+            ("scr", "missing-file"), ("src/*.txt", "missing-file"), ("nowhere/**", "missing-file"), ("src/a.py/x", "missing-file"),
+            ("../other", "outside-project"), ("/etc/passwd", "outside-project"), ("src/../../x", "outside-project"),
+            ("../*", "outside-project"), (str(self.root / "src"), "outside-project"), ("src/**.txt", "missing-file"), ("a\0b", "missing-file"), ("x" * 5000, "missing-file"),
+        ):
+            with self.subTest(entry):
+                self.affected_by = ("src", entry)
+                report = self.report({})
+                self.assertEqual([[f.code, f.where] for f in report.errors | report.warnings], [[code, "specs.json C-1"]])
+                self.assertIn(entry, next(iter(report.errors)).message)
+        retired = {"lifecycle": "withdrawn", "lifecycle_reason": "Not needed."}
+        self.affected_by = ("src", "scr")
+        self.assertEqual(self.report({}, check_record=retired).errors, set())
+        self.assertEqual(self.lines({}, check_record=retired), ["results: 1 result: 1 passed; 1 not known"])
+
+    def test_malformed_lists(self):
+        self.start()
+        for value in ("src", [], [""], [1], [None, "src"], {"src": 1}, ["src", "src"]):
+            with self.subTest(value):
+                self.affected_by = value
+                report = self.report({})
+                self.assertEqual({(f.code, f.where) for f in report.errors | report.warnings}, {("schema", "specs.json C-1")})
+
+    def test_files_that_git_does_not_track(self):
+        self.start(files={".gitignore": "build\n"})
+        self.write({"build/x.js": "1"})
+        self.affected_by = ("src", "build")
+        self.assertUnknown("'build' is not in Git")
+        self.write({"src/a.py": "2"})
+        self.git("add", "src/a.py")
+        self.git("commit", "-q", "-m", "change")
+        self.assertOutdated("src/a.py changed")  # known, whatever is in the other one
+
+    def test_linked_folders(self):
+        """Git compares a link, not what it points to."""
+        self.start()
+        (self.root / "link").symlink_to("src")
+        self.commit()
+        self.tested = self.git("rev-parse", "HEAD")
+        for entry in ("link", "link/a.py", "link/*.py"):
+            with self.subTest(entry):
+                self.affected_by = (entry,)
+                self.assertUnknown(f"'{entry}' goes through a link" if entry != "link/*.py" else "'link/*.py' is not in Git")
+
+    def test_newer_versions(self):
+        self.start()
+        self.assertOutdated("C-1 is now version 2", check_record={"version": "2"})
+        self.assertOutdated("F-1 is now version 2", feature={"version": "2"})
+        self.assertOutdated("F-1 is now version 2", {"specifications": ["F-1@1#AC-1"]}, feature={"version": "2"})
+        self.write({"src/a.py": "2"})
+        self.commit()
+        self.assertOutdated("F-1 is now version 2", feature={"version": "2"})  # the first thing to look at
+        self.affected_by = None  # out of date, even though the files are not known
+        self.assertOutdated("F-1 is now version 2", feature={"version": "2"})
+
+    def test_what_cannot_be_compared(self):
+        self.start()
+        gone = "1" * 40
+        self.assertUnknown(f"commit {gone[:7]} is not in the local Git history", {"commit": gone})
+        self.assertEqual(self.lines({"uncommitted": "A new test."}), [
+            "results: 1 result: 1 passed (1 with uncommitted changes); 1 not known",
+            "C-1 has no current result: T-1 is not known to be current, because it had uncommitted changes",
+        ])
+        self.write({"src/a.py": "2"})
+        self.commit()
+        self.assertEqual(self.lines({"uncommitted": "A new test."})[1:],
+                         ["C-1 has no current result: T-1 is out of date, because src/a.py changed"])
+        self.affected_by = None
+        self.assertUnknown("C-1 has no 'affected_by'")
+        self.affected_by = ("docs",)
+        report = self.report({"specifications": ["shared:F-1@1"]})
+        self.assertIn("results: 1 result: 1 passed; 1 not known", report.summary)
+        report = self.report({}, feature={"version": None})
+        self.assertIn("results: 1 result: 1 passed; 1 not known", report.summary)
+        report = self.report({"specifications": ["F-9@1"]})
+        self.assertIn("results: 1 result: 1 passed; 1 not known", report.summary)
+
+    def test_a_commit_must_be_a_commit(self):
+        self.start()
+        tree = self.git("rev-parse", "HEAD^{tree}")
+        self.assertUnknown(f"commit {tree[:7]} is not in the local Git history", {"commit": tree})
+
+    def test_a_shallow_clone(self):
+        self.start()
+        self.report({})
+        self.commit()
+        with tempfile.TemporaryDirectory() as folder:
+            self.git("clone", "-q", "--depth", "1", f"file://{self.root}", folder)
+            report = check(Path(folder), self.CONFIG)
+        self.assertIn("results: 1 result: 1 passed; 1 not known", report.summary)
+
+    def test_without_git(self):
+        self.start()
+        shutil.rmtree(self.root / ".git")
+        self.assertUnknown("there is no local Git history")
+        with mock.patch("ai_spec_check.history.subprocess.run", side_effect=FileNotFoundError("git")):
+            self.assertUnknown("there is no local Git history")
+
+    def test_a_project_in_a_folder_of_the_repository(self):
+        top = self.root
+        self.write({"src/a.py": "1"})
+        self.root = top / "app"
+        self.root.mkdir()
+        self.start(folder=top)
+        (top / "src/a.py").write_text("2")
+        self.commit()
+        self.assertCurrent()
+        self.write({"src/a.py": "2"})
+        self.commit()
+        self.assertOutdated("src/a.py changed")
+
+    def test_the_latest_result_explains_why(self):
+        self.start()
+        first = self.tested
+        self.write({"src/a.py": "2"})
+        self.commit()
+        second = self.git("rev-parse", "HEAD")
+        old, new = {"commit": first, "ran_at": "2026-12-24"}, {"id": "T-2", "commit": second, "ran_at": "2026-12-25"}
+        for results in ([old, new], [new, old]):
+            self.assertEqual(self.lines(*results), ["results: 2 results: 2 passed; 1 current, 1 out of date"])
+        self.write({"src/deep/b.py": "2"})
+        self.commit()
+        for results in ([old, new], [new, old]):
+            self.assertEqual(self.lines(*results), [
+                "results: 2 results: 2 passed; 2 out of date",
+                "C-1 has no current result: T-2 is out of date, because src/deep/b.py changed",
+            ])
+
+    def test_corrected_results_do_not_count(self):
+        self.start()
+        lines = self.lines({}, {"id": "T-2", "corrects": "T-1", "uncommitted": "A new test."})
+        self.assertEqual(lines, [
+            "results: 1 result: 1 passed (1 with uncommitted changes); 1 not known; 1 corrected and not counted",
+            "C-1 has no current result: T-2 is not known to be current, because it had uncommitted changes",
+        ])
+
+    def test_the_repository_is_not_changed(self):
+        self.start()
+        self.report({})
+        index = self.root / ".git/index"
+        os.utime(self.root / "src/a.py", (1, 1))  # Git would refresh its index
+        before = index.read_bytes(), index.stat().st_mtime_ns
+        self.assertCurrent()
+        self.assertEqual((index.read_bytes(), index.stat().st_mtime_ns), before)
 
 
 class ConfigTests(ProjectTestCase):
@@ -341,18 +605,6 @@ class HistoryTests(ProjectTestCase):
         "files": ["spec/*.json"], "schema": "document-envelope", "id": {"field": "id", "pattern": r"R-\d"},
     }}}
 
-    def git(self, *arguments, folder=None):
-        settings = ["user.name=t", "user.email=t@example.com", "commit.gpgsign=false", "core.hooksPath=/dev/null"]
-        options = [part for setting in settings for part in ("-c", setting)]
-        done = subprocess.run(
-            ["git", *options, *arguments], cwd=folder or self.root, check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
-
-    def commit(self, message="change"):
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", "-m", message)
-
     def rules(self, *records, path="spec/rules.json"):
         self.write({path: json.dumps(list(records))})
 
@@ -429,7 +681,7 @@ class HistoryTests(ProjectTestCase):
             ("the summary", {"summary": "Fine."}, edited),
             ("output removed", {"output": None}, edited),
             ("a new field", {"counts": {"failed": 2}}, edited),
-            ("the format version", {"schema_version": "0.5"}, edited),
+            ("the format version", {"schema_version": "0.6"}, edited),
             ("the summary, redacted", {"summary": "Failed.", **note}, []),
             ("output and environment, redacted", {"output": None, "environment": {"host": "removed"}, **note}, []),
             ("the state, with a redaction", {"state": "passed", **note}, edited),

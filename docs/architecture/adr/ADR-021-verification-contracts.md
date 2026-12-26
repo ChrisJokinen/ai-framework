@@ -62,6 +62,7 @@ name only a file.
    | `required_evidence` | What a result must keep, such as counts for each state | Yes |
    | `preconditions` | What must be in place before it can run | No |
    | `limits` | What a pass does not show | No |
+   | `affected_by` | The files whose change makes earlier results out of date (added by [ADR-023](ADR-023-out-of-date-results.md)) | No |
 
    Its test file, if any, is an `implemented_by` link. A check names no commit; each result names the
    commit and the versions it tested.
@@ -141,4 +142,5 @@ report format. No project uses `criteria` or `check` records yet.
 ## Open questions
 
 - Who may judge compliance, and must it be someone other than the implementer? See AF-B12.
-- Does a new version of a feature make its earlier results out of date? See AF-B11.
+- Does a new version of a feature make its earlier results out of date? Settled in
+  [ADR-023](ADR-023-out-of-date-results.md): yes.

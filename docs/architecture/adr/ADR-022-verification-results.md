@@ -80,7 +80,7 @@ A project could have kept results as its own kind of envelope record. We tried t
 | Result names a criterion that the record does not have at that version | Error |
 | Result names a record that now states no version | Warning |
 | Result names a record in another project, or a criterion of a record in a project's own format | One warning for the whole set |
-| Result names an earlier version of a check or specification | Counted in the summary; not a problem |
+| Result names an earlier version of a check or specification | Counted as out of date ([ADR-023](ADR-023-out-of-date-results.md)); not a problem |
 | `output` file that does not exist | Not reported; output may be deleted |
 
 The summary counts results in each state, leaving out corrected ones. A `failed` result is not a
@@ -110,14 +110,15 @@ it tested, and those must not be invented.
 ## Consequences
 
 - "Passed" can be traced to a commit, a version of the check, and a version of the specification.
-- An old result stays correct when a check changes. Deciding when it is too old is left to AF-B11.
+- An old result stays correct when a check changes. [ADR-023](ADR-023-out-of-date-results.md) says when
+  it is out of date.
 - Two results with only a date have no known order within that day. Use a full timestamp if it matters.
 - A record that a result names must be kept, even a draft. Mark it `withdrawn` instead of deleting it, and
   give a draft a new version before removing one of its criteria.
 - A result recorded against the wrong check cannot be corrected with `corrects`, because that would also
   let a pass of one check hide a failure of another.
-- Squashing or rebasing can remove the tested commit from history. The checker does not look the commit
-  up.
+- Squashing or rebasing can remove the tested commit from history. Its results are then "not known"
+  to be current (ADR-023).
 - Redacting a file does not remove the data from Git history.
 - A result edited before it reaches the compared commit, such as within one pull request, is not
   reported.
@@ -127,5 +128,5 @@ it tested, and those must not be invented.
 
 ## Open questions
 
-- When does a result become out of date? See AF-B11.
+- When does a result become out of date? Settled in [ADR-023](ADR-023-out-of-date-results.md).
 - Should a tool write results automatically from a test run?

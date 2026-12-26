@@ -207,13 +207,34 @@ rely on; not every CI run needs one.
 - **To correct a mistake**, add a new result that names the old one in `corrects`.
 - **To remove secret or personal data**, edit `summary`, `environment`, or `output`, and say what you
   removed in `redacted`. The old text stays in Git history, so also replace any exposed password or key.
-- **An earlier version is not a problem.** If a check or specification has moved on, the summary counts
-  the result as being for an earlier version.
 - **A failed result is not a problem either.** The summary counts results in each state, but does not
   decide whether the work is verified.
 
-The checker does not run checks, open `output`, or look up the commit, and cannot tell whether a result
-is true.
+The checker does not run checks or open `output`, and cannot tell whether a result is true.
+
+#### Out-of-date results
+
+The summary also says whether each result still applies to the current commit, following
+[ADR-023](../../docs/architecture/adr/ADR-023-out-of-date-results.md). List the files that could change a
+check's outcome in its `payload`:
+
+```yaml
+affected_by: [src/export/, "src/**/*.sql", package-lock.json]
+```
+
+| Answer | When |
+| --- | --- |
+| `current` | Nothing below applies |
+| `out of date` | A listed file has changed since the tested commit, or the check or specification has a new version |
+| `not known` | It could not be compared, for example because the check has no `affected_by` or the commit is not in the local Git history |
+
+- **None of these is a problem,** even with `--strict`. A check that has results but no current one gets a
+  line in the summary with the reason.
+- **An entry that matches nothing is an error** (`missing-file`), and so is one outside the project
+  (`outside-project`). A misspelled entry would never notice a change.
+- **Only committed files are compared.** This uses the local Git history, so in CI download all of it, as
+  shown under [edits to approved records](#edits-to-approved-records).
+- **"Current" is only as good as the list.** The checker cannot tell that a file is missing from it.
 
 ### Record versions and other projects
 

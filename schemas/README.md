@@ -22,10 +22,21 @@ approval really gave it.
 
 ## Versions
 
-All record schemas share one format version, now 0.5. Write it as `schema_version` in your records.
+All record schemas share one format version, now 0.6. Write it as `schema_version` in your records.
 The checker configuration has its own version. `ai-spec-check` accepts records written for an older
 version if they still fit, and otherwise points here. See
 [ADR-018](../docs/architecture/adr/ADR-018-format-versions-and-compatibility.md).
+
+## Changes in 0.6
+
+Not released yet.
+
+**Envelope**, from [ADR-023](../docs/architecture/adr/ADR-023-out-of-date-results.md):
+
+- **`affected_by` in the `payload` of a `check`:** an optional list of the files whose change makes earlier
+  results out of date. It is not the relationship type of that name, which 0.4 removed.
+
+Every record that fits 0.5 still fits. The other schemas did not change.
 
 ## Changes in 0.5
 

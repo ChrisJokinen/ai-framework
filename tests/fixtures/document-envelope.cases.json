@@ -178,7 +178,7 @@
         "status": "proposed",
         "title": "Add a settings export",
         "payload": {},
-        "schema_version": "0.5",
+        "schema_version": "0.6",
         "criteria": [
           {
             "id": "AC-1",
@@ -229,6 +229,34 @@
           ],
           "limits": [
             "Covers only the supported fields."
+          ]
+        }
+      }
+    },
+    {
+      "name": "check that lists the files that affect it",
+      "record": {
+        "kind": "check",
+        "id": "CHECK-001",
+        "status": "implemented",
+        "title": "Settings round trip",
+        "payload": {
+          "method": "test",
+          "procedure": "make test",
+          "passes_when": "Every case passes.",
+          "required_evidence": [
+            "Counts for each state"
+          ],
+          "preconditions": [
+            "A PHP runtime is installed."
+          ],
+          "limits": [
+            "Covers only the supported fields."
+          ],
+          "affected_by": [
+            "src/export/",
+            "src/**/*.py",
+            "package-lock.json"
           ]
         }
       }
@@ -757,6 +785,38 @@
       "change": {
         "payload": {
           "method": "acme:"
+        }
+      }
+    },
+    {
+      "name": "check that lists no files",
+      "base": "check",
+      "change": {
+        "payload": {
+          "affected_by": []
+        }
+      }
+    },
+    {
+      "name": "check with a blank file name",
+      "base": "check",
+      "change": {
+        "payload": {
+          "affected_by": [
+            " "
+          ]
+        }
+      }
+    },
+    {
+      "name": "check that lists a file twice",
+      "base": "check",
+      "change": {
+        "payload": {
+          "affected_by": [
+            "src/",
+            "src/"
+          ]
         }
       }
     }

@@ -41,6 +41,7 @@ IDs are stable and are not reused. `ai-spec-check` verifies this table in CI.
 | AF-B07 | Define lifecycle and approval event records | Done | AF-B02, AF-B03, AF-B06 |
 | AF-B09 | Define verification contracts | Done | AF-B02, AF-B03, AF-B06, AF-B07 |
 | AF-B10 | Define immutable execution records | Done | AF-B03, AF-B09 |
+| AF-B11 | Define evidence freshness and invalidation | Done | AF-B03, AF-B06, AF-B10 |
 | AF-B26 | Ship a structural checker | Done | — |
 | AF-B27 | Detect edits to approved records | Done | AF-B07 |
 
@@ -59,7 +60,6 @@ Make the records useful for verification and traceability.
 | --- | --- | --- | --- |
 | AF-B04 | Establish canonical file persistence and derived indexes | Not started | AF-B01, AF-B02, AF-B03 |
 | AF-B08 | Define migration and compatibility behavior | Not started | AF-B05, AF-B06, AF-B07 |
-| AF-B11 | Define evidence freshness and invalidation | Not started | AF-B03, AF-B06, AF-B10 |
 | AF-B15 | Define requirement-to-component and requirement-to-test links | Partly done | AF-B02, AF-B06, AF-B07 |
 | AF-B16 | Define coverage queries and reports | Partly done | AF-B09, AF-B10, AF-B15 |
 | AF-B21 | Validate additive compatibility mapping | Partly done | AF-B08, AF-B15, AF-B16 |
@@ -257,6 +257,9 @@ references, timestamps, actors, and reproducibility information.
 - Sensitive outputs can be redacted while retaining an explicit evidence gap.
 
 ### AF-B11: Define evidence freshness and invalidation
+
+**Done:** [ADR-023](adr/ADR-023-out-of-date-results.md). `ai-spec-check` works out whether each result is
+current, out of date, or not known, from the versions it names and the files its check lists.
 
 Specify how source changes, specification revisions, tool changes, and
 environment changes affect evidence validity.

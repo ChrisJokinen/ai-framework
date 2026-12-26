@@ -16,7 +16,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry
 
 from . import __version__
-from .history import HistoryError, Snapshot
+from .history import HistoryError, Snapshot, changed_files, tracked_files
 from .readers import heading_anchors, parse_json, parse_tables, parse_yaml, prose_lines
 
 SCHEMAS = {
@@ -25,8 +25,8 @@ SCHEMAS = {
     "change-contract": "semantic/change-contract.schema.json",
     "verification-result": "ai-spec/verification-result.schema.json",
 }
-FORMAT_VERSION = "0.5"  # of the record schemas; see ADR-018 for when it changes
-OLDER_FORMATS = ("0.2", "0.3", "0.4")  # released before it, oldest first
+FORMAT_VERSION = "0.6"  # of the record schemas; see ADR-018 for when it changes
+OLDER_FORMATS = ("0.2", "0.3", "0.4", "0.5")  # released before it, oldest first
 CHANGES = f"https://github.com/ChrisJokinen/ai-framework/blob/v{__version__}/schemas/README.md"
 CONFIG_VERSIONS = ("0.1",)
 CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
@@ -61,6 +61,8 @@ NOT_TEXT = {"status", "relationships", "lifecycle", "lifecycle_reason", "approva
 # ADR-022: secret or personal data may be taken out of these fields of a result, if 'redacted' says so.
 REDACTABLE = {"summary", "environment", "output", "redacted"}
 STATES = ("passed", "failed", "inconclusive", "errored", "blocked", "skipped")
+ANSWERS = ("current", "out of date", "not known")  # whether a result still applies (ADR-023)
+COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 NO_LOOPS = ("depends_on", "derived_from", "supersedes", "corrects")
 KNOWLEDGE_KINDS = {
     "questioned": "question", "answered": "question", "decided": "decision",
@@ -201,7 +203,10 @@ class Checker:
         # relationship type -> ID -> the IDs it points to, for the types that may not form a loop
         self.links: dict[str, dict[str, list[str]]] = {kind: {} for kind in NO_LOOPS}
         self.corrected: set[str] = set()  # IDs of results that a later one corrects, in any set
-        self.old_results: dict[str, set[int]] = {}  # set -> positions of results for an earlier version
+        # (set, position) -> why a result is out of date, or cannot be compared (ADR-023)
+        self.outdated: dict[tuple[str, int], str] = {}
+        self.not_known: dict[tuple[str, int], str] = {}
+        self.comparisons: dict[tuple[str, str], tuple[str, str]] = {}  # (commit, check ID) -> both reasons
         self.texts: dict[Path, str | None] = {}
         self.anchors: dict[Path, set[str]] = {}
         self.validate_config()
@@ -741,20 +746,16 @@ class Checker:
 
         A result is never edited, so each problem here can be fixed in the record it names.
         """
-        old = self.old_results[name] = set()
         others = [other for other, spec in self.sets.items() if spec.get("schema") != "verification-result"]
         same_kind = [other for other in self.sets if other not in others]
         for index, record in self.readable(name):
             check, specifications = record.data.get("check"), strings(record.data.get("specifications"))
             if isinstance(check, str):
-                identifier, current = self.check_tested(name, record, "check", check, others)
-                if not current:
-                    old.add(index)
+                identifier = self.check_tested(name, index, record, "check", check, others)
                 if identifier:
                     self.check_is_a_check(record, identifier)
             for specification in specifications:
-                if not self.check_tested(name, record, "specifications", specification, others)[1]:
-                    old.add(index)
+                self.check_tested(name, index, record, "specifications", specification, others)
             earlier, own = record.data.get("corrects"), record.data.get("id")
             if not isinstance(earlier, str) or not REFERENCE.fullmatch(earlier) or RESERVED.search(earlier):
                 continue
@@ -770,28 +771,33 @@ class Checker:
             if isinstance(was, str) and isinstance(check, str) and was.partition("@")[0] != check.partition("@")[0]:
                 self.error(record.where, "bad-target", f"'corrects' names {earlier}, a result of another check, {was}")
 
-    def check_tested(self, name: str, record: Record, field_name: str, value: str, targets: list[str]) -> tuple[str | None, bool]:
-        """Check a record that a result names; return its ID if defined, and whether the version is current.
+    def check_tested(self, name: str, index: int, record: Record, field_name: str, value: str, targets: list[str]) -> str | None:
+        """Check a record that a result names, and return its ID if it is defined.
 
-        An earlier version is not a problem: the result is still true of what it tested.
+        An earlier version makes the result out of date, but it is not a problem: the result is still
+        true of what it tested.
         """
-        parsed = REFERENCE.fullmatch(value)
+        parsed, not_known = REFERENCE.fullmatch(value), self.not_known
         if not parsed or not parsed["version"]:
-            return None, True  # the schema reports it
+            not_known[name, index] = f"'{field_name}' is malformed"
+            return None  # the schema reports it
         if parsed["project"]:
             self.warn(f"sets.{name}", "unchecked", f"'{field_name}' names records in {parsed['project'][:-1]}, which were not checked")
-            return None, True
+            not_known[name, index] = f"{parsed['project']}{parsed['id']} was not checked"
+            return None
         home = self.set_of(parsed["id"])
         if home not in targets:
+            not_known[name, index] = f"{parsed['id']} was not found"
             hint = "" if home else "; if it was deleted, restore it and mark it withdrawn"
             self.check_reference(record.where, field_name, value, targets, hint=hint)
-            return None, True
+            return None
         found = self.ids[home][parsed["id"]]
         version = found.data.get("version")
         if version is None:
+            not_known[name, index] = f"{parsed['id']} has no version"
             self.check_version(record.where, parsed["id"], parsed["version"])
         elif str(version) != parsed["version"][1:]:
-            return parsed["id"], False
+            self.outdated[name, index] = f"{parsed['id']} is now version {version}"
         elif parsed["criterion"] and self.sets[home].get("schema") not in SCHEMAS:
             self.warn(
                 f"sets.{name}", "unchecked",
@@ -799,7 +805,7 @@ class Checker:
             )
         elif parsed["criterion"]:
             self.check_criterion(record.where, parsed["id"], parsed["criterion"])
-        return parsed["id"], True
+        return parsed["id"]
 
     def check_is_a_check(self, record: Record, identifier: str) -> None:
         home = self.set_of(identifier)
@@ -808,6 +814,100 @@ class Checker:
             self.error(record.where, "bad-target", f"'check' names {identifier}, which is not a check record")
         elif found.readable and isinstance(found.data.get("kind"), str) and found.data["kind"] != "check":
             self.error(record.where, "bad-target", f"'check' names {identifier}, a {found.data['kind']}, but needs a check")
+
+    # --- out-of-date results -----------------------------------------------
+
+    def check_affected_by(self, name: str) -> None:
+        """Report files that a check lists but that do not exist: a change to them would never be noticed."""
+        for _, record in self.readable(name):
+            if record.data.get("kind") != "check" or record.data.get("lifecycle") in RETIRED:
+                continue
+            for entry in self.affected_by(record):
+                pattern = os.path.normpath(entry)
+                try:
+                    outside = os.path.isabs(pattern) or self.inside(pattern) is None
+                    missing = not outside and not (self.root / pattern).exists() and not any(self.root.glob(pattern))
+                except (OSError, ValueError):  # not usable as a name or a pattern
+                    outside, missing = False, True
+                if outside:
+                    self.error(record.where, "outside-project", f"'affected_by' names '{entry}', which is not a relative path inside the project")
+                elif missing:
+                    self.error(record.where, "missing-file", f"'affected_by' names '{entry}', which matches no file")
+
+    @staticmethod
+    def affected_by(record: Record) -> list[str]:
+        payload = record.data.get("payload")
+        listed = payload.get("affected_by") if isinstance(payload, dict) else None
+        return [entry for entry in (listed if isinstance(listed, list) else []) if isinstance(entry, str) and entry.strip()]
+
+    def compare_files(self, commit: str, identifier: str) -> tuple[str, str]:
+        """Say why the files that affect a check differ from this commit, or cannot be compared; blank if neither."""
+        entries = self.affected_by(self.ids[self.set_of(identifier)][identifier])
+        if not entries:
+            return "", f"{identifier} has no 'affected_by'"
+        patterns, not_known = [], ""
+        try:
+            for entry in entries:
+                path = os.path.normpath(entry)
+                exists = (self.root / path).exists()  # then it is a name, even if it has characters such as '['
+                patterns.append(f":({'literal' if exists else 'glob'}){path}")
+            changed = changed_files(self.root, commit, patterns)
+            for entry, pattern in zip(entries, patterns):
+                path = self.root / os.path.normpath(entry)
+                if path.exists() and path.resolve() != path:
+                    not_known = not_known or f"'{entry}' goes through a link"
+                elif not tracked_files(self.root, pattern):
+                    not_known = not_known or f"'{entry}' is not in Git"
+        except HistoryError as exc:
+            return "", str(exc)
+        except (OSError, ValueError):
+            return "", f"the 'affected_by' of {identifier} could not be used"
+        more = len(changed) - 1
+        others = f" and {more} more file{'' if more == 1 else 's'}" if more > 0 else ""
+        return f"{changed[0]}{others} changed" if changed else "", not_known
+
+    def judge_result(self, name: str, index: int, data: dict) -> str:
+        """Apply ADR-023: say whether a result still applies, and keep the reason if not."""
+        key, check, commit = (name, index), data.get("check"), data.get("commit")
+        identifier = check.partition("@")[0] if isinstance(check, str) else ""
+        if key not in self.outdated and self.set_of(identifier) and isinstance(commit, str) and COMMIT.fullmatch(commit):
+            if (commit, identifier) not in self.comparisons:
+                self.comparisons[commit, identifier] = self.compare_files(commit, identifier)
+            changed, unknown = self.comparisons[commit, identifier]
+            if changed:
+                self.outdated[key] = changed
+            elif unknown:
+                self.not_known.setdefault(key, unknown)
+        elif key not in self.outdated:
+            self.not_known.setdefault(key, "what it tested could not be read")
+        if "uncommitted" in data:
+            self.not_known.setdefault(key, "it had uncommitted changes")
+        return "out of date" if key in self.outdated else "not known" if key in self.not_known else "current"
+
+    def explain_outdated(self) -> None:
+        """Name each check that has results but no current one, with the reason from its latest result."""
+        latest: dict[str, tuple[str, str]] = {}
+        current = set()
+        for name in self.sets_with("verification-result"):
+            for index, record in self.readable(name):
+                identifier, check = record.data.get("id"), record.data.get("check")
+                if not isinstance(identifier, str) or identifier in self.corrected or not isinstance(check, str):
+                    continue
+                check, key = check.partition("@")[0], (name, index)
+                home = self.set_of(check)
+                if home is None or self.ids[home][check].data.get("lifecycle") in RETIRED:
+                    continue
+                if key in self.outdated:
+                    text = f"{identifier} is out of date, because {self.outdated[key]}"
+                elif key in self.not_known:
+                    text = f"{identifier} is not known to be current, because {self.not_known[key]}"
+                else:
+                    current.add(check)
+                    continue
+                latest[check] = max(latest.get(check, ("", "")), (str(record.data.get("ran_at")), text), key=lambda item: item[0])
+        self.report.summary += [
+            f"{check} has no current result: {text}" for check, (_, text) in sorted(latest.items()) if check not in current
+        ]
 
     def summarize_results(self, name: str) -> None:
         """Count results by state, once the corrections in every set are known."""
@@ -823,9 +923,9 @@ class Checker:
             if found:
                 parts.append(f"{len(found)} {state}" + (f" ({unclean} with uncommitted changes)" if unclean else ""))
         text = f"{name}: {len(counted)} result{'' if len(counted) == 1 else 's'}: {', '.join(parts) or 'none'}"
-        outdated = sum(index in self.old_results[name] for index, _ in counted)
-        if outdated:
-            text += f"; {outdated} for an earlier version"
+        answers = Counter(self.judge_result(name, index, data) for index, data in counted)
+        if answers:
+            text += "; " + ", ".join(f"{answers[answer]} {answer}" for answer in ANSWERS if answers[answer])
         if len(counted) < len(results):
             text += f"; {len(results) - len(counted)} corrected and not counted"
         self.report.summary.append(text)
@@ -1217,6 +1317,7 @@ class Checker:
                 self.check_approvals(name)
                 self.report.summary.append(f"{name}: {self.check_relationships(name, spec)} relationships")
                 self.check_criteria(name)
+                self.check_affected_by(name)
             if spec.get("schema") == "knowledge-record":
                 self.check_knowledge(name, spec)
             if spec.get("schema") == "verification-result":
@@ -1225,6 +1326,7 @@ class Checker:
                 self.warn(f"sets.{name}", "empty-set", "has no records")
         for name in self.sets_with("verification-result"):
             self.summarize_results(name)
+        self.explain_outdated()
         self.check_loops()
         self.check_superseded()
         self.explain_older_formats()
