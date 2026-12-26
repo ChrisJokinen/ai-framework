@@ -20,7 +20,7 @@ if not os.environ.get("AI_SPEC_CHECK_INSTALLED"):  # CI sets this to test the in
     sys.path.insert(0, str(ROOT / "packages/ai-spec/src"))
 
 from ai_spec_check.__main__ import main  # noqa: E402
-from ai_spec_check.checker import ConfigError, check, load_config  # noqa: E402
+from ai_spec_check.checker import CRITERION_STATUSES, ConfigError, bundled_schema, check, load_config  # noqa: E402
 from ai_spec_check.history import HistoryError  # noqa: E402
 from ai_spec_check.readers import heading_anchors, parse_tables, parse_yaml  # noqa: E402
 
@@ -950,6 +950,165 @@ class CoverageTests(ProjectTestCase):
         self.write({"specs.json": "[{\"id\": \"F-1\"}]"})
         config = {"version": "0.1", "sets": {"specs": {"files": ["specs.json"], "id": {"field": "id", "pattern": "F-1"}}}}
         self.assertEqual(check(self.root, config).coverage, ["No set uses the document-envelope schema, so there are no criteria or rules to report"])
+
+
+class GateTests(ProjectTestCase):
+    """ADR-027: a gate turns the statuses in the coverage report into problems."""
+
+    start, spec, check_record = FreshnessTests.start, CoverageTests.spec, CoverageTests.check_record
+    LINK, CODE = CoverageTests.LINK, CoverageTests.CODE
+    ALL = ("failing", "unsettled", "out of date", "not run", "not independent", "file only", "not linked", "no criterion")
+
+    def setUp(self):
+        super().setUp()
+        self.start()
+
+    def run_gates(self, specs, results=(), names=("merge",), gates=None, **entry):
+        """The report with these gates. 'entry' is the only entry of the gate 'merge', unless 'gates' is given."""
+        self.write({"specs.json": json.dumps(specs), "results.json": json.dumps([
+            {**RESULT, "id": f"T-{n}", "commit": self.tested, "state": "passed", **result} for n, result in enumerate(results, 1)
+        ])})
+        config = copy.deepcopy(ResultTests.CONFIG)
+        config["sets"]["specs"]["id"]["pattern"] = r"[CFR]-\d"
+        config["gates"] = gates or {"merge": [{"in": ["specs"], **entry}]}
+        if not results:
+            del config["sets"]["results"]
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(config)})
+        return check(self.root, config, gates=names)
+
+    def blocked(self, *arguments, **options):
+        report = self.run_gates(*arguments, **options)
+        self.assertEqual({f.code for f in report.errors} - {"gate"}, set())
+        return sorted(f"{f.where.split()[-1]}: {f.message}" for f in report.errors)
+
+    def feature(self, *links, **fields):
+        return self.spec("F-1", *(links or (self.LINK, self.CODE)), **fields)
+
+    def test_a_gate_applies_only_when_asked_for(self):
+        specs, results = [self.feature(), self.check_record()], [{"state": "failed"}]
+        report = self.run_gates(specs, results, names=())
+        self.assertEqual((report.errors, [line for line in report.summary if "gate" in line]), (set(), []))
+        report = self.run_gates(specs, results)
+        self.assertEqual([(f.code, f.message) for f in report.errors], [
+            ("gate", "F-1#AC-1 is failing, which the gate 'merge' blocks: C-1: T-1 failed")])
+        self.assertIn("gate 'merge': 1 criteria judged, 1 blocked", report.summary)
+
+    def test_only_passing_gets_through_unless_statuses_are_listed(self):
+        review = self.check_record()
+        review["payload"] = {**review["payload"], "method": "review"}
+        old = {"uncommitted": "A new test."}
+        for status, feature, checked, results in (
+            ("failing", self.feature(), self.check_record(), [{"state": "failed"}]),
+            ("unsettled", self.feature(), self.check_record(), [{"state": "skipped"}]),
+            ("out of date", self.feature(), self.check_record(), [old]),
+            ("not run", self.feature(), self.check_record(), []),
+            ("not independent", self.feature(), review, [{}]),
+            ("file only", self.feature({**self.LINK, "target": "docs/c.md"}), self.check_record(), []),
+            ("not linked", self.feature(self.CODE), self.check_record(), []),
+            ("no criterion", self.spec("F-1", criteria=()), self.check_record(), []),
+        ):
+            others = [name for name in self.ALL if name != status]
+            with self.subTest(status):
+                self.assertEqual(len(self.blocked([feature, checked], results)), 1)
+                self.assertEqual(len(self.blocked([feature, checked], results, blocks=[status])), 1)
+                self.assertEqual(self.blocked([feature, checked], results, blocks=others), [])
+        self.assertEqual(self.blocked([self.feature(), self.check_record()], [{}]), [])
+
+    def test_the_configuration_knows_every_status(self):
+        """A gate without 'blocks' stops a new status anyway, but a project must also be able to name it."""
+        listed = bundled_schema("ai-spec/checker-config.schema.json")
+        listed = listed["properties"]["gates"]["additionalProperties"]["items"]["properties"]["blocks"]["items"]["enum"]
+        self.assertEqual(listed, [*(name for name in CRITERION_STATUSES if name != "passing"), "no criterion"])
+        self.assertEqual(listed, list(self.ALL))
+
+    def test_the_message_gives_the_reason_if_there_is_one(self):
+        second = {**self.LINK, "target": "C-2"}
+        self.assertEqual(
+            self.blocked([self.feature(self.LINK, second), self.check_record(), self.check_record("C-2")], [{}]),
+            ["F-1: F-1#AC-1 is not run, which the gate 'merge' blocks: C-1: T-1 passed; C-2: no result"])
+        self.assertEqual(self.blocked([self.feature(self.CODE)]), ["F-1: F-1#AC-1 is not linked, which the gate 'merge' blocks"])
+        self.assertEqual(self.blocked([self.spec("F-1", criteria=())]), ["F-1: F-1 has no criterion, which the gate 'merge' blocks"])
+
+    def test_a_rule_is_judged_by_the_criteria_that_cover_it(self):
+        cover = {"type": "constrained_by", "target": "R-1", "criteria": ["AC-1"]}
+        for kind in ("rule", "requirement", "security-requirement"):
+            rules = [self.spec("R-1", kind=kind, criteria=()), self.spec("R-2", kind=kind, criteria=())]
+            only = {"where": {"field": "kind", "values": [kind]}}
+            with self.subTest(kind):
+                self.assertEqual(
+                    self.blocked([self.feature(self.LINK, self.CODE, cover), self.check_record(), *rules], [{"state": "failed"}], **only),
+                    ["R-1: F-1#AC-1 is failing, which the gate 'merge' blocks: C-1: T-1 failed",
+                     "R-2: R-2 has no criterion, which the gate 'merge' blocks"])
+        rule = self.spec("R-1", kind="rule", criteria=())
+        self.assertEqual(self.blocked([rule, self.feature(self.LINK, self.CODE, cover), self.check_record()], [{}]), [],
+                         "a rule may come before the record that covers it")
+        doubtful = {**cover, "confidence": "inferred"}
+        self.assertEqual(
+            self.blocked([self.feature(self.LINK, self.CODE, doubtful), self.check_record(), self.spec("R-1", kind="rule", criteria=())],
+                         [{}], **{"where": {"field": "id", "values": ["R-1"]}}),
+            ["R-1: R-1 has no criterion, which the gate 'merge' blocks"])
+
+    def test_where_limits_the_records(self):
+        specs = [self.feature(lifecycle="draft"), self.spec("F-2", self.CODE, lifecycle="draft", payload={"level": 2}), self.check_record()]
+        where = {"field": "payload.level", "values": ["2"]}
+        self.assertEqual(self.blocked(specs, where=where), ["F-2: F-2#AC-1 is not linked, which the gate 'merge' blocks"])
+        self.assertEqual(len(self.blocked(specs)), 2)
+
+    def test_records_no_longer_in_use_are_left_out(self):
+        for lifecycle in ("deprecated", "withdrawn"):
+            old = self.spec("F-2", lifecycle=lifecycle, lifecycle_reason="Not needed.")
+            with self.subTest(lifecycle):
+                self.assertEqual(self.blocked([self.feature(), old, self.check_record()], [{}]), [])
+
+    def test_the_summary_counts_each_criterion_once(self):
+        """AC-1 is judged for the feature and for the rule it covers."""
+        cover = {"type": "constrained_by", "target": "R-1", "criteria": ["AC-1"]}
+        both = {**self.LINK, "criteria": ["AC-1", "AC-2"]}
+        specs = [self.feature(both, self.CODE, cover, criteria=("AC-1", "AC-2")), self.check_record(), self.spec("R-1", kind="rule", criteria=())]
+        report = self.run_gates(specs, [{"state": "failed"}, {"specifications": ["F-1@1#AC-2"]}])
+        self.assertIn("gate 'merge': 2 criteria judged, 1 blocked", report.summary)
+        self.assertEqual(sorted(f.where for f in report.errors), ["specs.json F-1", "specs.json R-1"])
+
+    def test_a_gate_with_nothing_to_judge_is_an_error(self):
+        for specs, where in (
+            ([self.feature(), self.check_record()], {"field": "lifecycle", "values": ["aproved"]}),
+            ([self.feature(), self.check_record()], {"field": "lifecicle", "values": ["draft"]}),
+            ([self.check_record()], None),
+        ):
+            with self.subTest(where):
+                report = self.run_gates(specs, **({"where": where} if where else {}))
+                self.assertEqual([(f.where, f.code, f.message) for f in report.errors], [
+                    ("gates.merge", "empty-gate", "found nothing to judge in specs, so it cannot be passed")])
+
+    def test_each_entry_must_find_something(self):
+        entries = [{"in": ["specs"]}, {"in": ["specs"], "where": {"field": "kind", "values": ["rule"]}}]
+        report = self.run_gates([self.feature(), self.check_record()], [{}], gates={"merge": entries})
+        self.assertEqual([f.code for f in report.errors], ["empty-gate"])
+
+    def test_several_gates(self):
+        gates = {"merge": [{"in": ["specs"], "blocks": ["failing"]}], "release": [{"in": ["specs"]}]}
+        specs = [self.feature(), self.check_record()]
+        self.assertEqual(self.blocked(specs, gates=gates), [])
+        self.assertEqual(self.blocked(specs, gates=gates, names=("merge", "release")),
+                         ["F-1: F-1#AC-1 is not run, which the gate 'release' blocks: C-1: no result"])
+
+    def test_gates_that_cannot_be_used_are_refused(self):
+        with self.assertRaisesRegex(ConfigError, "no gate 'relase'; there are: merge"):
+            self.run_gates([self.feature()], names=("relase",))
+        for sets in (["nope"], ["results"]):
+            with self.subTest(sets), self.assertRaisesRegex(ConfigError, "gates.merge"):
+                self.run_gates([self.feature()], [{}], names=(), gates={"merge": [{"in": sets}]})
+
+    def test_the_option(self):
+        self.run_gates([self.feature(), self.check_record()], [{"state": "failed"}])
+        run = CommandTests.run_main
+        self.assertEqual(run(self, "--strict")[0], 0)
+        code, output = run(self, "--gate", "merge")
+        self.assertEqual(code, 1, output)
+        self.assertIn("F-1#AC-1 is failing, which the gate 'merge' blocks: C-1: T-1 failed [gate]", output)
+        code, output = run(self, "--gate", "merge", "--gate", "nope")
+        self.assertEqual(code, 2, output)
+        self.assertIn("no gate 'nope'", output)
 
 
 class CodeTests(ProjectTestCase):

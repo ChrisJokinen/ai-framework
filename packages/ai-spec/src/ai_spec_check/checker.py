@@ -64,6 +64,8 @@ STATES = ("passed", "failed", "inconclusive", "errored", "blocked", "skipped")
 ANSWERS = ("current", "out of date", "not known")  # whether a result still applies (ADR-023)
 # ADR-024 and ADR-026, worst first
 CRITERION_STATUSES = ("failing", "unsettled", "out of date", "not run", "not independent", "passing", "file only", "not linked")
+NO_CRITERION = "no criterion"  # what a gate calls a record without any (ADR-027)
+NO_CODE = "no code linked"
 NOT_COUNTED = ("inferred", "uncertain", "unknown")  # the confidence of links that are not coverage
 COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 NO_LOOPS = ("depends_on", "derived_from", "supersedes", "corrects")
@@ -258,6 +260,8 @@ class Checker:
         self.compared: str | None = None  # the commit that --since compares with
         # relationship type -> ID -> the IDs it points to, for the types that may not form a loop
         self.links: dict[str, dict[str, list[str]]] = {kind: {} for kind in NO_LOOPS}
+        # ID of a record in use -> (record ID, criterion) -> the status and what explains it, for the criteria it is judged by
+        self.judged: dict[str, dict[tuple[str, str], tuple[str, list[str]]]] = {}
         self.corrected: set[str] = set()  # IDs of results that a later one corrects, in any set
         # (set, position) -> why a result is out of date, or cannot be compared (ADR-023)
         self.outdated: dict[tuple[str, int], str] = {}
@@ -304,6 +308,11 @@ class Checker:
             declared(item["in"], "paths", item["field"], "code.linked_by")
             if "name" in item:
                 declared(item["in"], "references", item["name"], "code.linked_by")
+        for gate, entries in self.config.get("gates", {}).items():
+            for name in (name for entry in entries for name in entry["in"]):
+                known(name, f"gates.{gate}")
+                if self.sets[name].get("schema") != "document-envelope":
+                    raise ConfigError(f"gates.{gate}: set '{name}' does not use the document-envelope schema, so it has no criteria")
         for item in self.config.get("numbered_sections", []):
             known(item["set"], "numbered_sections")
             declared(item["set"], "paths", item["field"], "numbered_sections")
@@ -1010,7 +1019,7 @@ class Checker:
         everything: list[str] = []
         lines: list[str] = []
         rules: dict[str, list[str]] = {kind: [] for kind in ("rule", "requirement", "security-requirement")}
-        covering: dict[str, dict[tuple[str, str], str]] = {}  # rule ID -> its criteria, with the status of each
+        covering: dict[str, dict[tuple[str, str], tuple[str, list[str]]]] = {}  # rule ID -> its criteria, judged
         not_covering: dict[str, list[str]] = {}
         for name in sets:
             statuses: list[str] = []
@@ -1038,9 +1047,12 @@ class Checker:
                     lines += [f"    {note}"] if note else []
                 if record.data.get("kind") in list(rules):
                     rules[record.data["kind"]].append(own)
-                    covering.setdefault(own, {}).update({(own, criterion): status for criterion, (status, _) in found.items()})
+                    covering.setdefault(own, {}).update({(own, criterion): judged for criterion, judged in found.items()})
+                    self.judged[own] = covering[own]  # criteria of other records may still be added
                     if not found:
                         not_covering.setdefault(own, []).extend(f"{target} (names no criterion)" for target in notes)
+                elif record.data.get("kind") != "check":
+                    self.judged[own] = {(own, criterion): judged for criterion, judged in found.items()}
                 for target, criteria, doubt in links_of(record, "constrained_by", "satisfies"):
                     parsed = REFERENCE.fullmatch(target)
                     if not parsed or parsed["project"]:
@@ -1050,7 +1062,7 @@ class Checker:
                         not_covering.setdefault(parsed["id"], []).append(f"{named} ({doubt or 'names no criterion'})")
                     else:
                         covering.setdefault(parsed["id"], {}).update(
-                            {(own, criterion): found[criterion][0] for criterion in criteria if criterion in found})
+                            {(own, criterion): found[criterion] for criterion in criteria if criterion in found})
             if statuses:
                 self.report.summary.append(f"{name}: {len(statuses)} criteria: {count_statuses(statuses)}")
             everything += statuses
@@ -1063,7 +1075,7 @@ class Checker:
             width = max(map(len, identifiers))
             for identifier in identifiers:
                 count = len(covering[identifier])
-                text = f"{count} criteri{'on' if count == 1 else 'a'}: {count_statuses(covering[identifier].values())}"
+                text = f"{count} criteri{'on' if count == 1 else 'a'}: {count_statuses(status for status, _ in covering[identifier].values())}"
                 self.report.coverage.append(f"  {identifier:{width}}  {text if count else 'no criterion'}")
                 if not_covering.get(identifier):
                     self.report.coverage.append(" " * (width + 4) + f"not counted: {', '.join(not_covering[identifier])}")
@@ -1111,7 +1123,7 @@ class Checker:
             details.append(f"not counted: {', '.join(ignored)}")
         code = [(target, doubt) for target, criteria, doubt in links_of(record, "implemented_by") if criterion in criteria]
         if all(doubt for _, doubt in code):
-            details.append("no code linked")
+            details.append(NO_CODE)
         doubtful = [f"{target} ({doubt})" for target, doubt in code if doubt]
         if doubtful:
             details.append(f"not counted: {', '.join(doubtful)}")
@@ -1438,6 +1450,37 @@ class Checker:
                 self.unused("coverage", condition["field"])
             self.report.summary.append(f"coverage: {needed} {item['every']} checked against {item['in']}")
 
+    def check_gates(self, names: Iterable[str]) -> None:
+        """Apply ADR-027: what a gate blocks is a problem. The statuses are those of the coverage report."""
+        gates = self.config.get("gates", {})
+        for gate in dict.fromkeys(names):
+            if gate not in gates:
+                raise ConfigError(f"no gate '{gate}'; there are: {', '.join(gates) or 'none'}")
+            judged: set[tuple[str, str]] = set()
+            blocked: set[tuple[str, str]] = set()
+            for entry in gates[gate]:
+                condition, empty = entry.get("where"), True
+                for _, record in (item for name in entry["in"] for item in self.readable(name)):
+                    own = record.data.get("id")
+                    if not isinstance(own, str) or own not in self.judged:
+                        continue
+                    if condition:
+                        found = select(record.data, condition["field"].split("."))
+                        if not {str(value) for values in found for value in leaves(values)} & set(condition["values"]):
+                            continue
+                    empty = False
+                    for (source, criterion), (status, details) in (self.judged[own] or {(own, ""): (NO_CRITERION, [])}).items():
+                        judged.add((source, criterion))
+                        if status == "passing" or status not in entry.get("blocks", [status]):
+                            continue
+                        blocked.add((source, criterion))
+                        reason = "; ".join(detail for detail in details if detail != NO_CODE)
+                        subject = f"{source}#{criterion} is {status}" if criterion else f"{own} has {NO_CRITERION}"
+                        self.error(record.where, "gate", f"{subject}, which the gate '{gate}' blocks" + (f": {reason}" if reason else ""))
+                if empty:
+                    self.error(f"gates.{gate}", "empty-gate", f"found nothing to judge in {', '.join(entry['in'])}, so it cannot be passed")
+            self.report.summary.append(f"gate '{gate}': {len(judged)} criteria judged, {len(blocked)} blocked")
+
     def accept_warnings(self) -> None:
         """Move expected warnings aside, but only while exactly the expected number match."""
         for item in self.config.get("accepted_warnings", []):
@@ -1601,7 +1644,7 @@ class Checker:
 
     # --- run ---------------------------------------------------------------
 
-    def run(self, since: str | None = None, config_path: Path | None = None) -> Report:
+    def run(self, since: str | None = None, config_path: Path | None = None, gates: Iterable[str] = ()) -> Report:
         for name, spec in self.sets.items():
             self.records[name] = self.load_set(name, spec)
             if "id" in spec:
@@ -1639,6 +1682,7 @@ class Checker:
         if since is not None:
             self.check_history(since, config_path)
         self.report_code()
+        self.check_gates(gates)
         self.accept_warnings()
         return self.report
 
@@ -1661,9 +1705,11 @@ def load_config(path: Path) -> dict:
     return config
 
 
-def check(root: Path, config: dict, since: str | None = None, config_path: Path | None = None) -> Report:
-    """Check a project. 'since' also compares approved records with an earlier commit."""
+def check(
+    root: Path, config: dict, since: str | None = None, config_path: Path | None = None, gates: Iterable[str] = (),
+) -> Report:
+    """Check a project. 'since' also compares approved records with an earlier commit. 'gates' are the ones to apply."""
     try:
-        return Checker(root, config).run(since, config_path)
+        return Checker(root, config).run(since, config_path, gates)
     except re.error as exc:
         raise ConfigError(f"invalid regular expression {exc.pattern!r}: {exc}") from exc

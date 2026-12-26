@@ -85,6 +85,51 @@
           ]
         }
       }
+    },
+    {
+      "name": "gates",
+      "record": {
+        "version": "0.1",
+        "sets": {
+          "rules": {
+            "files": [
+              "rules.yaml"
+            ]
+          }
+        },
+        "gates": {
+          "merge": [
+            {
+              "in": [
+                "rules"
+              ],
+              "blocks": [
+                "failing",
+                "unsettled",
+                "out of date",
+                "not run",
+                "not independent",
+                "file only",
+                "not linked",
+                "no criterion"
+              ],
+              "where": {
+                "field": "lifecycle",
+                "values": [
+                  "approved"
+                ]
+              }
+            }
+          ],
+          "release-1": [
+            {
+              "in": [
+                "rules"
+              ]
+            }
+          ]
+        }
+      }
     }
   ],
   "invalid": [
@@ -236,6 +281,157 @@
           "linked_by": [
             {
               "in": "rules"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "gates that are empty",
+      "base": "gates",
+      "change": {
+        "gates": {
+          "merge": null,
+          "release-1": null
+        }
+      }
+    },
+    {
+      "name": "gate without entries",
+      "base": "gates",
+      "change": {
+        "gates": {
+          "merge": []
+        }
+      }
+    },
+    {
+      "name": "gate entry without a set",
+      "base": "gates",
+      "change": {
+        "gates": {
+          "merge": [
+            {
+              "blocks": [
+                "failing"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "gate entry with an empty list of sets",
+      "base": "gates",
+      "change": {
+        "gates": {
+          "merge": [
+            {
+              "in": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "gate that blocks an unknown status",
+      "base": "gates",
+      "change": {
+        "gates": {
+          "merge": [
+            {
+              "in": [
+                "rules"
+              ],
+              "blocks": [
+                "failed"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "gate that blocks passing",
+      "base": "gates",
+      "change": {
+        "gates": {
+          "merge": [
+            {
+              "in": [
+                "rules"
+              ],
+              "blocks": [
+                "passing"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "gate that blocks nothing",
+      "base": "gates",
+      "change": {
+        "gates": {
+          "merge": [
+            {
+              "in": [
+                "rules"
+              ],
+              "blocks": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "gate entry with an unknown field",
+      "base": "gates",
+      "change": {
+        "gates": {
+          "merge": [
+            {
+              "in": [
+                "rules"
+              ],
+              "allow": [
+                "failing"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "gate condition without values",
+      "base": "gates",
+      "change": {
+        "gates": {
+          "merge": [
+            {
+              "in": [
+                "rules"
+              ],
+              "where": {
+                "field": "lifecycle"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "gate name with a space",
+      "base": "gates",
+      "change": {
+        "gates": {
+          "merge": null,
+          "my gate": [
+            {
+              "in": [
+                "rules"
+              ]
             }
           ]
         }

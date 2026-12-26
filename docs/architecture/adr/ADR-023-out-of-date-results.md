@@ -71,7 +71,7 @@ The first rule does not apply to a check that is superseded, deprecated, or with
 are compared, using the local Git history. Without Git the answer is "not known", and the rest of the
 checks still run.
 
-Whether an out-of-date result should block a merge belongs to AF-B23.
+A project can block a merge on out-of-date results with a gate ([ADR-027](ADR-027-evidence-gates.md)).
 
 ## What already follows this
 

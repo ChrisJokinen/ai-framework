@@ -21,12 +21,13 @@ ai-spec-check path/to/project --config path/to/checker.yaml
 ai-spec-check --strict              # also fail on warnings; recommended for CI
 ai-spec-check --since origin/main   # also catch edits to approved records and results
 ai-spec-check --report              # also list the status of every criterion and rule
+ai-spec-check --gate merge          # also apply a gate, which blocks criteria by their status
 ```
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | No problems found. Without `--strict`, there may still be warnings. |
-| 1 | Problems found, or unaccepted warnings with `--strict` |
+| 1 | Problems found, including anything a gate blocks, or unaccepted warnings with `--strict` |
 | 2 | The check could not run, for example because the configuration is invalid or `--since` has no history to compare with |
 
 ## Configuration
@@ -275,6 +276,30 @@ Rules: 1 of 2 have no criterion
 - **Passing does not mean that the criterion is met.** That depends on how good the check is.
 
 Records in your own format have no criteria in the report. Use the `coverage` setting for those.
+
+#### Gates
+
+To fail on some of these statuses, name one or more gates, following
+[ADR-027](../../docs/architecture/adr/ADR-027-evidence-gates.md):
+
+```yaml
+gates:
+  merge:
+    - {in: [features], blocks: [failing, unsettled]}
+  release:
+    - {in: [features, rules], where: {field: lifecycle, values: [approved]}}
+```
+
+`ai-spec-check --gate merge` reports each blocked criterion as a problem (`gate`), with or without `--strict`.
+Repeat the option to apply several gates. Without it, no gate applies.
+
+- **Without `blocks`, only `passing` gets through.** With it, only the listed statuses are stopped.
+- **`no criterion`** is the status of a record without any. Checks are left out.
+- **A rule is judged by the criteria that cover it,** as in the report.
+- **`where` limits the records.** An entry that finds nothing to judge is an error (`empty-gate`).
+- **Blocking `out of date`** means that a change to the code cannot be merged until its checks have run again
+  and their results are recorded. That often suits a release better than a merge.
+- **An open gate is not an approval.** It only says that the evidence is there.
 
 #### Independent reviews
 

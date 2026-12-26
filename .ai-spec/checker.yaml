@@ -32,6 +32,11 @@ sets:
     files: [docs/architecture/adr/README.md]
     table: [ID, Decision]
     id: {field: ID, pattern: 'ADR-\d{3}'}
+gates:  # for --gate; CI applies merge, and release is applied before tagging (ADR-027)
+  merge:
+    - {in: [features], blocks: [failing, unsettled]}
+  release:
+    - {in: [features]}
 code:
   files: ["packages/ai-spec/src/**/*.py", "schemas/**/*.json"]
 mentions:
