@@ -57,16 +57,21 @@
 
 - kind: check
   id: CHECK-004
-  version: "1"
+  version: "2"
   title: The formats are vendor-neutral
   status: implemented
   lifecycle: draft
   payload:
     method: review
     procedure: >-
-      Read every file in schemas/. List each field, allowed value, or pattern that names or needs one AI
-      provider, SCM platform, programming language, or hosted database.
+      Read every record schema in schemas/, which leaves out the checker configuration. List each field,
+      allowed value, or pattern that names or needs one AI provider, source-control host, programming
+      language, or hosted database. Git is not a host (RULE-001).
     passes_when: Nothing is listed, apart from the addresses that identify the schemas themselves.
     required_evidence: [What was listed, and where]
     limits: [Does not cover the checker's code or the documentation]
-    affected_by: [schemas/]
+    affected_by:
+      - schemas/ai-spec/document-envelope.schema.json
+      - schemas/ai-spec/verification-result.schema.json
+      - schemas/domain/
+      - schemas/semantic/

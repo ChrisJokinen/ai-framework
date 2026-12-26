@@ -2,19 +2,23 @@
 # projects cite them. Each entry fits schemas/ai-spec/document-envelope.schema.json.
 - kind: rule
   id: RULE-001
-  version: "1"
+  version: "2"
   status: designed
   lifecycle: approved
   approval:
     approved_by: Chris Jokinen
-    approved_at: "2026-12-24"
-    version: "1"
+    approved_at: "2026-12-26"
+    version: "2"
   title: Vendor-neutral specification
   payload:
     severity: critical
     rule: >-
       The `.ai-spec` format must not be coupled to a single AI provider,
-      SCM platform, programming language, or SaaS database model.
+      source-control host, programming language, or SaaS database model.
+    scope: >-
+      The format is the shared schemas for records. It does not include a
+      tool's own settings, such as the `ai-spec-check` configuration. Git is
+      not a host, so records may name Git commits.
 
 - kind: rule
   id: RULE-002
