@@ -1,0 +1,22 @@
+# The first independent review of the schemas. Do not edit this; add a new result instead (ADR-022).
+- id: RESULT-028
+  check: CHECK-004@2
+  specifications: ["FEATURE-001@2#AC-4"]
+  commit: b9ecf3935b91f1c9974448f448eb43a9d107701a
+  state: passed
+  summary: >-
+    Read the four record schemas in full. Listed only the GitHub addresses in their `$id`, which identify the
+    schemas themselves. Two examples in descriptions were not listed: "src/**/*.py" for `affected_by` in the
+    document envelope, and "php" for `environment` in the verification result. Neither limits what a record may
+    hold, but the check does not say whether examples count. If they did, it would fail. The closest call was
+    `commit` in the verification result, which needs a Git commit ID; the check says that Git is not a host.
+  ran_at: "2026-12-26T20:32:00Z"
+  ran_by: Claude Opus 5.6, as a new agent in Claude Code
+  independence:
+    state: independent
+    basis: >-
+      A new agent that wrote none of the schemas. It was given only the check, RULE-001, and the schemas, and was
+      told not to read earlier results, ADRs, or Git history. It is the same model as the agent that wrote the
+      check and much of the schemas, so it may share its blind spots, and that agent's session started it. It
+      also saw five recent commit titles and three short messages from the maintainer, none of which gave an
+      outcome for this check.
