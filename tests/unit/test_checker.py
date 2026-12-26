@@ -411,16 +411,48 @@ class FreshnessTests(ProjectTestCase):
         self.git("commit", "-q", "-m", "change")
         self.assertOutdated("src/a.py changed")  # known, whatever is in the other one
 
+    def test_a_deleted_name_with_brackets_is_not_a_pattern(self):
+        self.start(affected_by=("app/[slug]/page.ts",), files={"app/[slug]/page.ts": "1", "app/s/page.ts": "1"})
+        self.git("rm", "-q", ":(literal)app/[slug]/page.ts")
+        self.commit()
+        self.assertOutdated("app/[slug]/page.ts changed")
+
+    def test_links_among_the_matching_files(self):
+        """A change to what a link points to must not go unnoticed."""
+        self.start(files={"other/x.py": "1"})
+        for link, target in (("src/link.py", "../other/x.py"), ("src/again.py", "link.py"), ("src/folder", "../other")):
+            (self.root / link).symlink_to(target)
+        (self.root / "docs/broken").symlink_to("gone")
+        (self.root / "docs/away").symlink_to("/etc")
+        (self.root / "docs/up").symlink_to("../../..")
+        self.commit()
+        self.tested = self.git("rev-parse", "HEAD")
+        for entries, link in (
+            (("src",), "src/folder"), (("src/*.py",), "src/link.py"), (("src/again.py",), "src/again.py"),
+            (("docs/brok*",), "docs/broken"), (("docs/awa*",), "docs/away"), (("docs/u*",), "docs/up"),
+        ):
+            with self.subTest(entries):
+                self.affected_by = entries
+                self.assertUnknown(f"'{link}' is a link to something that is not listed")
+        self.affected_by = ("src", "other")  # everything the links lead to is compared as well
+        self.assertCurrent()
+        self.write({"other/x.py": "2"})
+        self.commit()
+        self.assertOutdated("other/x.py changed")
+
     def test_linked_folders(self):
         """Git compares a link, not what it points to."""
         self.start()
         (self.root / "link").symlink_to("src")
         self.commit()
         self.tested = self.git("rev-parse", "HEAD")
-        for entry in ("link", "link/a.py", "link/*.py"):
+        for entry, reason in (
+            ("link", "'link' is a link to something that is not listed"),
+            ("link/a.py", "'link/a.py' is not in Git"), ("link/*.py", "'link/*.py' is not in Git"),
+        ):
             with self.subTest(entry):
                 self.affected_by = (entry,)
-                self.assertUnknown(f"'{entry}' goes through a link" if entry != "link/*.py" else "'link/*.py' is not in Git")
+                self.assertUnknown(reason)
 
     def test_newer_versions(self):
         self.start()
@@ -454,6 +486,21 @@ class FreshnessTests(ProjectTestCase):
         self.assertIn("results: 1 result: 1 passed; 1 not known", report.summary)
         report = self.report({"specifications": ["F-9@1"]})
         self.assertIn("results: 1 result: 1 passed; 1 not known", report.summary)
+
+    def test_specifications_that_were_not_checked(self):
+        self.start()
+        unknown = "results: 1 result: 1 passed; 1 not known"
+        for changes in ({"feature": {"schema_version": "9.0"}}, {"check_record": {"schema_version": "9.0"}}):
+            with self.subTest(changes):
+                self.assertIn(unknown, self.report({}, **changes).summary)
+        self.assertIn(unknown, self.report({"specifications": ["F-1@1#AC-9"]}).summary)
+        own = {"files": ["own.json"], "id": {"field": "id", "pattern": r"W-\d"}}
+        config = {**self.CONFIG, "sets": {**self.CONFIG["sets"], "own": own}}
+        self.write({"own.json": json.dumps([{"id": "W-1", "version": "1"}])})
+        self.report({"specifications": ["W-1@1#AC-9"]})
+        self.assertIn(unknown, check(self.root, config).summary)
+        self.report({"specifications": ["W-1@1"]})
+        self.assertIn("results: 1 result: 1 passed; 1 current", check(self.root, config).summary)
 
     def test_a_commit_must_be_a_commit(self):
         self.start()
@@ -505,6 +552,18 @@ class FreshnessTests(ProjectTestCase):
                 "results: 2 results: 2 passed; 2 out of date",
                 "C-1 has no current result: T-2 is out of date, because src/deep/b.py changed",
             ])
+
+    def test_the_latest_result_in_different_time_zones(self):
+        self.start()
+        for early, late in (
+            ("2026-12-25T10:00:00+02:00", "2026-12-25T09:00:00Z"), ("2026-12-25T23:30:00-05:00", "2026-12-26T05:00:00Z"),
+            ("2026-12-25T09:00:00Z", "2026-12-25T09:00:00.5Z"), ("2026-12-25", "2026-12-25T00:30:00Z"),
+            ("2026-12-24T23:30:00-05:00", "2026-12-26"),
+        ):
+            gone = [{"commit": "1" * 40, "ran_at": early}, {"id": "T-2", "commit": "2" * 40, "ran_at": late}]
+            for results in (gone, gone[::-1]):
+                with self.subTest([result["ran_at"] for result in results]):
+                    self.assertIn("because commit 2222222", self.lines(*results)[1])
 
     def test_corrected_results_do_not_count(self):
         self.start()

@@ -33,7 +33,7 @@ We compared three ways to tell, using past merges:
    | --- | --- |
    | Out of date | The check, or a specification the result names, now has another version |
    | Out of date | A file the check lists in `affected_by` differs between the tested commit and the current one |
-   | Not known | None of the above, but something could not be compared: the check has no `affected_by`, a listed file is not in Git or is reached through a link, the tested commit is not available locally, the result has `uncommitted` changes, or it names a record that was not checked |
+   | Not known | None of the above, but something could not be compared: the check has no `affected_by`, a listed file is not in Git, or is a link to a file that is not listed, the tested commit is not available locally, the result has `uncommitted` changes, or it names a record or criterion that was not checked |
    | Current | Everything was compared, and nothing differs |
 
 2. **A check lists the files that affect it, in a new optional field, `affected_by`:**

@@ -31,7 +31,7 @@ def git(root: Path, *arguments: str, data: bytes | None = None) -> bytes:
     return done.stdout
 
 
-def found(root: Path, *arguments: str) -> bool:
+def succeeds(root: Path, *arguments: str) -> bool:
     try:
         git(root, *arguments)
     except HistoryError:
@@ -43,16 +43,17 @@ def names(output: bytes) -> list[str]:
     return [os.fsdecode(name) for name in output.split(b"\0") if name]
 
 
-def tracked_files(root: Path, pattern: str) -> list[str]:
-    """The files under 'root' that Git tracks and that match a Git path pattern."""
-    return names(git(root, "ls-files", "-z", "--", pattern))
+def tracked_files(root: Path, pattern: str) -> dict[str, bool]:
+    """The files under 'root' that Git tracks and that match a Git path pattern, and whether each is a link."""
+    found = (entry.partition("\t") for entry in names(git(root, "ls-files", "-s", "-z", "--", pattern)))
+    return {name: details.startswith(LINK.decode()) for details, _, name in found}
 
 
 def changed_files(root: Path, commit: str, patterns: list[str]) -> list[str]:
     """The matching files under 'root' whose content differs between a commit and the current one."""
-    if not found(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"):
+    if not succeeds(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"):
         raise HistoryError("there is no local Git history")
-    if not found(root, "cat-file", "-e", f"{commit}^{{commit}}"):
+    if not succeeds(root, "cat-file", "-e", f"{commit}^{{commit}}"):
         raise HistoryError(f"commit {commit[:7]} is not in the local Git history")
     options = ("-r", "-z", "--name-only", "--relative")
     return names(git(root, "diff-tree", *options, commit, "HEAD", "--", *patterns))

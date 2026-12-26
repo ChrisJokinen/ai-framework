@@ -7,7 +7,7 @@ import re
 import tempfile
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 from urllib.parse import unquote
@@ -86,6 +86,19 @@ def _is_date_time(value: object) -> bool:
         return bool(match and datetime.fromisoformat(f"{match[1]}T{match[2]}"))
     except ValueError:
         return False
+
+
+def instant(value: object) -> tuple[str, float]:
+    """Put valid dates and timestamps in order. A date alone counts as the start of that day in UTC."""
+    if not isinstance(value, str) or not (_is_date_time(value) or re.fullmatch(r"\d{4}-\d\d-\d\d", value)):
+        return "", 0.0
+    seconds, fraction, zone = re.fullmatch(r"([^.Zz+]{10}(?:[Tt][\d:]{8})?)(\.\d+)?(.*)", value).groups()
+    offset = "+00:00" if zone in ("", "Z", "z") else zone
+    try:
+        moment = datetime.fromisoformat(f"{seconds.upper() if len(seconds) > 10 else f'{seconds}T00:00:00'}{offset}")
+        return moment.astimezone(timezone.utc).isoformat(), float(fraction or 0)
+    except (ValueError, OverflowError):  # such as a date that does not exist
+        return "", 0.0
 
 
 class ConfigError(Exception):
@@ -793,17 +806,22 @@ class Checker:
             return None
         found = self.ids[home][parsed["id"]]
         version = found.data.get("version")
-        if version is None:
+        if not found.readable:
+            not_known[name, index] = f"{parsed['id']} was not checked"
+        elif version is None:
             not_known[name, index] = f"{parsed['id']} has no version"
             self.check_version(record.where, parsed["id"], parsed["version"])
         elif str(version) != parsed["version"][1:]:
             self.outdated[name, index] = f"{parsed['id']} is now version {version}"
         elif parsed["criterion"] and self.sets[home].get("schema") not in SCHEMAS:
+            not_known[name, index] = f"the criterion in {parsed['id']} was not checked"
             self.warn(
                 f"sets.{name}", "unchecked",
                 f"'{field_name}' names criteria of records in {home}, which has its own format, so they were not checked",
             )
         elif parsed["criterion"]:
+            if parsed["criterion"] not in criteria_of(found):
+                not_known[name, index] = f"{parsed['id']} has no criterion {parsed['criterion']}"
             self.check_criterion(record.where, parsed["id"], parsed["criterion"])
         return parsed["id"]
 
@@ -852,12 +870,15 @@ class Checker:
                 exists = (self.root / path).exists()  # then it is a name, even if it has characters such as '['
                 patterns.append(f":({'literal' if exists else 'glob'}){path}")
             changed = changed_files(self.root, commit, patterns)
+            files: dict[str, bool] = {}
             for entry, pattern in zip(entries, patterns):
-                path = self.root / os.path.normpath(entry)
-                if path.exists() and path.resolve() != path:
-                    not_known = not_known or f"'{entry}' goes through a link"
-                elif not tracked_files(self.root, pattern):
+                matching = tracked_files(self.root, pattern)
+                files.update(matching)
+                if not matching:
                     not_known = not_known or f"'{entry}' is not in Git"
+            for name in sorted(name for name, is_link in files.items() if is_link):
+                if not self.leads_to(name, files):
+                    not_known = not_known or f"'{name}' is a link to something that is not listed"
         except HistoryError as exc:
             return "", str(exc)
         except (OSError, ValueError):
@@ -865,6 +886,17 @@ class Checker:
         more = len(changed) - 1
         others = f" and {more} more file{'' if more == 1 else 's'}" if more > 0 else ""
         return f"{changed[0]}{others} changed" if changed else "", not_known
+
+    def leads_to(self, link: str, files: dict[str, bool]) -> bool:
+        """Say whether everything a link points to is among these files. If that is a link too, it has its own turn."""
+        try:
+            target = os.path.normpath(os.path.join(os.path.dirname(link), os.readlink(self.root / link)))
+        except OSError:  # changed since the last commit
+            return False
+        if os.path.isabs(target) or target.split(os.sep)[0] == "..":
+            return False
+        targets = tracked_files(self.root, f":(literal){target}")
+        return bool(targets) and targets.keys() <= files.keys()
 
     def judge_result(self, name: str, index: int, data: dict) -> str:
         """Apply ADR-023: say whether a result still applies, and keep the reason if not."""
@@ -886,7 +918,7 @@ class Checker:
 
     def explain_outdated(self) -> None:
         """Name each check that has results but no current one, with the reason from its latest result."""
-        latest: dict[str, tuple[str, str]] = {}
+        latest: dict[str, tuple[tuple[str, float], str]] = {}
         current = set()
         for name in self.sets_with("verification-result"):
             for index, record in self.readable(name):
@@ -904,7 +936,7 @@ class Checker:
                 else:
                     current.add(check)
                     continue
-                latest[check] = max(latest.get(check, ("", "")), (str(record.data.get("ran_at")), text), key=lambda item: item[0])
+                latest[check] = max(latest.get(check, (("", -1.0), "")), (instant(record.data.get("ran_at")), text), key=lambda item: item[0])
         self.report.summary += [
             f"{check} has no current result: {text}" for check, (_, text) in sorted(latest.items()) if check not in current
         ]
