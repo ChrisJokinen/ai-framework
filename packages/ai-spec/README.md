@@ -59,6 +59,7 @@ links: {files: ["docs/**/*.md"]}
 | `sets.*.fields` | Fields are present and use the allowed values |
 | `sets.*.schema` | Records fit a framework schema or your own. With `document-envelope`, [relationships](#relationships) are checked too, with `knowledge-record`, [evidence](#evidence), and with `verification-result`, [results](#results) |
 | `coverage` | Every record of one set is referenced by another. `where` limits it to some records; `with` also requires a value in a second field |
+| `code` | Nothing by itself. It says which files are code, so that the [report](#code-that-no-record-names) can list those that no record names |
 | `registered_files` | Every file in a folder is listed in a register |
 | `numbered_sections` | Citations such as `E023 §9` match a numbered heading |
 | `numbered_sections.marker` | Every use of a symbol such as `§` is a complete citation, so shorthand like `E010 §6, §99` is reported |
@@ -272,7 +273,37 @@ Rules: 1 of 2 have no criterion
 - **"No code linked"** means that no `implemented_by` link that counts names the criterion.
 - **Passing does not mean that the criterion is met.** That depends on how good the check is.
 
-Records in your own format are not in the report. Use the `coverage` setting for those.
+Records in your own format have no criteria in the report. Use the `coverage` setting for those.
+
+#### Code that no record names
+
+To see which files no feature or rule mentions, say which files are code, following
+[ADR-025](../../docs/architecture/adr/ADR-025-changed-code.md):
+
+```yaml
+code:
+  files: ["src/**/*.py", "schemas/**/*.json"]
+  exclude: ["src/generated/**/*"]
+  linked_by: [{in: traceability, field: code, name: feature}]   # only for records in your own format
+```
+
+`ai-spec-check --report` then lists the files that are not linked. With `--since`, it lists only those that
+changed since your branch split off, and then the records whose code changed:
+
+```text
+Changed code: 1 of 4 files not linked
+  src/export/legacy.py
+  FEATURE-001  3 changed files
+```
+
+- **A link counts** if it names the file or a folder that contains it. In `document-envelope` records these are
+  `implemented_by` and `verified_by` links. In others, they are the `paths` fields listed in `linked_by`. If a record has no ID,
+  `name` gives a `references` field to call it by.
+- **It only reports,** and does not change the exit code. To make an unlisted file a problem, use
+  `registered_files`.
+- **A new file in a linked folder is not listed,** because the link covers it.
+- **Only committed changes count as changed.** A deleted file is left out.
+- **Version 0.4.0 and older do not know this setting** and stop with exit code 2.
 
 ### Record versions and other projects
 

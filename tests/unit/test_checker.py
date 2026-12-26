@@ -21,6 +21,7 @@ if not os.environ.get("AI_SPEC_CHECK_INSTALLED"):  # CI sets this to test the in
 
 from ai_spec_check.__main__ import main  # noqa: E402
 from ai_spec_check.checker import ConfigError, check, load_config  # noqa: E402
+from ai_spec_check.history import HistoryError  # noqa: E402
 from ai_spec_check.readers import heading_anchors, parse_tables, parse_yaml  # noqa: E402
 
 CASES = json.loads((ROOT / "tests/fixtures/checker.cases.json").read_text(encoding="utf-8"))
@@ -862,7 +863,172 @@ class CoverageTests(ProjectTestCase):
     def test_a_project_with_its_own_format_is_told_why_there_is_no_report(self):
         self.write({"specs.json": "[{\"id\": \"F-1\"}]"})
         config = {"version": "0.1", "sets": {"specs": {"files": ["specs.json"], "id": {"field": "id", "pattern": "F-1"}}}}
-        self.assertEqual(check(self.root, config).coverage, ["No set uses the document-envelope schema, so there is nothing to report"])
+        self.assertEqual(check(self.root, config).coverage, ["No set uses the document-envelope schema, so there are no criteria or rules to report"])
+
+
+class CodeTests(ProjectTestCase):
+    """ADR-025: which files of code no record mentions."""
+
+    def feature(self, *targets, identifier="F-1", kind="implemented_by", confidence=None, **fields):
+        extra = {"confidence": confidence} if confidence else {}
+        return {"kind": "feature", "id": identifier, "status": "implemented", "title": "t", "payload": {},
+                "relationships": [{"type": kind, "target": target, **extra} for target in targets], **fields}
+
+    def start(self, *records, code=None, more=None, folder="."):
+        """Commit three files of code and these records on main, then switch to a branch."""
+        self.folder = self.root / folder
+        self.records = {"files": ["specs.json"], "id": {"field": "id", "pattern": r"F-\d"}, "schema": "document-envelope"}
+        self.settings = {"version": "0.1", "sets": {"specs": self.records, **(more or {})}, "code": code or {"files": ["src/**/*.py"]}}
+        self.save({"src/a.py": "1", "src/deep/b.py": "1", "src/deep/c.py": "1", "docs/d.md": "1", "specs.json": json.dumps(records)})
+        self.git("init", "-q", "-b", "main")
+        self.commit()
+        self.git("switch", "-q", "-c", "work")
+
+    def save(self, files):
+        self.write({f"{self.folder.relative_to(self.root).as_posix()}/{name}": text for name, text in files.items()})
+
+    def lines(self, since=None, problems=()):
+        """The part of the report about code; its counts must be in the summary as well."""
+        report = check(self.folder, self.settings, since)
+        self.assertEqual(sorted(f.code for f in report.errors | report.warnings), sorted(problems))
+        self.summary = [line for line in report.summary if line.startswith("code: ")]
+        start = next((n for n, line in enumerate(report.coverage) if re.match("Code|Changed code", line)), None)
+        return [] if start is None else report.coverage[start:]
+
+    def test_files_that_no_record_names(self):
+        self.start(self.feature("src/a.py"))
+        self.assertEqual(self.lines(), ["Code: 2 of 3 files not linked", "  src/deep/b.py", "  src/deep/c.py"])
+        self.assertEqual(self.summary, ["code: 3 files, 2 not linked"])
+
+    def test_without_the_setting_nothing_is_reported(self):
+        self.start(self.feature())
+        del self.settings["code"]
+        self.assertEqual((self.lines(), self.summary), ([], []))
+        self.assertEqual((self.lines("main"), self.summary), ([], []))
+
+    def test_links_that_count(self):
+        self.start()
+        for targets, options, missing in (
+            (["src"], {}, 3),  # not a path: it has no slash
+            (["src/"], {}, 0), (["./src"], {}, 0), (["src/deep"], {}, 1), (["src/dee"], {}, 3), (["src/deep/b.py"], {}, 2),
+            (["src/deep"], {"kind": "verified_by"}, 1), (["src/deep"], {"kind": "supported_by"}, 3),
+            (["src/a.py", "src/deep"], {}, 0), (["https://example.com/src"], {}, 3), (["src/a.py#L1"], {}, 2),
+            (["src/a.py"], {"lifecycle": "withdrawn", "lifecycle_reason": "x"}, 3),
+        ):
+            with self.subTest(targets=targets, **options):
+                self.save({"specs.json": json.dumps([self.feature(*targets, **options)])})
+                report = check(self.folder, self.settings)
+                self.assertIn(f"code: 3 files, {missing} not linked", report.summary)
+
+    def test_uncertain_links_are_shown_but_not_counted(self):
+        self.start(self.feature("src/deep/b.py", confidence="inferred"), self.feature("src/deep", identifier="F-2", confidence="unknown"),
+                   self.feature("src/a.py", identifier="F-3", confidence="uncertain"), self.feature("src/a.py", identifier="F-4"))
+        self.assertEqual(self.lines(), [
+            "Code: 2 of 3 files not linked", "  src/deep/b.py  not counted: F-1 (inferred), F-2 (unknown)",
+            "  src/deep/c.py  not counted: F-2 (unknown)",
+        ])
+        both = self.feature("src/deep/b.py")
+        both["relationships"].append({"type": "implemented_by", "target": "src/deep", "confidence": "inferred"})
+        self.save({"specs.json": json.dumps([both, self.feature("src/a.py", identifier="F-2", confidence="inferred")]), "src/a.py": "2", "src/deep/b.py": "2"})
+        self.assertEqual(self.lines(), [
+            "Code: 2 of 3 files not linked", "  src/a.py  not counted: F-2 (inferred)", "  src/deep/c.py  not counted: F-1 (inferred)",
+        ])
+        self.commit()
+        self.assertEqual(self.lines("main"),
+                         ["Changed code: 1 of 2 files not linked", "  src/a.py  not counted: F-2 (inferred)", "  F-1  1 changed file"])
+
+    def test_a_link_without_a_file_name_covers_nothing(self):
+        self.start(self.feature("#src/a"))
+        self.assertIn("code: 3 files, 3 not linked", check(self.folder, self.settings).summary)
+
+    def test_it_fails_to_run_when_the_changes_cannot_be_listed(self):
+        self.start(self.feature())
+        with mock.patch("ai_spec_check.checker.changed_files", side_effect=HistoryError("gone")):
+            with self.assertRaisesRegex(ConfigError, "cannot list the changed files: gone"):
+                check(self.folder, self.settings, "main")
+
+    def test_only_changed_files_are_listed(self):
+        self.start(self.feature("src/a.py"), self.feature("src/a.py", "src/deep/c.py", identifier="F-2"), self.feature("docs/d.md", identifier="F-3"))
+        self.assertEqual(self.lines("main"), ["Changed code: none"])
+        self.assertEqual(self.summary, ["code: 3 files, 1 not linked", "code: 0 files changed, 0 not linked"])
+        self.save({"src/a.py": "2", "src/new.py": "1", "src/deep/c.py": "2", "docs/d.md": "2"})
+        self.assertEqual(self.lines("main"), ["Changed code: none"])  # not committed yet
+        self.commit()
+        self.assertEqual(self.lines("main"), [
+            "Changed code: 1 of 3 files not linked", "  src/new.py", "  F-1  1 changed file", "  F-2  2 changed files",
+        ])
+        self.assertEqual(self.summary, ["code: 4 files, 2 not linked", "code: 3 files changed, 1 not linked"])
+
+    def test_changes_on_main_are_not_part_of_the_branch(self):
+        self.start(self.feature())
+        self.git("switch", "-q", "main")
+        self.save({"src/a.py": "2"})
+        self.commit()
+        self.git("switch", "-q", "work")
+        self.assertEqual(self.lines("main"), ["Changed code: none"])
+
+    def test_renamed_and_deleted_files(self):
+        self.start(self.feature())
+        self.git("mv", "src/a.py", "src/z.py")
+        self.git("rm", "-q", "src/deep/b.py")
+        self.commit()
+        self.assertEqual(self.lines("main"), ["Changed code: 1 of 1 files not linked", "  src/z.py"])
+
+    def test_excluded_files_are_left_out(self):
+        self.start(self.feature(), code={"files": ["src/**/*.py"], "exclude": ["src/deep/*"]})
+        self.save({"src/a.py": "2", "src/deep/b.py": "2"})
+        self.commit()
+        self.assertEqual(self.lines("main"), ["Changed code: 1 of 1 files not linked", "  src/a.py"])
+
+    def test_a_pattern_that_matches_nothing_is_a_problem(self):
+        self.start(self.feature(), code={"files": ["scr/**/*.py"]})
+        self.assertEqual(self.lines(problems=["no-files"]), ["Code: 0 of 0 files not linked"])
+
+    def test_a_project_in_a_folder_of_the_repository(self):
+        self.start(self.feature("src/deep"), folder="app")
+        self.save({"src/a.py": "2", "src/deep/b.py": "2"})
+        self.write({"src/other.py": "1"})
+        self.commit()
+        self.assertEqual(self.lines("main"), ["Changed code: 1 of 2 files not linked", "  src/a.py", "  F-1  1 changed file"])
+
+    def test_records_in_another_format(self):
+        rows = {"files": ["matrix.json"], "paths": [{"field": "code"}, {"field": "tests"}]}
+        named = {"files": ["own.json"], "id": {"field": "id", "pattern": r"M-\d"}, "paths": [{"field": "code"}]}
+        self.start(code={"files": ["src/**/*.py"], "linked_by": [{"in": "rows", "field": "code"}, {"in": "named", "field": "code"}]},
+                   more={"rows": rows, "named": named})
+        del self.settings["sets"]["specs"]
+        self.save({
+            "matrix.json": json.dumps([{"code": ["src/deep/"], "tests": ["src/a.py"]}, {"code": ["src/deep/b.py#x"], "tests": ["src/a.py"]}]),
+            "own.json": json.dumps([{"id": "M-1", "code": ["src/deep/b.py"]}]), "src/a.py": "2", "src/deep/b.py": "2",
+        })
+        self.commit()
+        self.assertEqual(self.lines("main", ["unchecked"]), [
+            "Changed code: 1 of 2 files not linked", "  src/a.py",
+            "  M-1  1 changed file", "  matrix.json [0]  1 changed file", "  matrix.json [1]  1 changed file",
+        ])
+
+    def test_a_field_can_name_records_without_an_id(self):
+        rows = {"files": ["matrix.json"], "paths": [{"field": "code"}], "references": [{"field": "feature", "to": ["specs"]}]}
+        self.start(self.feature(), self.feature(identifier="F-2"), more={"rows": rows},
+                   code={"files": ["src/**/*.py"], "linked_by": [{"in": "rows", "field": "code", "name": "feature"}]})
+        self.save({"src/a.py": "2", "src/deep/b.py": "2", "matrix.json": json.dumps([
+            {"feature": "F-1", "code": ["src/a.py"]}, {"feature": "F-1", "code": ["src/a.py", "src/deep"]},
+            {"feature": ["F-2", "F-1"], "code": ["src/deep/b.py"]}, {"code": ["src/deep/b.py"]},
+        ])})
+        self.commit()
+        self.assertEqual(self.lines("main"), [
+            "Changed code: 0 of 2 files not linked", "  F-1  2 changed files", "  F-2  1 changed file", "  matrix.json [3]  1 changed file",
+        ])
+
+    def test_it_never_changes_the_exit_code(self):
+        self.start(self.feature())
+        self.save({"src/a.py": "2", ".ai-spec/checker.yaml": yaml.safe_dump(self.settings)})
+        self.commit()
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main([str(self.folder), "--strict", "--report", "--since", "main"])
+        self.assertEqual(code, 0)
+        self.assertIn("\n  Changed code: 1 of 1 files not linked\n    src/a.py\n", output.getvalue())
 
 
 class ConfigTests(ProjectTestCase):
@@ -873,8 +1039,13 @@ class ConfigTests(ProjectTestCase):
         def bad_group(c): c["numbered_sections"][0]["heading"] = "## "
         def missing_schema(c): c["sets"]["features"]["schema"] = "gone.json"
         def remote_ref(c): c["sets"]["features"]["schema"] = "remote.json"
+        def unknown_code_set(c): c["code"] = {"files": ["**/*"], "linked_by": [{"in": "nope", "field": "code"}]}
+        def undeclared_code_field(c): c["code"] = {"files": ["**/*"], "linked_by": [{"in": "features", "field": "nope"}]}
+        def undeclared_code_name(c):
+            c["sets"]["features"]["paths"] = [{"field": "code", "optional": True}]
+            c["code"] = {"files": ["**/*"], "linked_by": [{"in": "features", "field": "code", "name": "nope"}]}
 
-        for change in (unknown_set, undeclared_field, bad_regex, bad_group, missing_schema, remote_ref):
+        for change in (unknown_set, undeclared_field, bad_regex, bad_group, missing_schema, remote_ref, unknown_code_set, undeclared_code_field, undeclared_code_name):
             with self.subTest(change.__name__), tempfile.TemporaryDirectory() as folder:
                 self.root = Path(folder)
                 self.write({**CASES["files"], "remote.json": '{"$ref": "https://example.com/x.json"}'})

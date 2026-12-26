@@ -57,6 +57,34 @@
           }
         ]
       }
+    },
+    {
+      "name": "code",
+      "record": {
+        "version": "0.1",
+        "sets": {
+          "rules": {
+            "files": [
+              "rules.yaml"
+            ]
+          }
+        },
+        "code": {
+          "files": [
+            "src/**/*.py"
+          ],
+          "exclude": [
+            "src/gen/*"
+          ],
+          "linked_by": [
+            {
+              "in": "rules",
+              "field": "code",
+              "name": "feature"
+            }
+          ]
+        }
+      }
     }
   ],
   "invalid": [
@@ -168,6 +196,48 @@
               }
             }
           }
+        }
+      }
+    },
+    {
+      "name": "code without files",
+      "base": "code",
+      "change": {
+        "code": {
+          "files": null
+        }
+      }
+    },
+    {
+      "name": "code outside the project",
+      "base": "code",
+      "change": {
+        "code": {
+          "files": [
+            "../src/*"
+          ]
+        }
+      }
+    },
+    {
+      "name": "misspelled code option",
+      "base": "code",
+      "change": {
+        "code": {
+          "linkedby": []
+        }
+      }
+    },
+    {
+      "name": "code link without a field",
+      "base": "code",
+      "change": {
+        "code": {
+          "linked_by": [
+            {
+              "in": "rules"
+            }
+          ]
         }
       }
     }

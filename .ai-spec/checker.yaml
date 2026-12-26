@@ -30,6 +30,8 @@ sets:
     files: [docs/architecture/adr/README.md]
     table: [ID, Decision]
     id: {field: ID, pattern: 'ADR-\d{3}'}
+code:
+  files: ["packages/ai-spec/src/**/*.py", "schemas/**/*.json"]
 mentions:
   - files: [README.md, "docs/**/*.md", ".ai-spec/**/*.md", "schemas/**/*.json"]
     sets: [rules, backlog, decisions]

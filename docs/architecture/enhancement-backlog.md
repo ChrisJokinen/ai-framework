@@ -61,7 +61,7 @@ Make the records useful for verification and traceability.
 | AF-B04 | Establish canonical file persistence and derived indexes | Not started | AF-B01, AF-B02, AF-B03 |
 | AF-B08 | Define migration and compatibility behavior | Not started | AF-B05, AF-B06, AF-B07 |
 | AF-B15 | Define requirement-to-component and requirement-to-test links | Partly done | AF-B02, AF-B06, AF-B07 |
-| AF-B16 | Define coverage queries and reports | Partly done | AF-B09, AF-B10, AF-B15 |
+| AF-B16 | Define coverage queries and reports | Done | AF-B09, AF-B10, AF-B15 |
 | AF-B21 | Validate additive compatibility mapping | Partly done | AF-B08, AF-B15, AF-B16 |
 | AF-B23 | Define evidence gates | Not started | AF-B09, AF-B11 |
 | AF-B25 | Define expiring external facts | Not started | AF-B03, AF-B11 |
@@ -330,12 +330,11 @@ changes.
 
 ### AF-B16: Define coverage queries and reports
 
-**Done so far:** the checker reports records that another set must reference but does not.
+**Done:** the checker reports records that another set must reference but does not.
 `ai-spec-check --report` shows which criteria have code and a current pass, and which rules have no
-criterion, as set out in [ADR-024](adr/ADR-024-coverage-report.md).
-
-**Remaining:** reports of changed code that no feature mentions. A project must first be able to say which
-files are code, which changes the configuration format.
+criterion, as set out in [ADR-024](adr/ADR-024-coverage-report.md). It also lists code that no record
+names, and with `--since` the records whose code changed, as set out in
+[ADR-025](adr/ADR-025-changed-code.md).
 
 Define query semantics for implemented, tested, verified, untested, unverified,
 and affected requirements.

@@ -236,6 +236,8 @@ class Checker:
         # (set, field) -> ID -> positions of the records that name it
         self.referenced: dict[tuple[str, str], dict[str, set[int]]] = {}
         self.cited_files: dict[tuple[str, str], set[Path]] = {}
+        self.cited_by: dict[tuple[str, str], list[tuple[Record, Path]]] = {}  # the same files, each with the record naming it
+        self.compared: str | None = None  # the commit that --since compares with
         # relationship type -> ID -> the IDs it points to, for the types that may not form a loop
         self.links: dict[str, dict[str, list[str]]] = {kind: {} for kind in NO_LOOPS}
         self.corrected: set[str] = set()  # IDs of results that a later one corrects, in any set
@@ -280,6 +282,10 @@ class Checker:
                 declared(item["in"], "references", name, "coverage")
         for item in self.config.get("registered_files", []):
             declared(item["in"], "paths", item["field"], "registered_files")
+        for item in self.config.get("code", {}).get("linked_by", []):
+            declared(item["in"], "paths", item["field"], "code.linked_by")
+            if "name" in item:
+                declared(item["in"], "references", item["name"], "code.linked_by")
         for item in self.config.get("numbered_sections", []):
             known(item["set"], "numbered_sections")
             declared(item["set"], "paths", item["field"], "numbered_sections")
@@ -981,7 +987,7 @@ class Checker:
         """Apply ADR-024: give each criterion a status, and say which rules have none. Nothing here is a problem."""
         sets = self.sets_with("document-envelope")
         if not sets:
-            self.report.coverage = ["No set uses the document-envelope schema, so there is nothing to report"]
+            self.report.coverage = ["No set uses the document-envelope schema, so there are no criteria or rules to report"]
             return
         results = self.results_by_record()
         everything: list[str] = []
@@ -1125,6 +1131,61 @@ class Checker:
             text += f"; {failed[-1]['id']}{f' and {len(failed) - 1} more' if len(failed) > 1 else ''} failed earlier"
         return "passing" if state == "passed" else "unsettled", text
 
+    def report_code(self) -> None:
+        """Apply ADR-025: list the files of code that no record in use names. Only a pattern without files is a problem."""
+        if "code" not in self.config:
+            return
+        links: dict[Path, list[tuple[str, str | None]]] = {}
+        for label, target, doubt in self.code_links():
+            links.setdefault(target, []).append((label, doubt))
+
+        def naming(path: Path) -> dict[str, str | None]:
+            """The records that name a file or a folder above it, each with the reason if it does not count."""
+            found: dict[str, str | None] = {}
+            for label, doubt in (link for target in (path, *path.parents) for link in links.get(target, [])):
+                found[label] = doubt and found.get(label, doubt)
+            return found
+
+        files = {path: naming(path) for path in self.files(self.config["code"], "code")}
+        unlinked = [path for path, records in files.items() if all(records.values())]
+        self.report.summary.append(f"code: {len(files)} files, {len(unlinked)} not linked")
+        title, linked = "Code", Counter()
+        if self.compared:
+            try:
+                changed = {self.root / name for name in changed_files(self.root, self.compared, [])}
+            except HistoryError as exc:
+                raise ConfigError(f"cannot list the changed files: {exc}") from exc
+            title, files = "Changed code", {path: records for path, records in files.items() if path in changed}
+            unlinked = [path for path in unlinked if path in changed]
+            linked = Counter(label for records in files.values() for label, doubt in records.items() if not doubt)
+            self.report.summary.append(f"code: {len(files)} files changed, {len(unlinked)} not linked")
+        nothing = self.compared and not files
+        lines = [f"{title}: " + ("none" if nothing else f"{len(unlinked)} of {len(files)} files not linked")]
+        for path in unlinked:
+            doubts = ", ".join(f"{label} ({doubt})" for label, doubt in files[path].items())
+            lines.append(f"  {self.name(path)}" + (f"  not counted: {doubts}" if doubts else ""))
+        lines += [f"  {label}  {count} changed file{'' if count == 1 else 's'}" for label, count in sorted(linked.items())]
+        self.report.coverage += lines
+
+    def code_links(self) -> list[tuple[str, Path, str | None]]:
+        """Each file or folder that a record names as code or tests, with the record, and why it does not count."""
+        found: list[tuple[str, Path, str | None]] = []
+        for item in self.config["code"].get("linked_by", []):
+            name = item.get("name") or self.sets[item["in"]].get("id", {}).get("field")
+            for record, path in self.cited_by.get((item["in"], item["field"]), []):
+                labels = [label for value in (select(record.data, name.split(".")) if name else ()) for label in strings(list(leaves(value)))]
+                found += [(label, path, None) for label in labels or [record.where]]
+        for name in self.sets_with("document-envelope"):
+            for _, record in self.readable(name):
+                own = record.data.get("id")
+                if not isinstance(own, str) or record.data.get("lifecycle") in RETIRED:
+                    continue
+                for target, _, doubt in links_of(record, "implemented_by", "verified_by"):
+                    path = self.inside(target.partition("#")[0]) if "/" in target and target[0] != "#" else None
+                    if path:
+                        found.append((own, path, doubt))
+        return found
+
     def check_loops(self) -> None:
         """Report loops, visiting each record once and without recursion, so long chains are safe."""
         for kind, links in self.links.items():
@@ -1186,6 +1247,7 @@ class Checker:
                 path = self.check_path(record.where, item["field"], base, value)
                 if path:
                     files.add(path)
+                    self.cited_by.setdefault((name, item["field"]), []).append((record, path))
         return count
 
     def check_path(self, where: str, field_name: str, base: Path, value: Any) -> Path | None:
@@ -1361,7 +1423,7 @@ class Checker:
                 earlier = self.earlier(snapshot, config_path)
             except HistoryError as exc:
                 raise ConfigError(f"cannot compare with '{since}': {exc}") from exc
-        commit = f"{snapshot.commit[:7]}"
+        self.compared, commit = snapshot.commit, f"{snapshot.commit[:7]}"
         for finding in earlier.report.errors:
             if finding.code in ("unreadable", "outside-project"):
                 self.warn(finding.where, "not-compared", f"could not be read at {commit}: {finding.message}")
@@ -1533,6 +1595,7 @@ class Checker:
         self.check_coverage()
         if since is not None:
             self.check_history(since, config_path)
+        self.report_code()
         self.accept_warnings()
         return self.report
 

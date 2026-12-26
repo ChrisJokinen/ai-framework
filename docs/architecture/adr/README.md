@@ -38,3 +38,4 @@ needs explicit maintainer approval. What has been built is tracked in the
 | ADR-022 | [Verification results](ADR-022-verification-results.md) |
 | ADR-023 | [Out-of-date results](ADR-023-out-of-date-results.md) |
 | ADR-024 | [Coverage report](ADR-024-coverage-report.md) |
+| ADR-025 | [Changed code that no record mentions](ADR-025-changed-code.md) |
