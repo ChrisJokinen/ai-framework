@@ -815,8 +815,10 @@ class CoverageTests(ProjectTestCase):
             "       not counted: F-1 (names no criterion), F-2#AC-1 (inferred)",
         ])
         rule = self.spec("R-1", {"type": "verified_by", "target": "C-1"}, kind="rule", criteria=())
-        self.assertEqual(self.report([rule, self.check_record()], [{"specifications": ["R-1@1"]}]).coverage[-1],
-                         "       not counted: C-1 (names no criterion), T-1 (names no criterion)")
+        self.assertEqual(self.report([rule, self.check_record()], [{"specifications": ["R-1@1"]}]).coverage, [
+            "Criteria: none", "Rules: 1 of 1 have no criterion", "  R-1  no criterion",
+            "       not counted: C-1 (names no criterion), T-1 (names no criterion)",
+        ])
 
     def test_retired_records_are_left_out(self):
         retired = {"lifecycle": "deprecated", "lifecycle_reason": "Not needed."}
