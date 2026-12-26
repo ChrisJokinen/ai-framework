@@ -34,11 +34,9 @@ mentions:
   - files: [README.md, "docs/**/*.md", ".ai-spec/**/*.md", "schemas/**/*.json"]
     sets: [rules, backlog, decisions]
 accepted_warnings:
-  - &example
-    code: version-mismatch
+  - code: unchecked
     where: docs/architecture/adr/ADR-015-record-identity-and-references.md
-    text: names RULE-001 version 2
+    text: "ai-framework:RULE-004"
     reason: An example of the syntax, not a real reference.
-  - {<<: *example, code: unchecked, text: "ai-framework:RULE-004"}
 links:
   files: ["*.md", ".ai-spec/**/*.md", "docs/**/*.md", "examples/**/*.md", "integrations/**/*.md", "packages/**/*.md", "schemas/**/*.md", "tests/**/*.md"]
