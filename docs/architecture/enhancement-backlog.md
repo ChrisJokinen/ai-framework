@@ -331,8 +331,11 @@ changes.
 ### AF-B16: Define coverage queries and reports
 
 **Done so far:** the checker reports records that another set must reference but does not.
+`ai-spec-check --report` shows which criteria have code and a current pass, and which rules have no
+criterion, as set out in [ADR-024](adr/ADR-024-coverage-report.md).
 
-**Remaining:** reports of what is implemented, tested, and verified.
+**Remaining:** reports of changed code that no feature mentions. A project must first be able to say which
+files are code, which changes the configuration format.
 
 Define query semantics for implemented, tested, verified, untested, unverified,
 and affected requirements.
