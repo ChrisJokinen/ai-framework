@@ -2611,7 +2611,7 @@
     {
       "name": "mistake in a current record is not blamed on its format",
       "change": {
-        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"done\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"0.5\"}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"done\", \"title\": \"X-2\", \"payload\": {}}]"
+        "spec/items.json": "[{\"kind\": \"feature\", \"id\": \"X-1\", \"status\": \"done\", \"title\": \"X-1\", \"payload\": {}, \"schema_version\": \"0.6\"}, {\"kind\": \"feature\", \"id\": \"X-2\", \"status\": \"done\", \"title\": \"X-2\", \"payload\": {}}]"
       },
       "errors": [
         [

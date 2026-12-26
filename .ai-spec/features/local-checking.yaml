@@ -19,7 +19,7 @@ criteria:
 relationships:
   - {type: constrained_by, target: RULE-003, target_version: "1", criteria: [AC-1, AC-2, AC-3]}
   - {type: constrained_by, target: RULE-001, target_version: "1", criteria: [AC-4]}
-  - {type: implemented_by, target: packages/ai-spec/src/ai_spec_check/checker.py, criteria: [AC-1, AC-2, AC-3]}
+  - {type: implemented_by, target: packages/ai-spec/src/ai_spec_check, criteria: [AC-1, AC-2, AC-3]}
   - {type: verified_by, target: CHECK-001, criteria: [AC-1]}
   - {type: verified_by, target: CHECK-002, criteria: [AC-2]}
   - {type: verified_by, target: CHECK-003, criteria: [AC-3]}

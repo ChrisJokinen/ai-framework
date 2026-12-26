@@ -92,4 +92,4 @@ format yet.
 
 ## Open questions
 
-- Should an approval be able to expire? See AF-B11.
+- Should an approval be able to expire? See AF-B25.

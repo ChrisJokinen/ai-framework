@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/semantic/change-contract.schema.json",
   "title": "Semantic Change Contract",
-  "$comment": "Provisional schema, version 0.5. Shape for semantic change analysis outputs. Field semantics are intentionally not final.",
+  "$comment": "Provisional schema, version 0.6. Shape for semantic change analysis outputs. Field semantics are intentionally not final.",
   "type": "object",
   "additionalProperties": false,
   "required": ["change", "summary_confidence"],

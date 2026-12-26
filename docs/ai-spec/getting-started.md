@@ -106,6 +106,7 @@ payload:
   passes_when: Every supported field has the same value after export and import.
   required_evidence: [Counts of passed, failed, and skipped tests]
   limits: [Does not cover files edited by hand]
+  affected_by: ["<source folder>"]
 ```
 
 Elsewhere, write the criterion as `FEATURE-001#AC-1`. The link does not say that the check ran or
@@ -127,6 +128,10 @@ ran_by: Sam Lee
 
 Do not edit a result later. Running the check again adds another record, so the failure stays visible
 beside a later pass. [ADR-022](../architecture/adr/ADR-022-verification-results.md) has the details.
+
+A result goes out of date when the check or feature gets a new version, or when a file listed in the
+check's `affected_by` changes. `ai-spec-check` says which checks have no current result.
+[ADR-023](../architecture/adr/ADR-023-out-of-date-results.md) has the details.
 
 `status` says how far the work is implemented; `lifecycle` says what authority
 the document has. Moving to `lifecycle: approved` requires a `version` and an

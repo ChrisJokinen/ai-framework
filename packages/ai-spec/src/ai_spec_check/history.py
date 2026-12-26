@@ -16,6 +16,7 @@ class HistoryError(Exception):
 def git(root: Path, *arguments: str, data: bytes | None = None) -> bytes:
     # A Git hook sets variables that would point these commands at something other than 'root'.
     ignored = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR")
+    ignored += ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
     environment = {key: value for key, value in os.environ.items() if key not in ignored}
     # In a partial clone, Git would download missing objects. This list of allowed protocols overrides
     # any configuration, and names none that exists. Newer versions of Git also have a direct switch.
@@ -28,6 +29,34 @@ def git(root: Path, *arguments: str, data: bytes | None = None) -> bytes:
         reason = done.stderr.decode(errors="replace").strip().splitlines()
         raise HistoryError(reason[-1] if reason else f"'git {arguments[0]}' found nothing")
     return done.stdout
+
+
+def succeeds(root: Path, *arguments: str) -> bool:
+    try:
+        git(root, *arguments)
+    except HistoryError:
+        return False
+    return True
+
+
+def names(output: bytes) -> list[str]:
+    return [os.fsdecode(name) for name in output.split(b"\0") if name]
+
+
+def tracked_files(root: Path, pattern: str) -> dict[str, bool]:
+    """The files under 'root' that Git tracks and that match a Git path pattern, and whether each is a link."""
+    found = (entry.partition("\t") for entry in names(git(root, "ls-files", "-s", "-z", "--", pattern)))
+    return {name: details.startswith(LINK.decode()) for details, _, name in found}
+
+
+def changed_files(root: Path, commit: str, patterns: list[str]) -> list[str]:
+    """The matching files under 'root' whose content differs between a commit and the current one."""
+    if not succeeds(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"):
+        raise HistoryError("there is no local Git history")
+    if not succeeds(root, "cat-file", "-e", f"{commit}^{{commit}}"):
+        raise HistoryError(f"commit {commit[:7]} is not in the local Git history")
+    options = ("-r", "-z", "--name-only", "--relative")
+    return names(git(root, "diff-tree", *options, commit, "HEAD", "--", *patterns))
 
 
 class Snapshot:

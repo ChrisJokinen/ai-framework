@@ -29,7 +29,7 @@
         "summary": "40 tests passed.",
         "ran_at": "2026-12-24T10:15:00Z",
         "ran_by": "CI",
-        "schema_version": "0.5",
+        "schema_version": "0.6",
         "uncommitted": "The new test file.",
         "counts": {
           "passed": 1087,
