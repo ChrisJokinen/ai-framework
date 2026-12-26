@@ -1020,6 +1020,24 @@ class CodeTests(ProjectTestCase):
             "Changed code: 0 of 2 files not linked", "  F-1  2 changed files", "  F-2  1 changed file", "  matrix.json [3]  1 changed file",
         ])
 
+    def test_names_are_split_like_other_references(self):
+        name = {"field": "feature", "to": ["specs"], "separator": ",", "none": ["-"]}
+        rows = {"files": ["matrix.json"], "paths": [{"field": "code"}], "references": [name]}
+        self.start(self.feature(version="1"), self.feature(identifier="F-2"), more={"rows": rows},
+                   code={"files": ["src/**/*.py"], "linked_by": [{"in": "rows", "field": "code", "name": "feature"}]})
+        self.save({"src/a.py": "2", "src/deep/b.py": "2", "matrix.json": json.dumps([
+            {"feature": "F-1, F-2", "code": ["src/a.py"]}, {"feature": "F-1@1", "code": ["src/deep/b.py"]}, {"feature": "-", "code": ["src/a.py"]},
+        ])})
+        self.commit()
+        self.assertEqual(self.lines("main")[1:], ["  F-1  2 changed files", "  F-2  1 changed file", "  matrix.json [2]  1 changed file"])
+
+    def test_a_changed_link_counts_as_the_file_it_points_to(self):
+        self.start(self.feature())
+        (self.root / "src/link.py").symlink_to("a.py")
+        (self.root / "src/loop.py").symlink_to("loop.py")
+        self.commit()
+        self.assertEqual(self.lines("main"), ["Changed code: 1 of 1 files not linked", "  src/a.py"])
+
     def test_it_never_changes_the_exit_code(self):
         self.start(self.feature())
         self.save({"src/a.py": "2", ".ai-spec/checker.yaml": yaml.safe_dump(self.settings)})

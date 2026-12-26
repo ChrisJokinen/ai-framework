@@ -53,8 +53,9 @@ AC-4 is about them.
    The usual summary gets the counts.
 5. **It reports and never judges,** as in ADR-024. A file that is not linked is not a problem or a warning, and
    does not change the exit code.
-6. **Only committed changes count as changed,** as in ADR-023. A renamed file counts under its new name. A deleted
-   file is left out, because a link that still names it is already an error.
+6. **Only committed changes count as changed,** as in ADR-023. A renamed file counts under its new name, and
+   a symbolic link as the file it points to. A deleted file is left out, because a record that still names it is
+   already an error.
 7. **The configuration version stays "0.1".** It changes only when existing configurations would stop working
    (ADR-009), and they would not.
 

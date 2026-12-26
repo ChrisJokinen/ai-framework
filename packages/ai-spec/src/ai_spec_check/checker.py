@@ -205,6 +205,12 @@ def strings(value: Any) -> list[str]:
     return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
 
 
+def split(value: Any, spec: dict) -> list[Any]:
+    """The parts of a configured field's value, if the field has a separator."""
+    parts = value.split(spec["separator"]) if "separator" in spec and isinstance(value, str) else [value]
+    return [part.strip() if isinstance(part, str) else part for part in parts]
+
+
 def criteria_of(record: Record) -> list[str]:
     criteria = record.data.get("criteria")
     return strings([item.get("id") for item in criteria if isinstance(item, dict)] if isinstance(criteria, list) else [])
@@ -420,9 +426,8 @@ class Checker:
                 else:
                     values = list(leaves(value))
                 for item in values:
-                    parts = item.split(spec["separator"]) if "separator" in spec and isinstance(item, str) else [item]
+                    parts = split(item, spec)
                     for part in parts:
-                        part = part.strip() if isinstance(part, str) else part
                         if part not in spec.get("none", []):
                             yield position, record, part, versions if len(parts) == 1 else []
         if self.readable(name) and not present and not spec.get("optional"):
@@ -1152,7 +1157,8 @@ class Checker:
         title, linked = "Code", Counter()
         if self.compared:
             try:
-                changed = {self.root / name for name in changed_files(self.root, self.compared, [])}
+                # Like files(), this takes a link as the file it points to. Unlike resolve(), realpath() accepts a loop.
+                changed = {Path(os.path.realpath(self.root / name)) for name in changed_files(self.root, self.compared, [])}
             except HistoryError as exc:
                 raise ConfigError(f"cannot list the changed files: {exc}") from exc
             title, files = "Changed code", {path: records for path, records in files.items() if path in changed}
@@ -1167,14 +1173,24 @@ class Checker:
         lines += [f"  {label}  {count} changed file{'' if count == 1 else 's'}" for label, count in sorted(linked.items())]
         self.report.coverage += lines
 
+    def names_of(self, record: Record, spec: dict, name: str | None) -> list[str]:
+        """The IDs in the field that names a record, or else the record's own ID."""
+        field_spec = next(item for item in spec["references"] if item["field"] == name) if name else spec.get("id")
+        if not field_spec:
+            return []
+        values = [value for found in select(record.data, field_spec["field"].split(".")) for value in leaves(found)]
+        parts = [part for value in values for part in split(value, field_spec) if part not in field_spec.get("none", [])]
+        parsed = [(part, REFERENCE.fullmatch(part)) for part in strings(parts)]
+        return [match["id"] if match and not match["project"] else part for part, match in parsed]
+
     def code_links(self) -> list[tuple[str, Path, str | None]]:
         """Each file or folder that a record names as code or tests, with the record, and why it does not count."""
         found: list[tuple[str, Path, str | None]] = []
         for item in self.config["code"].get("linked_by", []):
-            name = item.get("name") or self.sets[item["in"]].get("id", {}).get("field")
-            for record, path in self.cited_by.get((item["in"], item["field"]), []):
-                labels = [label for value in (select(record.data, name.split(".")) if name else ()) for label in strings(list(leaves(value)))]
-                found += [(label, path, None) for label in labels or [record.where]]
+            found += [
+                (label, path, None) for record, path in self.cited_by.get((item["in"], item["field"]), [])
+                for label in self.names_of(record, self.sets[item["in"]], item.get("name")) or [record.where]
+            ]
         for name in self.sets_with("document-envelope"):
             for _, record in self.readable(name):
                 own = record.data.get("id")
