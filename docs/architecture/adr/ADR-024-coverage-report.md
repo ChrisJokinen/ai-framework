@@ -113,4 +113,5 @@ It stays in AF-B16 as the next step.
 ## Open questions
 
 - How does a project say which files are code? See the next step of AF-B16.
-- Should a passing review by the author count the same as an independent one? See AF-B12.
+- Should a passing review by the author count the same as an independent one? No; see
+  [ADR-026](ADR-026-reviewer-independence.md), which adds the status `not independent`.

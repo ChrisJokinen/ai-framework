@@ -72,7 +72,7 @@ Independent review, change-impact analysis, and layering. Start these when a pro
 
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
-| AF-B12 | Define reviewer roles and independence policy | Not started | AF-B03, AF-B07, AF-B09 |
+| AF-B12 | Define reviewer roles and independence policy | Done | AF-B03, AF-B07, AF-B09 |
 | AF-B13 | Define review, finding, and disposition records | Not started | AF-B02, AF-B03, AF-B12, AF-B16 |
 | AF-B14 | Specify adversarial review workflow | Not started | AF-B07, AF-B09, AF-B10, AF-B12, AF-B13 |
 | AF-B17 | Define normalized structural change records | Not started | AF-B01, AF-B04 |
@@ -271,6 +271,10 @@ environment changes affect evidence validity.
 - The system reports stale or unassessed evidence distinctly from failure.
 
 ### AF-B12: Define reviewer roles and independence policy
+
+**Done:** [ADR-026](adr/ADR-026-reviewer-independence.md) says who counts as independent. A result can state
+it with the reason, and `ai-spec-check --report` does not count a passing review without it. The checker
+cannot verify the statement.
 
 Specify reviewer identity, implementation/review context separation,
 conflict-of-interest declarations, approved-spec access, and human escalation.

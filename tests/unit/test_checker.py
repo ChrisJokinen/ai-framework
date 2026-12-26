@@ -675,6 +675,92 @@ class CoverageTests(ProjectTestCase):
         self.assertEqual(self.criterion({"uncommitted": "A new test."}),
                          ["AC-1  out of date  C-1: T-1 passed, but is not known to be current, because it had uncommitted changes"])
 
+    def review(self, *results, method="review"):
+        """The report about AC-1 when C-1 has this method. Each result is a state, an independence or None, and other fields."""
+        check = self.check_record()
+        check["payload"] = {**check["payload"], "method": method}
+        return self.criterion(*[
+            {"state": state, **({"independence": {"state": independence, "basis": "Why."}} if independence else {}), **fields}
+            for state, independence, fields in results
+        ], checks=[check])
+
+    def test_a_passing_review_must_be_independent(self):
+        """ADR-026."""
+        for independence, line in (
+            ("independent", "passing  C-1: T-1 passed"),
+            ("not_independent", "not independent  C-1: T-1 passed, but the reviewer was not independent"),
+            ("unknown", "not independent  C-1: T-1 passed, but it is not known whether the reviewer was independent"),
+            (None, "not independent  C-1: T-1 passed, but it does not say whether the reviewer was independent"),
+        ):
+            with self.subTest(independence):
+                self.assertEqual(self.review(("passed", independence, {})), [f"AC-1  {line}"])
+
+    def test_independence_matters_only_for_passing_reviews(self):
+        for method in ("test", "analysis", "acme:audit"):
+            with self.subTest(method):
+                self.assertEqual(self.review(("passed", "not_independent", {}), method=method), ["AC-1  passing  C-1: T-1 passed"])
+        self.assertEqual(self.review(("failed", "not_independent", {})), ["AC-1  failing  C-1: T-1 failed"])
+        self.assertEqual(self.review(("inconclusive", None, {})), ["AC-1  unsettled  C-1: T-1 inconclusive"])
+
+    def test_a_pass_that_is_not_independent_clears_nothing(self):
+        first, later = {"ran_at": "2026-12-24"}, {"ran_at": "2026-12-25"}
+        self.assertEqual(self.review(("failed", "independent", first), ("passed", "not_independent", later)), [
+            "AC-1  failing  C-1: T-1 failed; not counted: T-2 passed, but the reviewer was not independent"])
+        self.assertEqual(self.review(("failed", None, first), ("passed", None, later)), [
+            "AC-1  failing  C-1: T-1 failed; not counted: T-2 passed, but it does not say whether the reviewer was independent"])
+        self.assertEqual(self.review(("inconclusive", "independent", first), ("passed", "unknown", later)), [
+            "AC-1  unsettled  C-1: T-1 inconclusive; "
+            "not counted: T-2 passed, but it is not known whether the reviewer was independent"])
+        self.assertEqual(self.review(("failed", None, first), ("passed", "independent", later)),
+                         ["AC-1  passing  C-1: T-2 passed; T-1 failed earlier"])
+
+    def test_an_independent_pass_stands_beside_one_that_is_not(self):
+        first, later = {"ran_at": "2026-12-24"}, {"ran_at": "2026-12-25"}
+        self.assertEqual(self.review(("passed", "not_independent", first), ("passed", "independent", later)),
+                         ["AC-1  passing  C-1: T-2 passed"])
+        self.assertEqual(self.review(("passed", "independent", first), ("passed", "not_independent", later)), [
+            "AC-1  passing  C-1: T-1 passed; not counted: T-2 passed, but the reviewer was not independent"])
+
+    def test_an_out_of_date_independent_pass_does_not_support_a_current_one(self):
+        old = self.tested
+        self.write({"src/a.py": "2"})
+        self.commit()
+        self.tested = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.review(("passed", "independent", {"commit": old}), ("passed", "not_independent", {})),
+                         ["AC-1  not independent  C-1: T-2 passed, but the reviewer was not independent"])
+
+    def test_the_latest_of_several_that_are_not_independent_is_named(self):
+        first, later = {"ran_at": "2026-12-24"}, {"ran_at": "2026-12-25"}
+        self.assertEqual(self.review(("passed", None, first), ("passed", "unknown", later)),
+                         ["AC-1  not independent  C-1: T-2 passed, but it is not known whether the reviewer was independent"])
+
+    def test_a_review_that_is_not_linked_also_says_so(self):
+        check = self.check_record()
+        check["payload"] = {**check["payload"], "method": "review"}
+        self.assertEqual(self.criterion({}, links=[self.CODE], checks=[check]), [
+            "AC-1  not linked  not counted: T-1 passed, but it does not say whether the reviewer was independent (C-1 is not linked)"])
+
+    def test_not_independent_ranks_between_not_run_and_passing(self):
+        review = self.check_record("C-2")
+        review["payload"] = {**review["payload"], "method": "review"}
+        links = [self.LINK, {**self.LINK, "target": "C-2"}, self.CODE]
+        checks = [self.check_record(), review]
+        second = {"check": "C-2@1"}
+        self.assertEqual(self.criterion({}, second, links=links, checks=checks)[0][:25], "AC-1  not independent  C-")
+        self.assertEqual(self.criterion(second, links=links, checks=checks)[0], "AC-1  not run  C-1: no result")
+
+    def test_the_columns_line_up_with_the_longest_status(self):
+        review = self.check_record("C-2")
+        review["payload"] = {**review["payload"], "method": "review"}
+        spec = self.spec("F-1", self.LINK, self.CODE, {**self.LINK, "target": "C-2", "criteria": ["AC-2"]}, criteria=("AC-1", "AC-2"))
+        report = self.report([spec, self.check_record(), review], [{}, {"check": "C-2@1", "specifications": ["F-1@1#AC-2"]}])
+        self.assertEqual(report.coverage[0], "Criteria: 1 not independent, 1 passing")
+        self.assertEqual(report.coverage[2:], [
+            "    AC-1  passing          C-1: T-1 passed",
+            "    AC-2  not independent  C-2: T-2 passed, but it does not say whether the reviewer was independent",
+            "                           no code linked",
+        ])
+
     def test_the_latest_current_result_decides(self):
         first, later = {"ran_at": "2026-12-24"}, {"ran_at": "2026-12-25"}
         failed = {"state": "failed"}
@@ -1211,7 +1297,7 @@ class HistoryTests(ProjectTestCase):
             ("the summary", {"summary": "Fine."}, edited),
             ("output removed", {"output": None}, edited),
             ("a new field", {"counts": {"failed": 2}}, edited),
-            ("the format version", {"schema_version": "0.6"}, edited),
+            ("the format version", {"schema_version": "0.7"}, edited),
             ("the summary, redacted", {"summary": "Failed.", **note}, []),
             ("output and environment, redacted", {"output": None, "environment": {"host": "removed"}, **note}, []),
             ("the state, with a redaction", {"state": "passed", **note}, edited),

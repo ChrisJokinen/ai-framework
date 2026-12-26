@@ -39,3 +39,4 @@ needs explicit maintainer approval. What has been built is tracked in the
 | ADR-023 | [Out-of-date results](ADR-023-out-of-date-results.md) |
 | ADR-024 | [Coverage report](ADR-024-coverage-report.md) |
 | ADR-025 | [Changed code that no record mentions](ADR-025-changed-code.md) |
+| ADR-026 | [Reviewer independence](ADR-026-reviewer-independence.md) |

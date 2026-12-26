@@ -28,4 +28,5 @@ An implementer, human or agent, is poorly placed to find the faults in its own w
 
 ## Open questions
 
-- What makes a reviewer independent, and what guarantees their identity?
+- What makes a reviewer independent? Settled in [ADR-026](ADR-026-reviewer-independence.md).
+- What guarantees their identity?

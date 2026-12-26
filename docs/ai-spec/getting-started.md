@@ -203,7 +203,11 @@ passed, failed, blocked, inconclusive, skipped, or errored, and do not call the 
 passing evidence. A pass is evidence that a requirement is met, not proof;
 someone still has to judge that.
 
-When possible, have someone other than the implementer review the result.
+When possible, have someone other than the implementer review the result. For an agent, that means a new
+session that is given the records and the source, not the first session's conclusions. If you record the review
+as a result, say so in its `independence`; without that, `ai-spec-check --report` does not count a pass.
+[ADR-026](../architecture/adr/ADR-026-reviewer-independence.md) has the details.
+
 Human review is an additional decision point, not a replacement for tests or
 evidence.
 

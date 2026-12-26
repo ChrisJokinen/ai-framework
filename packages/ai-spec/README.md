@@ -260,6 +260,7 @@ Rules: 1 of 2 have no criterion
 | `unsettled` | It is `inconclusive`, `errored`, `blocked`, or `skipped` |
 | `out of date` | A linked check has results for the criterion, but none is known to be current |
 | `not run` | A linked check has no result for the criterion |
+| `not independent` | A linked review passed, but the reviewer is not stated to be [independent](#independent-reviews) |
 | `passing` | The latest current result of every linked check is `passed` |
 | `file only` | Linked to a test file but to no check, so no result can be recorded |
 | `not linked` | No `verified_by` link that counts names the criterion |
@@ -274,6 +275,22 @@ Rules: 1 of 2 have no criterion
 - **Passing does not mean that the criterion is met.** That depends on how good the check is.
 
 Records in your own format have no criteria in the report. Use the `coverage` setting for those.
+
+#### Independent reviews
+
+A passing result of a check with `method: review` counts only if it says that the reviewer was independent,
+following [ADR-026](../../docs/architecture/adr/ADR-026-reviewer-independence.md):
+
+```yaml
+independence:
+  state: independent   # or not_independent, or unknown
+  basis: New session, given only the check and the commit. The same agent wrote the code.
+```
+
+- **Independent means** that the reviewer wrote none of the work, and did not start from its author's
+  conversation or reasoning. A new session of the same agent can be independent, but `basis` should say so.
+- **Other passing reviews never decide.** They do not clear an earlier failure. Failures always count.
+- **The checker cannot tell whether the statement is true.**
 
 #### Code that no record names
 
