@@ -29,7 +29,7 @@ version if they still fit, and otherwise points here. See
 
 ## Changes in 0.6
 
-Not released yet.
+Released in `v0.5.0`.
 
 **Envelope**, from [ADR-023](../docs/architecture/adr/ADR-023-out-of-date-results.md):
 

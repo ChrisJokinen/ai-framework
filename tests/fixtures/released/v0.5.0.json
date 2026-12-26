@@ -1,0 +1,2723 @@
+{
+  "format_version": "0.6",
+  "schemas": {
+    "document-envelope": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/document-envelope.schema.json",
+      "title": "AI Spec Document Envelope",
+      "$comment": "Provisional schema, version 0.6. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "status",
+        "title",
+        "payload"
+      ],
+      "$defs": {
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "identifier": {
+          "$comment": "Unique within the project and never reused. The excluded characters mark paths, headings, versions, and other projects (ADR-015).",
+          "type": "string",
+          "pattern": "^[^\\s/#@:]+$(?!\\n)"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+([.+-][A-Za-z0-9_]+)*$(?!\\n)"
+        },
+        "schemaVersion": {
+          "$comment": "The format version the record was written for, the same for every kind of record (ADR-018). Optional while the format is provisional.",
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$"
+        },
+        "textList": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "criterion": {
+          "description": "One thing that must be true, as a statement or as given, when, and then (ADR-021).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "description": "Unique within this document and never reused in it. Elsewhere, write 'FEATURE-046#AC-4'.",
+              "$ref": "#/$defs/identifier"
+            },
+            "statement": {
+              "$ref": "#/$defs/text"
+            },
+            "given": {
+              "$ref": "#/$defs/text"
+            },
+            "when": {
+              "$ref": "#/$defs/text"
+            },
+            "then": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "if": {
+            "required": [
+              "statement"
+            ]
+          },
+          "then": {
+            "properties": {
+              "given": false,
+              "when": false,
+              "then": false
+            }
+          },
+          "else": {
+            "required": [
+              "given",
+              "when",
+              "then"
+            ]
+          }
+        },
+        "check": {
+          "description": "The payload of a 'check': how something is verified, and what a pass shows. Results are kept elsewhere (ADR-021).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "procedure",
+            "passes_when",
+            "required_evidence"
+          ],
+          "properties": {
+            "method": {
+              "description": "'test' runs something and compares the outcome; 'analysis' uses a tool to examine it without running it; 'review' has a person or agent read and judge it. Projects add their own as 'namespace:method'.",
+              "type": "string",
+              "anyOf": [
+                {
+                  "enum": [
+                    "test",
+                    "analysis",
+                    "review"
+                  ]
+                },
+                {
+                  "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9_-]*$"
+                }
+              ]
+            },
+            "procedure": {
+              "description": "The command or steps.",
+              "$ref": "#/$defs/text"
+            },
+            "passes_when": {
+              "description": "What must be observed for a pass.",
+              "$ref": "#/$defs/text"
+            },
+            "required_evidence": {
+              "description": "What a result must keep, such as counts for each state.",
+              "$ref": "#/$defs/textList"
+            },
+            "preconditions": {
+              "description": "What must be in place before it can run.",
+              "$ref": "#/$defs/textList"
+            },
+            "limits": {
+              "description": "What a pass does not show.",
+              "$ref": "#/$defs/textList"
+            },
+            "affected_by": {
+              "description": "The project files that could change the outcome, as files, folders, or patterns such as 'src/**/*.py'. When one of them changes, earlier results are out of date (ADR-023).",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        },
+        "dateOrTime": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "string",
+              "format": "date-time"
+            }
+          ]
+        }
+      },
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schemaVersion"
+        },
+        "kind": {
+          "description": "Logical artifact kind. Projects add their own as 'namespace:kind', so a misspelled built-in kind is not mistaken for an extension.",
+          "type": "string",
+          "anyOf": [
+            {
+              "enum": [
+                "project",
+                "architecture",
+                "feature",
+                "requirement",
+                "rule",
+                "security-requirement",
+                "decision",
+                "question",
+                "assumption",
+                "conflict",
+                "check"
+              ]
+            },
+            {
+              "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9_-]*$"
+            }
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "version": {
+          "description": "The current version of this document, such as '2'. Compared only for equality. Earlier versions are in source control.",
+          "$ref": "#/$defs/version"
+        },
+        "status": {
+          "description": "Implementation status.",
+          "type": "string",
+          "enum": [
+            "implemented",
+            "scaffolded",
+            "designed",
+            "proposed",
+            "unknown"
+          ]
+        },
+        "lifecycle": {
+          "description": "Authority of the document. When absent, no authority is claimed.",
+          "type": "string",
+          "enum": [
+            "draft",
+            "approved",
+            "superseded",
+            "deprecated",
+            "withdrawn"
+          ]
+        },
+        "lifecycle_reason": {
+          "$ref": "#/$defs/text"
+        },
+        "approval": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "approved_by",
+            "approved_at",
+            "version"
+          ],
+          "properties": {
+            "version": {
+              "description": "The version of this document that was approved. Must equal the document's own version, which ai-spec-check verifies.",
+              "$ref": "#/$defs/version"
+            },
+            "scope": {
+              "description": "Where the approval applies, such as 'pilot site only'. When absent, it covers everything the document applies to.",
+              "$ref": "#/$defs/text"
+            },
+            "approved_by": {
+              "$comment": "The person or body with authority to approve. An agent may propose but not approve.",
+              "$ref": "#/$defs/text"
+            },
+            "approved_at": {
+              "$ref": "#/$defs/dateOrTime"
+            },
+            "rationale": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object",
+          "description": "Document-specific content carried by the envelope.",
+          "$comment": "Intentionally unvalidated extension point until per-kind document payload schemas are defined. Only 'check' has one so far.",
+          "additionalProperties": true
+        },
+        "criteria": {
+          "description": "What must be true for this document to be satisfied. Changing one is an edit to the document.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/criterion"
+          }
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "target"
+            ],
+            "properties": {
+              "type": {
+                "description": "Reads as a sentence: this record, type, target. ADR-016 gives each meaning and what it may point to. Projects add their own as 'namespace:type'.",
+                "type": "string",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "constrained_by",
+                      "depends_on",
+                      "derived_from",
+                      "satisfies",
+                      "implemented_by",
+                      "verified_by",
+                      "supported_by",
+                      "supersedes",
+                      "conflicts_with"
+                    ]
+                  },
+                  {
+                    "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9_-]*$"
+                  }
+                ]
+              },
+              "target": {
+                "description": "A path if it contains '/', written './Makefile' for a file in the top folder. Otherwise a record ID, 'ID#criterion' for one of its criteria, or 'project:ID' for a record in another project.",
+                "$ref": "#/$defs/text"
+              },
+              "target_version": {
+                "description": "The version of the target this relationship relies on. When absent, whichever version is current.",
+                "$ref": "#/$defs/text"
+              },
+              "criteria": {
+                "description": "The criteria of this document that the relationship is about. When absent, it does not say which.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/identifier"
+                }
+              },
+              "confidence": {
+                "description": "How sure the author is that the link holds. When absent, nothing is claimed.",
+                "type": "string",
+                "enum": [
+                  "known",
+                  "inferred",
+                  "uncertain",
+                  "unknown"
+                ]
+              },
+              "evidence": {
+                "description": "Paths or record IDs that show the link holds.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            },
+            "if": {
+              "required": [
+                "confidence"
+              ],
+              "properties": {
+                "confidence": {
+                  "const": "known"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "evidence"
+              ]
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "check"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/check"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "lifecycle"
+            ],
+            "properties": {
+              "lifecycle": {
+                "const": "approved"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "approval"
+            ]
+          }
+        },
+        {
+          "$comment": "A document that was approved keeps its approval when it is later superseded, deprecated, or withdrawn.",
+          "if": {
+            "required": [
+              "approval"
+            ]
+          },
+          "then": {
+            "required": [
+              "lifecycle",
+              "version"
+            ],
+            "properties": {
+              "lifecycle": {
+                "not": {
+                  "const": "draft"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "lifecycle"
+            ],
+            "properties": {
+              "lifecycle": {
+                "enum": [
+                  "deprecated",
+                  "withdrawn"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "lifecycle_reason"
+            ]
+          }
+        }
+      ]
+    },
+    "knowledge-record": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/domain/knowledge-record.schema.json",
+      "title": "Repository Knowledge Record",
+      "$comment": "Provisional schema, version 0.6. Shape for investigation findings and developer-confirmed knowledge. Records are append-only: a correction is a new record that names the one it supersedes, never an edit. Evidence is bound to the revision it was read at, so a record's validity is a function of those revisions (see ADR-006).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "subject",
+        "classification",
+        "status"
+      ],
+      "$defs": {
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "identifier": {
+          "$comment": "Unique within the project and never reused. The excluded characters mark paths, headings, versions, and other projects (ADR-015).",
+          "type": "string",
+          "pattern": "^[^\\s/#@:]+$(?!\\n)"
+        },
+        "schemaVersion": {
+          "$comment": "The format version the record was written for, the same for every kind of record (ADR-018). Optional while the format is provisional.",
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$"
+        },
+        "dateOrTime": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "string",
+              "format": "date-time"
+            }
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "const": "observed"
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "question"
+                ]
+              },
+              {
+                "required": [
+                  "answer"
+                ]
+              },
+              {
+                "required": [
+                  "decision"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "question"
+          ],
+          "properties": {
+            "status": {
+              "const": "questioned"
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "answer"
+                ]
+              },
+              {
+                "required": [
+                  "decision"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "question",
+            "answer"
+          ],
+          "properties": {
+            "status": {
+              "const": "answered"
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "decision"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "question",
+            "answer",
+            "decision"
+          ],
+          "properties": {
+            "status": {
+              "const": "decided"
+            }
+          }
+        },
+        {
+          "$comment": "Relied on for now without proof, so it can never be 'known'. Confirming it takes a new record.",
+          "properties": {
+            "status": {
+              "const": "assumed"
+            },
+            "classification": {
+              "not": {
+                "const": "known"
+              }
+            }
+          },
+          "required": [
+            "needed_validation"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "answer"
+                ]
+              },
+              {
+                "required": [
+                  "decision"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "$comment": "Two or more claims that cannot all hold. A decided record that supersedes this one resolves it.",
+          "properties": {
+            "status": {
+              "const": "conflicting"
+            }
+          },
+          "required": [
+            "conflict"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "answer"
+                ]
+              },
+              {
+                "required": [
+                  "decision"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "dependentRequired": {
+        "decision_status": [
+          "decision"
+        ],
+        "decision_basis": [
+          "decision"
+        ],
+        "decided_by": [
+          "decision"
+        ],
+        "decided_at": [
+          "decision"
+        ],
+        "outcome": [
+          "decision",
+          "decided_by",
+          "supersedes"
+        ],
+        "revisit_when": [
+          "decision"
+        ]
+      },
+      "dependentSchemas": {
+        "needed_validation": {
+          "properties": {
+            "status": {
+              "const": "assumed"
+            }
+          }
+        },
+        "conflict": {
+          "properties": {
+            "status": {
+              "const": "conflicting"
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "RULE-002: a record may not claim to be known unless evidence was measured on exact content that can be identified later, and supports the claim. That needs a revision, or a digest with the date it was read. An inference, an unversioned source, or a source that only shows where an idea came from is not enough.",
+          "if": {
+            "required": [
+              "classification"
+            ],
+            "properties": {
+              "classification": {
+                "const": "known"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "evidence"
+            ],
+            "properties": {
+              "evidence": {
+                "minItems": 1,
+                "contains": {
+                  "required": [
+                    "basis"
+                  ],
+                  "anyOf": [
+                    {
+                      "required": [
+                        "revision"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "digest",
+                        "observed_at"
+                      ]
+                    }
+                  ],
+                  "properties": {
+                    "basis": {
+                      "const": "measured"
+                    },
+                    "role": {
+                      "const": "support"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "$comment": "An expired or withdrawn record must say why.",
+          "if": {
+            "required": [
+              "validity"
+            ],
+            "properties": {
+              "validity": {
+                "enum": [
+                  "expired",
+                  "withdrawn"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "validity_reason"
+            ]
+          }
+        },
+        {
+          "$comment": "RULE-004: approval names who gave it and when.",
+          "if": {
+            "required": [
+              "decision_status"
+            ],
+            "properties": {
+              "decision_status": {
+                "const": "approved"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "decided_by",
+              "decided_at"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "decision_basis"
+            ],
+            "properties": {
+              "decision_basis": {
+                "const": "evidence"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "evidence"
+            ],
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "outcome"
+            ],
+            "properties": {
+              "outcome": {
+                "const": "accept-divergence"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "revisit_when"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schemaVersion"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "subject": {
+          "$ref": "#/$defs/text"
+        },
+        "aliases": {
+          "$comment": "Other labels the same subject or question is known by, so one question asked under two names is not treated as two.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "classification": {
+          "type": "string",
+          "enum": [
+            "known",
+            "inferred",
+            "uncertain",
+            "unknown"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "observed",
+            "questioned",
+            "answered",
+            "decided",
+            "assumed",
+            "conflicting"
+          ]
+        },
+        "validity": {
+          "$comment": "current: may be built on. expired: a revision its evidence was read at has been superseded by a change that touches its locator. withdrawn: the record was wrong; a superseding record should exist.",
+          "type": "string",
+          "enum": [
+            "current",
+            "expired",
+            "withdrawn"
+          ],
+          "default": "current"
+        },
+        "validity_reason": {
+          "$ref": "#/$defs/text"
+        },
+        "supersedes": {
+          "$comment": "The id of the record this one corrects or replaces.",
+          "$ref": "#/$defs/text"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "summary"
+            ],
+            "if": {
+              "anyOf": [
+                {
+                  "required": [
+                    "revision"
+                  ]
+                },
+                {
+                  "required": [
+                    "digest"
+                  ]
+                }
+              ]
+            },
+            "then": {
+              "properties": {
+                "unversioned": false
+              }
+            },
+            "else": {
+              "$comment": "Evidence names its version or says why it has none.",
+              "required": [
+                "unversioned"
+              ]
+            },
+            "properties": {
+              "source": {
+                "description": "A path or URL if it contains '/', written './notes.md' for a file in the top folder. Otherwise a record ID. With method 'ask', a person or role.",
+                "$ref": "#/$defs/text"
+              },
+              "summary": {
+                "description": "What the source showed, in your own words. Do not paste raw output, secrets, or personal data.",
+                "type": "string"
+              },
+              "redacted": {
+                "description": "What was left out because it is secret or personal, and why, if it matters to the claim.",
+                "$ref": "#/$defs/text"
+              },
+              "method": {
+                "description": "How the source was consulted. fetch: read from outside the project. ask: a person answered.",
+                "type": "string",
+                "enum": [
+                  "read",
+                  "search",
+                  "run",
+                  "fetch",
+                  "ask"
+                ]
+              },
+              "procedure": {
+                "description": "The command or steps that repeat the reading.",
+                "$ref": "#/$defs/text"
+              },
+              "collected_by": {
+                "description": "The person, tool, or agent that made the reading.",
+                "$ref": "#/$defs/text"
+              },
+              "role": {
+                "$comment": "support: the source is evidence that the claim is true. origin: the source only shows where the idea came from.",
+                "type": "string",
+                "enum": [
+                  "support",
+                  "origin"
+                ],
+                "default": "support"
+              },
+              "claim_type": {
+                "$comment": "Sets the evidence bar. existence/quantity: an enumeration with the searched surface named (absence needs the surface). state: a fresh read. behavior: an execution. causality: a toggle or a traced mechanism. freshness: a re-derivation and diff. attribution: a quoted passage with a locator. capability: a probe or a schema read.",
+                "type": "string",
+                "enum": [
+                  "existence",
+                  "quantity",
+                  "state",
+                  "behavior",
+                  "causality",
+                  "freshness",
+                  "attribution",
+                  "capability"
+                ]
+              },
+              "surface": {
+                "$comment": "Which side of the spec/code relationship the evidence comes from. Drift detection compares specification evidence against code or test evidence about the same subject.",
+                "type": "string",
+                "enum": [
+                  "specification",
+                  "code",
+                  "test",
+                  "runtime",
+                  "human",
+                  "external"
+                ]
+              },
+              "basis": {
+                "$comment": "measured: the evidence is the direct output of a read, enumeration, or execution. inferred: the evidence is a conclusion drawn from measured evidence.",
+                "type": "string",
+                "enum": [
+                  "measured",
+                  "inferred"
+                ]
+              },
+              "locator": {
+                "$comment": "Where within the source: a path and line range, a spec document id and field, a query.",
+                "type": "string"
+              },
+              "revision": {
+                "$comment": "The version of the source the evidence was read at, such as a commit id or a document version. Evidence with neither a revision nor a dated digest cannot support a known classification.",
+                "$ref": "#/$defs/text"
+              },
+              "digest": {
+                "description": "Fingerprint of the exact content read, for a source without version control.",
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$(?!\\n)"
+              },
+              "unversioned": {
+                "description": "Why the source has neither a revision nor a digest, such as 'live web page'.",
+                "$ref": "#/$defs/text"
+              },
+              "observed_at": {
+                "$ref": "#/$defs/dateOrTime"
+              }
+            }
+          }
+        },
+        "question": {
+          "$ref": "#/$defs/text"
+        },
+        "settled_by": {
+          "$comment": "The person, role, or body able to settle the question, assumption, or conflict.",
+          "$ref": "#/$defs/text"
+        },
+        "needed_validation": {
+          "$comment": "What would confirm or refute an assumption.",
+          "$ref": "#/$defs/text"
+        },
+        "conflict": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "positions",
+            "impact",
+            "resolution_path"
+          ],
+          "properties": {
+            "positions": {
+              "$comment": "The claims that cannot all hold. They may come from specifications, code, or any other source.",
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "impact": {
+              "$ref": "#/$defs/text"
+            },
+            "resolution_path": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "answer": {
+          "$ref": "#/$defs/text"
+        },
+        "decision": {
+          "$ref": "#/$defs/text"
+        },
+        "decision_status": {
+          "$comment": "direction: a working position that guides work but is not approved. approved: given by someone with authority. When absent, treat the decision as direction.",
+          "type": "string",
+          "enum": [
+            "direction",
+            "approved"
+          ]
+        },
+        "decision_basis": {
+          "$comment": "owner-direction: chosen by the owner with no supporting source, so its figures must not be presented as findings.",
+          "type": "string",
+          "enum": [
+            "evidence",
+            "owner-direction"
+          ]
+        },
+        "decided_by": {
+          "$comment": "The person or body that decided. A tool or agent never acknowledges on a person's behalf.",
+          "$ref": "#/$defs/text"
+        },
+        "decided_at": {
+          "$ref": "#/$defs/dateOrTime"
+        },
+        "outcome": {
+          "$comment": "How a drift candidate was resolved (ADR-006). 'supersedes' names the candidate.",
+          "type": "string",
+          "enum": [
+            "update-spec",
+            "fix-code",
+            "accept-divergence",
+            "dismiss"
+          ]
+        },
+        "revisit_when": {
+          "$comment": "Conditions that reopen the decision. Free text until ADR-006 settles which kinds are supported.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "change-contract": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/semantic/change-contract.schema.json",
+      "title": "Semantic Change Contract",
+      "$comment": "Provisional schema, version 0.6. Shape for semantic change analysis outputs. Field semantics are intentionally not final.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "change",
+        "summary_confidence"
+      ],
+      "$defs": {
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "schemaVersion": {
+          "$comment": "The format version the record was written for, the same for every kind of record (ADR-018). Optional while the format is provisional.",
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$"
+        }
+      },
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schemaVersion"
+        },
+        "change": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "intent"
+          ],
+          "dependentRequired": {
+            "base_revision": [
+              "head_revision"
+            ],
+            "head_revision": [
+              "base_revision"
+            ]
+          },
+          "properties": {
+            "intent": {
+              "$ref": "#/$defs/text"
+            },
+            "base_revision": {
+              "$ref": "#/$defs/text"
+            },
+            "head_revision": {
+              "$ref": "#/$defs/text"
+            },
+            "affected_features": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "affected_services": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "affected_business_rules": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "affected_architecture": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "affected_security": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "blast_radius": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "risk": {
+              "type": "string"
+            },
+            "required_acknowledgements": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "verification": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "summary_confidence": {
+          "type": "string",
+          "enum": [
+            "known",
+            "inferred",
+            "uncertain",
+            "unknown"
+          ]
+        },
+        "impact_confidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "affected_features": {
+              "type": "string",
+              "enum": [
+                "known",
+                "inferred",
+                "uncertain",
+                "unknown"
+              ]
+            },
+            "affected_services": {
+              "type": "string",
+              "enum": [
+                "known",
+                "inferred",
+                "uncertain",
+                "unknown"
+              ]
+            },
+            "affected_business_rules": {
+              "type": "string",
+              "enum": [
+                "known",
+                "inferred",
+                "uncertain",
+                "unknown"
+              ]
+            },
+            "affected_architecture": {
+              "type": "string",
+              "enum": [
+                "known",
+                "inferred",
+                "uncertain",
+                "unknown"
+              ]
+            },
+            "affected_security": {
+              "type": "string",
+              "enum": [
+                "known",
+                "inferred",
+                "uncertain",
+                "unknown"
+              ]
+            },
+            "blast_radius": {
+              "type": "string",
+              "enum": [
+                "known",
+                "inferred",
+                "uncertain",
+                "unknown"
+              ]
+            },
+            "risk": {
+              "type": "string",
+              "enum": [
+                "known",
+                "inferred",
+                "uncertain",
+                "unknown"
+              ]
+            },
+            "required_acknowledgements": {
+              "type": "string",
+              "enum": [
+                "known",
+                "inferred",
+                "uncertain",
+                "unknown"
+              ]
+            },
+            "verification": {
+              "type": "string",
+              "enum": [
+                "known",
+                "inferred",
+                "uncertain",
+                "unknown"
+              ]
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "verification-result": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/verification-result.schema.json",
+      "title": "Verification Result",
+      "$comment": "Provisional schema, version 0.6. One attempt at one check (ADR-022). Records are append-only: running the check again adds a record, and a mistake is corrected by a new one. A pass is evidence, not proof that a requirement is met.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "check",
+        "specifications",
+        "commit",
+        "state",
+        "summary",
+        "ran_at",
+        "ran_by"
+      ],
+      "$defs": {
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "identifier": {
+          "$comment": "Unique within the project and never reused. The excluded characters mark paths, headings, versions, and other projects (ADR-015).",
+          "type": "string",
+          "pattern": "^[^\\s/#@:]+$(?!\\n)"
+        },
+        "schemaVersion": {
+          "$comment": "The format version the record was written for, the same for every kind of record (ADR-018). Optional while the format is provisional.",
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/schemaVersion"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "check": {
+          "description": "The check that was attempted, with its version, such as 'CHECK-012@2'.",
+          "type": "string",
+          "pattern": "^[^\\s/#@:]+@[A-Za-z0-9_]+([.+-][A-Za-z0-9_]+)*$(?!\\n)"
+        },
+        "specifications": {
+          "description": "The records it was tested against, with versions, such as 'FEATURE-046@2', or 'FEATURE-046@2#AC-4' for one criterion.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9-]*:)?[^\\s/#@:]+@[A-Za-z0-9_]+([.+-][A-Za-z0-9_]+)*(#[^\\s/#@:]+)?$(?!\\n)"
+          }
+        },
+        "commit": {
+          "description": "The full ID of the source commit that was tested.",
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$(?!\\n)"
+        },
+        "uncommitted": {
+          "description": "What differed from the commit, if anything did. Nobody can get that exact source back, so the result is weaker evidence.",
+          "$ref": "#/$defs/text"
+        },
+        "state": {
+          "description": "passed and failed: it finished, and 'passes_when' was or was not met. inconclusive: it finished, but does not settle it. errored: it broke before giving an answer. blocked: a precondition was not met. skipped: not run for any other reason. Only 'passed' is a pass (ADR-021).",
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed",
+            "inconclusive",
+            "errored",
+            "blocked",
+            "skipped"
+          ]
+        },
+        "summary": {
+          "description": "What was observed, or why there is no answer. Do not paste raw output, secrets, or personal data.",
+          "$ref": "#/$defs/text"
+        },
+        "counts": {
+          "description": "How many items, such as tests, ended in each state.",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "passed": {
+              "$ref": "#/$defs/count"
+            },
+            "failed": {
+              "$ref": "#/$defs/count"
+            },
+            "inconclusive": {
+              "$ref": "#/$defs/count"
+            },
+            "errored": {
+              "$ref": "#/$defs/count"
+            },
+            "blocked": {
+              "$ref": "#/$defs/count"
+            },
+            "skipped": {
+              "$ref": "#/$defs/count"
+            }
+          }
+        },
+        "ran_at": {
+          "description": "When it ran, or when it was found that it would not. Results with only a date have no known order within that day.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "string",
+              "format": "date-time"
+            }
+          ]
+        },
+        "ran_by": {
+          "description": "The person, tool, or agent that ran it.",
+          "$ref": "#/$defs/text"
+        },
+        "environment": {
+          "description": "Names and versions that matter to the result, such as php: '8.5.14'. Versions are text, because the number 8.10 would become 8.1.",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "output": {
+          "description": "Where the full output is kept, outside this record. It may be deleted later.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "location"
+          ],
+          "properties": {
+            "location": {
+              "description": "A path or URL.",
+              "$ref": "#/$defs/text"
+            },
+            "digest": {
+              "description": "Fingerprint of the exact output.",
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?!\\n)"
+            }
+          }
+        },
+        "redacted": {
+          "description": "What was left out or removed because it is secret or personal, and why.",
+          "$ref": "#/$defs/text"
+        },
+        "corrects": {
+          "description": "The ID of an earlier result of the same check that was recorded wrongly. Running the check again is not a correction.",
+          "$ref": "#/$defs/identifier"
+        }
+      }
+    },
+    "checker-config": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/checker-config.schema.json",
+      "title": "AI Spec Checker Configuration",
+      "$comment": "Provisional, version 0.1. Tells ai-spec-check where a project keeps its records, so the project keeps its own layout, IDs, and vocabulary. Patterns are Python regular expressions; id and field patterns must match the whole value.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "sets"
+      ],
+      "properties": {
+        "version": {
+          "const": "0.1"
+        },
+        "sets": {
+          "description": "Named groups of records.",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/set"
+          }
+        },
+        "coverage": {
+          "description": "Every record of one set must be referenced by a field of another.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "every",
+              "in",
+              "field"
+            ],
+            "properties": {
+              "every": {
+                "$ref": "#/$defs/text"
+              },
+              "in": {
+                "$ref": "#/$defs/text"
+              },
+              "field": {
+                "description": "A field listed in the references of 'in'.",
+                "$ref": "#/$defs/text"
+              },
+              "with": {
+                "description": "Another field listed in the references of 'in'. The covering record must have a valid value there too.",
+                "$ref": "#/$defs/text"
+              },
+              "where": {
+                "description": "Only records whose field has one of these values.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "field",
+                  "values"
+                ],
+                "properties": {
+                  "field": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "values": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "registered_files": {
+          "description": "Every matching file must be named by a paths field.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "files",
+              "in",
+              "field"
+            ],
+            "properties": {
+              "files": {
+                "$ref": "#/$defs/globs"
+              },
+              "exclude": {
+                "$ref": "#/$defs/globs"
+              },
+              "in": {
+                "$ref": "#/$defs/text"
+              },
+              "field": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        },
+        "code": {
+          "description": "Which files are code. The coverage report lists those that no record in use names, alone or through a folder. implemented_by and verified_by links in document-envelope records are read without further settings.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files"
+          ],
+          "properties": {
+            "files": {
+              "$ref": "#/$defs/globs"
+            },
+            "exclude": {
+              "$ref": "#/$defs/globs"
+            },
+            "linked_by": {
+              "description": "Fields of records in other formats that name code.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "in",
+                  "field"
+                ],
+                "properties": {
+                  "in": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "field": {
+                    "description": "A field listed in the paths of 'in'.",
+                    "$ref": "#/$defs/text"
+                  },
+                  "name": {
+                    "description": "A field listed in the references of 'in', such as the feature a table row is about. The report names it instead of the record.",
+                    "$ref": "#/$defs/text"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "numbered_sections": {
+          "description": "Citations such as 'E023 §9' must name a numbered heading in the file that record points to.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "set",
+              "field",
+              "heading",
+              "citation",
+              "files"
+            ],
+            "properties": {
+              "set": {
+                "$ref": "#/$defs/text"
+              },
+              "field": {
+                "description": "The paths field that names the source file.",
+                "$ref": "#/$defs/text"
+              },
+              "heading": {
+                "description": "Matches a heading line; its one group is the section number.",
+                "$ref": "#/$defs/text"
+              },
+              "citation": {
+                "description": "Matches a citation, with groups named id and section. An optional group named occurrence says which repeat of a section number is meant, counting from 1.",
+                "$ref": "#/$defs/text"
+              },
+              "marker": {
+                "description": "Text that only appears in citations, such as '§'. Any use outside a complete citation or a code span is a problem, so shorthand is not skipped.",
+                "$ref": "#/$defs/text"
+              },
+              "files": {
+                "$ref": "#/$defs/globs"
+              },
+              "exclude": {
+                "$ref": "#/$defs/globs"
+              }
+            }
+          }
+        },
+        "mentions": {
+          "description": "Any ID of these sets that appears in these files must be defined.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "files",
+              "sets"
+            ],
+            "properties": {
+              "files": {
+                "$ref": "#/$defs/globs"
+              },
+              "exclude": {
+                "$ref": "#/$defs/globs"
+              },
+              "sets": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            }
+          }
+        },
+        "accepted_warnings": {
+          "description": "Known warnings, reported separately. If more than 'count' match, none are accepted; if fewer match, the entry itself gets a warning.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "where",
+              "text",
+              "reason"
+            ],
+            "properties": {
+              "code": {
+                "$ref": "#/$defs/text"
+              },
+              "where": {
+                "description": "The file, or the set as sets.NAME, that the warning is about.",
+                "$ref": "#/$defs/text"
+              },
+              "text": {
+                "description": "Text the warning message contains.",
+                "$ref": "#/$defs/text"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 1
+              },
+              "reason": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        },
+        "links": {
+          "description": "Relative Markdown links in these files must resolve, including headings.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files"
+          ],
+          "properties": {
+            "files": {
+              "$ref": "#/$defs/globs"
+            },
+            "exclude": {
+              "$ref": "#/$defs/globs"
+            }
+          }
+        }
+      },
+      "$defs": {
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "globs": {
+          "description": "Glob patterns relative to the project folder.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).*\\S"
+          }
+        },
+        "set": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files"
+          ],
+          "properties": {
+            "files": {
+              "$ref": "#/$defs/globs"
+            },
+            "exclude": {
+              "$ref": "#/$defs/globs"
+            },
+            "table": {
+              "description": "Read Markdown tables whose header has all of these columns.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "records": {
+              "description": "Dotted path to the list of records in a YAML or JSON file. Without it, the file is one record or a list of them.",
+              "$ref": "#/$defs/text"
+            },
+            "id": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "field",
+                "pattern"
+              ],
+              "properties": {
+                "field": {
+                  "$ref": "#/$defs/text"
+                },
+                "pattern": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            },
+            "schema": {
+              "description": "document-envelope, knowledge-record, change-contract, verification-result, or a project-relative .json file.",
+              "type": "string",
+              "anyOf": [
+                {
+                  "enum": [
+                    "document-envelope",
+                    "knowledge-record",
+                    "change-contract",
+                    "verification-result"
+                  ]
+                },
+                {
+                  "pattern": "\\.json$"
+                }
+              ]
+            },
+            "fields": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "optional": {
+                    "description": "Allow the field to be absent from every record. Otherwise that is a problem, because it usually means the name is misspelled.",
+                    "type": "boolean"
+                  },
+                  "values": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {}
+                  },
+                  "pattern": {
+                    "$ref": "#/$defs/text"
+                  }
+                },
+                "minProperties": 1,
+                "not": {
+                  "required": [
+                    "required",
+                    "optional"
+                  ]
+                }
+              }
+            },
+            "references": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "field",
+                  "to"
+                ],
+                "properties": {
+                  "field": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "to": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/text"
+                    }
+                  },
+                  "optional": {
+                    "description": "Allow the field to be absent from every record. Otherwise that is a problem, because it usually means the name is misspelled.",
+                    "type": "boolean"
+                  },
+                  "separator": {
+                    "description": "Split text values on this, for example a comma in a table cell.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "none": {
+                    "description": "Values that mean 'nothing here', such as a dash.",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "paths": {
+                    "description": "The field also holds project files. A value containing '/' is checked as a path from the project root, and anything else as an ID.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "paths": {
+              "description": "Fields holding project files, with an optional #heading.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "base": {
+                    "description": "Folder the paths are relative to.",
+                    "$ref": "#/$defs/text"
+                  },
+                  "optional": {
+                    "description": "Allow the field to be absent from every record. Otherwise that is a problem, because it usually means the name is misspelled.",
+                    "type": "boolean"
+                  },
+                  "separator": {
+                    "description": "Split text values on this, for example a comma in a table cell.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "none": {
+                    "description": "Values that mean 'nothing here', such as a dash.",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "not": {
+            "required": [
+              "table",
+              "records"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "samples": {
+    "document-envelope": [
+      {
+        "name": "minimal, without version or lifecycle",
+        "record": {
+          "kind": "feature",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {}
+        }
+      },
+      {
+        "name": "versioned draft",
+        "record": {
+          "kind": "feature",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {},
+          "schema_version": "0.2",
+          "lifecycle": "draft"
+        }
+      },
+      {
+        "name": "approved, not yet implemented",
+        "record": {
+          "kind": "feature",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {},
+          "lifecycle": "approved",
+          "approval": {
+            "approved_by": "Maintainer",
+            "approved_at": "2026-12-23",
+            "rationale": "Reviewed with the export design.",
+            "version": "1"
+          },
+          "version": "1"
+        }
+      },
+      {
+        "name": "withdrawn with a reason",
+        "record": {
+          "kind": "feature",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {},
+          "lifecycle": "withdrawn",
+          "lifecycle_reason": "Replaced by a plug-in."
+        }
+      },
+      {
+        "name": "typed relationship",
+        "record": {
+          "kind": "feature",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {},
+          "relationships": [
+            {
+              "type": "derived_from",
+              "target": "RULE-001",
+              "target_version": "1",
+              "confidence": "known",
+              "evidence": [
+                "docs/export.md#rules"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "namespaced extensions",
+        "record": {
+          "kind": "acme:playbook",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {},
+          "relationships": [
+            {
+              "type": "acme:reviewed_with",
+              "target": "FEATURE-002"
+            }
+          ]
+        }
+      },
+      {
+        "name": "revised record that states its version",
+        "record": {
+          "kind": "feature",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {},
+          "schema_version": "0.3",
+          "version": "2"
+        }
+      },
+      {
+        "name": "dated version and a file target",
+        "record": {
+          "kind": "feature",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {},
+          "version": "2026-12-24",
+          "relationships": [
+            {
+              "type": "implemented_by",
+              "target": "./Makefile"
+            }
+          ]
+        }
+      },
+      {
+        "name": "inferred link without evidence",
+        "record": {
+          "kind": "feature",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {},
+          "relationships": [
+            {
+              "type": "constrained_by",
+              "target": "RULE-001",
+              "confidence": "inferred"
+            }
+          ]
+        }
+      },
+      {
+        "name": "dependency",
+        "record": {
+          "kind": "feature",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {},
+          "relationships": [
+            {
+              "type": "depends_on",
+              "target": "FEATURE-002"
+            }
+          ]
+        }
+      },
+      {
+        "name": "approval limited to a scope",
+        "record": {
+          "kind": "feature",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {},
+          "lifecycle": "approved",
+          "approval": {
+            "approved_by": "Maintainer",
+            "approved_at": "2026-12-23",
+            "rationale": "Reviewed with the export design.",
+            "version": "1",
+            "scope": "Pilot site only."
+          },
+          "version": "1"
+        }
+      },
+      {
+        "name": "criteria linked to a check and a rule",
+        "record": {
+          "kind": "feature",
+          "id": "FEATURE-001",
+          "status": "proposed",
+          "title": "Add a settings export",
+          "payload": {},
+          "schema_version": "0.6",
+          "criteria": [
+            {
+              "id": "AC-1",
+              "statement": "Exported settings can be imported again."
+            },
+            {
+              "id": "AC-2",
+              "given": "an unknown field",
+              "when": "settings are imported",
+              "then": "the field is reported"
+            }
+          ],
+          "relationships": [
+            {
+              "type": "verified_by",
+              "target": "CHECK-001",
+              "criteria": [
+                "AC-1",
+                "AC-2"
+              ]
+            },
+            {
+              "type": "constrained_by",
+              "target": "RULE-001",
+              "criteria": [
+                "AC-2"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "check",
+        "record": {
+          "kind": "check",
+          "id": "CHECK-001",
+          "status": "implemented",
+          "title": "Settings round trip",
+          "payload": {
+            "method": "test",
+            "procedure": "make test",
+            "passes_when": "Every case passes.",
+            "required_evidence": [
+              "Counts for each state"
+            ],
+            "preconditions": [
+              "A PHP runtime is installed."
+            ],
+            "limits": [
+              "Covers only the supported fields."
+            ]
+          }
+        }
+      },
+      {
+        "name": "check that lists the files that affect it",
+        "record": {
+          "kind": "check",
+          "id": "CHECK-001",
+          "status": "implemented",
+          "title": "Settings round trip",
+          "payload": {
+            "method": "test",
+            "procedure": "make test",
+            "passes_when": "Every case passes.",
+            "required_evidence": [
+              "Counts for each state"
+            ],
+            "preconditions": [
+              "A PHP runtime is installed."
+            ],
+            "limits": [
+              "Covers only the supported fields."
+            ],
+            "affected_by": [
+              "src/export/",
+              "src/**/*.py",
+              "package-lock.json"
+            ]
+          }
+        }
+      },
+      {
+        "name": "check with a method of its own",
+        "record": {
+          "kind": "check",
+          "id": "CHECK-001",
+          "status": "designed",
+          "title": "Reporting line drill",
+          "payload": {
+            "method": "acme:drill",
+            "procedure": "make test",
+            "passes_when": "Every case passes.",
+            "required_evidence": [
+              "Counts for each state"
+            ]
+          }
+        }
+      }
+    ],
+    "knowledge-record": [
+      {
+        "name": "known from measured evidence",
+        "record": {
+          "id": "K-001",
+          "subject": "settings export",
+          "classification": "known",
+          "status": "observed",
+          "evidence": [
+            {
+              "source": "src/export.py",
+              "summary": "Export writes every supported field.",
+              "revision": "77048ab",
+              "basis": "measured"
+            }
+          ],
+          "schema_version": "0.2"
+        }
+      },
+      {
+        "name": "inferred without evidence",
+        "record": {
+          "id": "K-003",
+          "subject": "s",
+          "classification": "inferred",
+          "status": "observed"
+        }
+      },
+      {
+        "name": "known with origin evidence alongside support",
+        "record": {
+          "id": "K-001",
+          "subject": "settings export",
+          "classification": "known",
+          "status": "observed",
+          "evidence": [
+            {
+              "source": "src/export.py",
+              "summary": "Export writes every supported field.",
+              "revision": "77048ab",
+              "basis": "measured"
+            },
+            {
+              "source": "./notes.md",
+              "summary": "Where the idea came from.",
+              "role": "origin",
+              "unversioned": "working notes, not under version control"
+            }
+          ]
+        }
+      },
+      {
+        "name": "question with an owner",
+        "record": {
+          "id": "K-002",
+          "subject": "export format",
+          "classification": "unknown",
+          "status": "questioned",
+          "question": "Which format is required?",
+          "settled_by": "Data owner"
+        }
+      },
+      {
+        "name": "decided, approver not recorded",
+        "record": {
+          "id": "K-002",
+          "subject": "export format",
+          "classification": "uncertain",
+          "status": "decided",
+          "question": "Which format is required?",
+          "answer": "JSON.",
+          "decision": "Export as JSON."
+        }
+      },
+      {
+        "name": "owner direction without a source",
+        "record": {
+          "id": "K-002",
+          "subject": "export format",
+          "classification": "uncertain",
+          "status": "decided",
+          "question": "Which format is required?",
+          "answer": "JSON.",
+          "decision": "Export as JSON.",
+          "decision_status": "direction",
+          "decision_basis": "owner-direction",
+          "decided_by": "Project owner",
+          "decided_at": "2026-12-22"
+        }
+      },
+      {
+        "name": "approved decision",
+        "record": {
+          "id": "K-002",
+          "subject": "export format",
+          "classification": "uncertain",
+          "status": "decided",
+          "question": "Which format is required?",
+          "answer": "JSON.",
+          "decision": "Export as JSON.",
+          "decision_status": "approved",
+          "decided_by": "Board",
+          "decided_at": "2026-12-22T10:00:00Z"
+        }
+      },
+      {
+        "name": "decision based on evidence",
+        "record": {
+          "id": "K-002",
+          "subject": "export format",
+          "classification": "uncertain",
+          "status": "decided",
+          "question": "Which format is required?",
+          "answer": "JSON.",
+          "decision": "Export as JSON.",
+          "decision_basis": "evidence",
+          "evidence": [
+            {
+              "source": "src/export.py",
+              "summary": "Export writes every supported field.",
+              "revision": "77048ab",
+              "basis": "measured"
+            }
+          ]
+        }
+      },
+      {
+        "name": "drift resolved by fixing code",
+        "record": {
+          "id": "K-009",
+          "subject": "export format",
+          "classification": "uncertain",
+          "status": "decided",
+          "question": "Which format is required?",
+          "answer": "JSON.",
+          "decision": "Export as JSON.",
+          "supersedes": "K-008",
+          "decided_by": "Maintainer",
+          "outcome": "fix-code"
+        }
+      },
+      {
+        "name": "divergence accepted for now",
+        "record": {
+          "id": "K-009",
+          "subject": "export format",
+          "classification": "uncertain",
+          "status": "decided",
+          "question": "Which format is required?",
+          "answer": "JSON.",
+          "decision": "Export as JSON.",
+          "supersedes": "K-008",
+          "decided_by": "Maintainer",
+          "outcome": "accept-divergence",
+          "revisit_when": [
+            "The next major release"
+          ]
+        }
+      },
+      {
+        "name": "assumption",
+        "record": {
+          "id": "A-001",
+          "subject": "users",
+          "classification": "uncertain",
+          "status": "assumed",
+          "needed_validation": "Survey of current users"
+        }
+      },
+      {
+        "name": "conflict",
+        "record": {
+          "id": "C-001",
+          "subject": "retention",
+          "classification": "uncertain",
+          "status": "conflicting",
+          "evidence": [
+            {
+              "source": "src/export.py",
+              "summary": "Export writes every supported field.",
+              "revision": "77048ab",
+              "basis": "measured"
+            }
+          ],
+          "conflict": {
+            "positions": [
+              "The charter says 30 days.",
+              "The policy says 90 days."
+            ],
+            "impact": "Data may be deleted too early.",
+            "resolution_path": "The data owner decides."
+          }
+        }
+      },
+      {
+        "name": "expired with a reason",
+        "record": {
+          "id": "K-001",
+          "subject": "settings export",
+          "classification": "known",
+          "status": "observed",
+          "evidence": [
+            {
+              "source": "src/export.py",
+              "summary": "Export writes every supported field.",
+              "revision": "77048ab",
+              "basis": "measured"
+            }
+          ],
+          "validity": "expired",
+          "validity_reason": "src/export.py changed."
+        }
+      },
+      {
+        "name": "evidence that says how it was collected",
+        "record": {
+          "id": "K-001",
+          "subject": "settings export",
+          "classification": "known",
+          "status": "observed",
+          "evidence": [
+            {
+              "source": "src/export.py",
+              "summary": "Export writes every supported field.",
+              "revision": "77048ab",
+              "basis": "measured",
+              "observed_at": "2026-12-24",
+              "method": "run",
+              "procedure": "pytest -q tests/export",
+              "collected_by": "Maintainer",
+              "redacted": "The user names in the output, because they are personal data."
+            }
+          ],
+          "schema_version": "0.2"
+        }
+      },
+      {
+        "name": "known from a dated digest",
+        "record": {
+          "id": "K-001",
+          "subject": "settings export",
+          "classification": "known",
+          "status": "observed",
+          "evidence": [
+            {
+              "source": "https://example.com/limits",
+              "summary": "The limit is 10.",
+              "basis": "measured",
+              "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "observed_at": "2026-12-24",
+              "method": "fetch"
+            }
+          ],
+          "schema_version": "0.2"
+        }
+      },
+      {
+        "name": "inferred from a live web page",
+        "record": {
+          "id": "K-001",
+          "subject": "settings export",
+          "classification": "inferred",
+          "status": "observed",
+          "evidence": [
+            {
+              "source": "https://example.com/limits",
+              "summary": "The limit is 10.",
+              "basis": "measured",
+              "unversioned": "live web page",
+              "observed_at": "2026-12-24T10:00:00Z",
+              "method": "fetch"
+            }
+          ],
+          "schema_version": "0.2"
+        }
+      },
+      {
+        "name": "known, with unversioned evidence alongside",
+        "record": {
+          "id": "K-001",
+          "subject": "settings export",
+          "classification": "known",
+          "status": "observed",
+          "evidence": [
+            {
+              "source": "src/export.py",
+              "summary": "Export writes every supported field.",
+              "revision": "77048ab",
+              "basis": "measured"
+            },
+            {
+              "source": "https://example.com/limits",
+              "summary": "The limit is 10.",
+              "basis": "measured",
+              "unversioned": "live web page",
+              "observed_at": "2026-12-24T10:00:00Z",
+              "method": "fetch"
+            }
+          ],
+          "schema_version": "0.2"
+        }
+      },
+      {
+        "name": "inferred from an undated digest",
+        "record": {
+          "id": "K-001",
+          "subject": "settings export",
+          "classification": "inferred",
+          "status": "observed",
+          "evidence": [
+            {
+              "source": "https://example.com/limits",
+              "summary": "The limit is 10.",
+              "basis": "measured",
+              "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              "method": "fetch"
+            }
+          ],
+          "schema_version": "0.2"
+        }
+      }
+    ],
+    "change-contract": [
+      {
+        "name": "minimal",
+        "record": {
+          "change": {
+            "intent": "Add export"
+          },
+          "summary_confidence": "uncertain"
+        }
+      },
+      {
+        "name": "bound to revisions",
+        "record": {
+          "schema_version": "0.2",
+          "change": {
+            "intent": "Add export",
+            "base_revision": "2fe9223",
+            "head_revision": "00cbca6"
+          },
+          "summary_confidence": "inferred"
+        }
+      }
+    ],
+    "verification-result": [
+      {
+        "name": "minimal",
+        "record": {
+          "id": "RESULT-1",
+          "check": "CHECK-1@1",
+          "specifications": [
+            "FEATURE-1@1#AC-1"
+          ],
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "state": "passed",
+          "summary": "40 tests passed.",
+          "ran_at": "2026-12-24",
+          "ran_by": "CI"
+        }
+      },
+      {
+        "name": "every field",
+        "record": {
+          "id": "RESULT-2",
+          "check": "CHECK-1@2",
+          "specifications": [
+            "FEATURE-1@2",
+            "shared:RULE-1@1.0"
+          ],
+          "commit": "abababababababababababababababababababababababababababababababab",
+          "state": "passed",
+          "summary": "40 tests passed.",
+          "ran_at": "2026-12-24T10:15:00Z",
+          "ran_by": "CI",
+          "schema_version": "0.6",
+          "uncommitted": "The new test file.",
+          "counts": {
+            "passed": 1087,
+            "skipped": 19
+          },
+          "environment": {
+            "php": "8.5.14"
+          },
+          "output": {
+            "location": "https://ci.example.com/runs/1",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "redacted": "A customer name in one test's output.",
+          "corrects": "RESULT-1"
+        }
+      },
+      {
+        "name": "failed",
+        "record": {
+          "id": "RESULT-1",
+          "check": "CHECK-1@1",
+          "specifications": [
+            "FEATURE-1@1#AC-1"
+          ],
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "state": "failed",
+          "summary": "Why, or what was seen.",
+          "ran_at": "2026-12-24",
+          "ran_by": "CI"
+        }
+      },
+      {
+        "name": "inconclusive",
+        "record": {
+          "id": "RESULT-1",
+          "check": "CHECK-1@1",
+          "specifications": [
+            "FEATURE-1@1#AC-1"
+          ],
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "state": "inconclusive",
+          "summary": "Why, or what was seen.",
+          "ran_at": "2026-12-24",
+          "ran_by": "CI"
+        }
+      },
+      {
+        "name": "errored",
+        "record": {
+          "id": "RESULT-1",
+          "check": "CHECK-1@1",
+          "specifications": [
+            "FEATURE-1@1#AC-1"
+          ],
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "state": "errored",
+          "summary": "Why, or what was seen.",
+          "ran_at": "2026-12-24",
+          "ran_by": "CI"
+        }
+      },
+      {
+        "name": "blocked",
+        "record": {
+          "id": "RESULT-1",
+          "check": "CHECK-1@1",
+          "specifications": [
+            "FEATURE-1@1#AC-1"
+          ],
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "state": "blocked",
+          "summary": "Why, or what was seen.",
+          "ran_at": "2026-12-24",
+          "ran_by": "CI"
+        }
+      },
+      {
+        "name": "skipped",
+        "record": {
+          "id": "RESULT-1",
+          "check": "CHECK-1@1",
+          "specifications": [
+            "FEATURE-1@1#AC-1"
+          ],
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "state": "skipped",
+          "summary": "Why, or what was seen.",
+          "ran_at": "2026-12-24",
+          "ran_by": "CI"
+        }
+      }
+    ],
+    "checker-config": [
+      {
+        "name": "minimal",
+        "record": {
+          "version": "0.1",
+          "sets": {
+            "rules": {
+              "files": [
+                "rules.yaml"
+              ],
+              "id": {
+                "field": "id",
+                "pattern": "R\\d+"
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "table",
+        "record": {
+          "version": "0.1",
+          "sets": {
+            "a": {
+              "files": [
+                "a.md"
+              ],
+              "table": [
+                "ID"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "accepted warning",
+        "record": {
+          "version": "0.1",
+          "sets": {
+            "rules": {
+              "files": [
+                "rules.yaml"
+              ],
+              "id": {
+                "field": "id",
+                "pattern": "R\\d+"
+              }
+            }
+          },
+          "accepted_warnings": [
+            {
+              "code": "ambiguous-section",
+              "where": "docs/guide.md",
+              "text": "E001 has 2 sections numbered 1",
+              "reason": "Source is kept as written."
+            }
+          ]
+        }
+      },
+      {
+        "name": "code",
+        "record": {
+          "version": "0.1",
+          "sets": {
+            "rules": {
+              "files": [
+                "rules.yaml"
+              ]
+            }
+          },
+          "code": {
+            "files": [
+              "src/**/*.py"
+            ],
+            "exclude": [
+              "src/gen/*"
+            ],
+            "linked_by": [
+              {
+                "in": "rules",
+                "field": "code",
+                "name": "feature"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
