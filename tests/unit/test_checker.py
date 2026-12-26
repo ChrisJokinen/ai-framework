@@ -1099,6 +1099,19 @@ class GateTests(ProjectTestCase):
             with self.subTest(sets), self.assertRaisesRegex(ConfigError, "gates.merge"):
                 self.run_gates([self.feature()], [{}], names=(), gates={"merge": [{"in": sets}]})
 
+    def test_a_gate_name_that_yaml_does_not_read_as_text_is_refused(self):
+        """Unquoted, YAML reads these as a number and as true."""
+        for name in ("1", "on"):
+            text = "version: '0.1'\nsets: {specs: {files: [specs.json], schema: document-envelope}}\ngates:\n  %s: [{in: [specs]}]\n"
+            for written in (name, f"'{name}'"):
+                self.write({".ai-spec/checker.yaml": text % written})
+                with self.subTest(written):
+                    if written == name:
+                        with self.assertRaises(ConfigError):
+                            load_config(self.root / ".ai-spec/checker.yaml")
+                    else:
+                        self.assertEqual(list(load_config(self.root / ".ai-spec/checker.yaml")["gates"]), [name])
+
     def test_the_option(self):
         self.run_gates([self.feature(), self.check_record()], [{"state": "failed"}])
         run = CommandTests.run_main

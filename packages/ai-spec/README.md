@@ -296,6 +296,7 @@ Repeat the option to apply several gates. Without it, no gate applies.
 - **Without `blocks`, only `passing` gets through.** With it, only the listed statuses are stopped.
 - **`no criterion`** is the status of a record without any. Checks are left out.
 - **A rule is judged by the criteria that cover it,** as in the report.
+- **Put quotes around names that YAML does not read as text,** such as `"1"` or `"on"`.
 - **`where` limits the records.** An entry that finds nothing to judge is an error (`empty-gate`).
 - **Blocking `out of date`** means that a change to the code cannot be merged until its checks have run again
   and their results are recorded. That often suits a release better than a merge.
