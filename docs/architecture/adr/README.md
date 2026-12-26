@@ -40,3 +40,4 @@ needs explicit maintainer approval. What has been built is tracked in the
 | ADR-024 | [Coverage report](ADR-024-coverage-report.md) |
 | ADR-025 | [Changed code that no record mentions](ADR-025-changed-code.md) |
 | ADR-026 | [Reviewer independence](ADR-026-reviewer-independence.md) |
+| ADR-027 | [Evidence gates](ADR-027-evidence-gates.md) |

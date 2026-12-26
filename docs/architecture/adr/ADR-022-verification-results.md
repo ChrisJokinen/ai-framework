@@ -84,7 +84,8 @@ A project could have kept results as its own kind of envelope record. We tried t
 | `output` file that does not exist | Not reported; output may be deleted |
 
 The summary counts results in each state, leaving out corrected ones. A `failed` result is not a
-problem for the checker. Whether it blocks a merge belongs to AF-B23.
+problem for the checker. A project can block a merge with a gate
+([ADR-027](ADR-027-evidence-gates.md)).
 
 ## What already follows this
 

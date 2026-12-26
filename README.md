@@ -97,7 +97,7 @@ This makes OpenApprentice a useful example of applying the ideas—not a runtime
 - A runtime or bootstrap command.
 - Repository or language analyzers.
 - Semantic change-impact analysis.
-- Verification execution, traceability queries beyond the checker's coverage check, or workflow gates.
+- Verification execution, or traceability queries beyond the checker's coverage report.
 - AI-provider, GitHub, GitLab, or CI integrations.
 
 **Future direction**

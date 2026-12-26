@@ -136,7 +136,8 @@ check's `affected_by` changes. `ai-spec-check` says which checks have no current
 To see which criteria pass, fail, or have no check, and which rules have no criterion, run
 `ai-spec-check --report`. [ADR-024](../architecture/adr/ADR-024-coverage-report.md) has the details. If you also
 [say which files are code](../../packages/ai-spec/README.md#code-that-no-record-names), it lists those that no
-record names.
+record names. To stop a merge or a release when a criterion fails or has no passing evidence, define
+[gates](../../packages/ai-spec/README.md#gates).
 
 `status` says how far the work is implemented; `lifecycle` says what authority
 the document has. Moving to `lifecycle: approved` requires a `version` and an

@@ -63,7 +63,7 @@ Make the records useful for verification and traceability.
 | AF-B15 | Define requirement-to-component and requirement-to-test links | Partly done | AF-B02, AF-B06, AF-B07 |
 | AF-B16 | Define coverage queries and reports | Done | AF-B09, AF-B10, AF-B15 |
 | AF-B21 | Validate additive compatibility mapping | Partly done | AF-B08, AF-B15, AF-B16 |
-| AF-B23 | Define evidence gates | Not started | AF-B09, AF-B11 |
+| AF-B23 | Define evidence gates | Done | AF-B09, AF-B11 |
 | AF-B25 | Define expiring external facts | Not started | AF-B03, AF-B11 |
 
 ### Later
@@ -436,6 +436,9 @@ Validate:
 - Any compatibility gaps feed back into the format and migration design.
 
 ### AF-B23: Define evidence gates
+
+**Done:** [ADR-027](adr/ADR-027-evidence-gates.md) defines named gates in the checker's configuration, and
+`ai-spec-check --gate` applies them. Facts that change outside the repository belong to AF-B25.
 
 A check passes only with evidence, a date, and a named confirmer. An unanswered check counts as
 failed, and a passed check reopens when it stops being true. Suggested by

@@ -100,7 +100,7 @@ name only a file.
 | `supersedes` names a single criterion; it replaces whole records | Error |
 | Criterion that no `verified_by` link names | Counted in the summary; not a problem |
 
-The last is coverage information. Whether it should block a merge is up to each project (AF-B23).
+The last is coverage information. Whether it should block a merge is up to each project ([ADR-027](ADR-027-evidence-gates.md)).
 
 A criterion of an older version, such as `FEATURE-046@1#AC-4`, is not looked up. The reference gets the
 usual version warning (ADR-015).

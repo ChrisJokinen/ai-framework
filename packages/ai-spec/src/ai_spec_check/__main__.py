@@ -24,7 +24,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--report", action="store_true",
-        help="also print the status of each criterion and rule; this does not change the exit code",
+        help="also print the status of each criterion and rule; this option does not change the exit code",
+    )
+    parser.add_argument(
+        "--gate", metavar="NAME", action="append", default=[],
+        help="also apply this gate from the configuration, which blocks criteria by their status; can be repeated",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     options = parser.parse_args(argv)
@@ -32,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
         if not options.root.is_dir():
             raise ConfigError(f"{options.root} is not a folder")
         config_path = options.config or options.root / ".ai-spec/checker.yaml"
-        report = check(options.root, load_config(config_path), options.since, config_path)
+        report = check(options.root, load_config(config_path), options.since, config_path, options.gate)
     except ConfigError as exc:
         print(f"ai-spec-check could not run: {exc}", file=sys.stderr)
         return 2

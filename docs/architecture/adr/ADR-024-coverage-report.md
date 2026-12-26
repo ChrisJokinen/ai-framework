@@ -40,7 +40,7 @@ project was told.
    ```
 
 2. **It reports and never judges.** It adds no problems or warnings and does not change the exit code.
-   Blocking a merge belongs to AF-B23. "Passing" means that the checks passed, not that the criterion is
+   Blocking a merge is for gates ([ADR-027](ADR-027-evidence-gates.md)). "Passing" means that the checks passed, not that the criterion is
    met (ADR-021), and the report says so.
 3. **The usual summary gets the counts without the option,** such as "4 criteria: 1 failing, 3 passing",
    instead of "0 not linked to a check".

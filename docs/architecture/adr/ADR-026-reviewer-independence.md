@@ -66,7 +66,7 @@ that did the work.
    answer a reviewer's `failed` with a pass of their own. A failure counts whoever found it. The report still
    mentions a later pass that was not counted.
 8. **The report still never judges.** There are no new errors or warnings. Requiring an independent review
-   before a merge belongs to AF-B23.
+   before a merge is for gates ([ADR-027](ADR-027-evidence-gates.md)).
 
 ### Approval
 
