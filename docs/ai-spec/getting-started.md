@@ -133,6 +133,9 @@ A result goes out of date when the check or feature gets a new version, or when 
 check's `affected_by` changes. `ai-spec-check` says which checks have no current result.
 [ADR-023](../architecture/adr/ADR-023-out-of-date-results.md) has the details.
 
+To see which criteria pass, fail, or have no check, and which rules have no criterion, run
+`ai-spec-check --report`. [ADR-024](../architecture/adr/ADR-024-coverage-report.md) has the details.
+
 `status` says how far the work is implemented; `lifecycle` says what authority
 the document has. Moving to `lifecycle: approved` requires a `version` and an
 `approval` naming who approved it, when, and which version:

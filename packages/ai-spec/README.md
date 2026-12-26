@@ -20,6 +20,7 @@ ai-spec-check                       # uses .ai-spec/checker.yaml in the current 
 ai-spec-check path/to/project --config path/to/checker.yaml
 ai-spec-check --strict              # also fail on warnings; recommended for CI
 ai-spec-check --since origin/main   # also catch edits to approved records and results
+ai-spec-check --report              # also list the status of every criterion and rule
 ```
 
 | Exit code | Meaning |
@@ -119,7 +120,7 @@ rules, and the [getting-started guide](../../docs/ai-spec/getting-started.md) ha
 | `duplicate-criterion` | One record has two criteria with the same ID |
 | `unknown-criterion` | A link, or a reference such as `FEATURE-046#AC-9`, names a criterion that does not exist |
 
-The summary counts the criteria that no `verified_by` link names. That is not a problem, even with
+The summary counts the criteria in each [status](#coverage-report). None of them is a problem, even with
 `--strict`. A link that does not say which criteria it covers does not count. Being linked to a check
 does not mean that the check ran or passed.
 
@@ -235,6 +236,43 @@ affected_by: [src/export/, "src/**/*.sql", package-lock.json]
 - **Only committed files are compared.** This uses the local Git history, so in CI download all of it, as
   shown under [edits to approved records](#edits-to-approved-records).
 - **"Current" is only as good as the list.** The checker cannot tell that a file is missing from it.
+
+### Coverage report
+
+`ai-spec-check --report` lists every criterion and rule in your `document-envelope` records, following
+[ADR-024](../../docs/architecture/adr/ADR-024-coverage-report.md):
+
+```text
+Criteria: 1 failing, 1 passing, 1 not linked
+  FEATURE-001 (draft)
+    AC-1  failing      CHECK-001: RESULT-015 failed
+    AC-2  passing      CHECK-002: RESULT-012 passed
+    AC-3  not linked   not counted: CHECK-003 (inferred)
+Rules: 1 of 2 have no criterion
+  RULE-001  2 criteria: 1 failing, 1 passing
+  RULE-002  no criterion
+```
+
+| Status | Meaning |
+| --- | --- |
+| `failing` | The latest current result of a linked check is `failed` |
+| `unsettled` | It is `inconclusive`, `errored`, `blocked`, or `skipped` |
+| `out of date` | A linked check has results for the criterion, but none is known to be current |
+| `not run` | A linked check has no result for the criterion |
+| `passing` | The latest current result of every linked check is `passed` |
+| `file only` | Linked to a test file but to no check, so no result can be recorded |
+| `not linked` | No `verified_by` link that counts names the criterion |
+
+- **It only reports.** It adds no problems and does not change the exit code. Without the option, the
+  summary still counts the criteria in each status.
+- **With several checks, the worst one decides,** in the order of the table.
+- **Links must name the criterion in `criteria`.** Links that do not, and links marked `inferred`,
+  `uncertain`, or `unknown`, are shown as "not counted".
+- **A rule is covered by** its own criteria and by those linked to it with `constrained_by` or `satisfies`.
+- **"No code linked"** means that no `implemented_by` link that counts names the criterion.
+- **Passing does not mean that the criterion is met.** That depends on how good the check is.
+
+Records in your own format are not in the report. Use the `coverage` setting for those.
 
 ### Record versions and other projects
 

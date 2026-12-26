@@ -109,7 +109,7 @@ class LinkTests(ProjectTestCase):
 
 
 class CriteriaTests(ProjectTestCase):
-    """ADR-021: a criterion that nothing checks is counted, not reported as a problem."""
+    """ADR-024: the usual summary counts criteria by status, and none of them is a problem."""
 
     def summary(self, *records):
         self.write({"items.json": json.dumps(records), "test.py": ""})
@@ -127,14 +127,14 @@ class CriteriaTests(ProjectTestCase):
         ]
         return record
 
-    def test_criteria_without_a_check_are_counted(self):
+    def test_criteria_are_counted_by_status(self):
         self.assertEqual(self.summary(self.record("X-1", ["AC-1", "AC-2"], [("verified_by", ["AC-1", "AC-2"])])),
-                         ["items: 2 criteria, 0 not linked to a check"])
+                         ["items: 2 criteria: 2 file only"])
         # A link that names no criteria, or another type of link, does not count; nor does the same ID elsewhere.
         self.assertEqual(self.summary(
             self.record("X-1", ["AC-1", "AC-2"], [("verified_by", ["AC-1"]), ("implemented_by", ["AC-2"])]),
             self.record("X-2", ["AC-1", "AC-2"], [("verified_by", None)]),
-        ), ["items: 4 criteria, 3 not linked to a check"])
+        ), ["items: 4 criteria: 1 file only, 3 not linked"])
 
     def test_records_no_longer_in_use_are_not_counted(self):
         old = self.record("X-1", ["AC-1"], lifecycle="withdrawn", lifecycle_reason="Not needed.")
@@ -581,6 +581,278 @@ class FreshnessTests(ProjectTestCase):
         before = index.read_bytes(), index.stat().st_mtime_ns
         self.assertCurrent()
         self.assertEqual((index.read_bytes(), index.stat().st_mtime_ns), before)
+
+
+class CoverageTests(ProjectTestCase):
+    """ADR-024: the status of each criterion and rule."""
+
+    start = FreshnessTests.start
+    LINK = {"type": "verified_by", "target": "C-1", "criteria": ["AC-1"]}
+    CODE = {"type": "implemented_by", "target": "src/a.py", "criteria": ["AC-1"]}
+
+    def setUp(self):
+        super().setUp()
+        self.start()
+
+    def spec(self, identifier, *links, kind="feature", criteria=("AC-1",), **fields):
+        record = {"kind": kind, "id": identifier, "version": "1", "status": "implemented", "title": "t", "payload": {}, **fields}
+        if criteria:
+            record["criteria"] = [{"id": name, "statement": "Holds."} for name in criteria]
+        if links:
+            record["relationships"] = list(links)
+        return record
+
+    def check_record(self, identifier="C-1", affected_by=("src",), **fields):
+        return self.spec(identifier, kind="check", criteria=(), **{
+            "payload": {**ResultTests.CHECK["payload"], "affected_by": list(affected_by)}, **fields})
+
+    def report(self, specs, results=(), problems=()):
+        self.write({"specs.json": json.dumps(specs), "results.json": json.dumps([
+            {**RESULT, "id": f"T-{n}", "commit": self.tested, "state": "passed", **result} for n, result in enumerate(results, 1)
+        ])})
+        config = copy.deepcopy(ResultTests.CONFIG)
+        config["sets"]["specs"]["id"]["pattern"] = r"[CFR]-\d"
+        if not results:
+            del config["sets"]["results"]
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(config)})
+        report = check(self.root, config)
+        self.assertEqual(sorted(f.code for f in report.errors | report.warnings), sorted(problems))
+        return report
+
+    def criterion(self, *results, links=None, checks=None, problems=()):
+        """The report about AC-1 of F-1, without its indentation."""
+        links = [self.LINK, self.CODE] if links is None else links
+        specs = [self.spec("F-1", *links), *([self.check_record()] if checks is None else checks)]
+        lines = self.report(specs, results, problems).coverage
+        self.assertEqual(lines[1], "  F-1")
+        return [re.sub(r"  +", "  ", line.strip()) for line in lines[2:]]
+
+    def test_the_whole_report(self):
+        specs = [
+            self.spec(
+                "F-1", {**self.LINK, "criteria": ["AC-1", "AC-10"]}, {**self.CODE, "criteria": ["AC-1", "AC-10"]},
+                {"type": "constrained_by", "target": "R-1", "criteria": ["AC-1", "AC-10"]},
+                criteria=("AC-1", "AC-10"), lifecycle="draft",
+            ),
+            self.check_record(), self.spec("R-1", kind="rule", criteria=()), self.spec("R-2", kind="rule", criteria=()),
+            self.spec("R-3", kind="security-requirement", criteria=()),
+        ]
+        report = self.report(specs, [{}, {"specifications": ["F-1@1#AC-10"], "state": "failed"}])
+        self.assertEqual(report.coverage, [
+            "Criteria: 1 failing, 1 passing",
+            "  F-1 (draft)",
+            "    AC-1   passing      C-1: T-1 passed",
+            "    AC-10  failing      C-1: T-2 failed",
+            "Rules: 1 of 2 have no criterion",
+            "  R-1  2 criteria: 1 failing, 1 passing",
+            "  R-2  no criterion",
+            "Security requirements: 1 of 1 have no criterion",
+            "  R-3  no criterion",
+        ])
+        self.assertIn("specs: 2 criteria: 1 failing, 1 passing", report.summary)
+
+    def test_each_state(self):
+        for state, status in (
+            ("passed", "passing"), ("failed", "failing"), ("inconclusive", "unsettled"), ("errored", "unsettled"),
+            ("blocked", "unsettled"), ("skipped", "unsettled"),
+        ):
+            with self.subTest(state):
+                self.assertEqual(self.criterion({"state": state}), [f"AC-1  {status}  C-1: T-1 {state}"])
+
+    def test_without_a_result(self):
+        self.assertEqual(self.criterion(), ["AC-1  not run  C-1: no result"])
+        self.assertEqual(self.criterion(links=[self.CODE]), ["AC-1  not linked"])
+        self.assertEqual(self.criterion(links=[self.CODE, {**self.LINK, "target": "docs/c.md"}]), ["AC-1  file only  docs/c.md"])
+
+    def test_results_that_are_not_current(self):
+        self.write({"src/a.py": "2"})
+        self.commit()
+        old, new = {}, {"ran_at": "2026-12-25", "state": "failed"}
+        self.assertEqual(self.criterion(new, old),
+                         ["AC-1  out of date  C-1: T-1 failed, but is out of date, because src/a.py changed"])
+        self.tested = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.criterion({"uncommitted": "A new test."}),
+                         ["AC-1  out of date  C-1: T-1 passed, but is not known to be current, because it had uncommitted changes"])
+
+    def test_the_latest_current_result_decides(self):
+        first, later = {"ran_at": "2026-12-24"}, {"ran_at": "2026-12-25"}
+        failed = {"state": "failed"}
+        self.assertEqual(self.criterion({**later, **failed}, first), ["AC-1  failing  C-1: T-1 failed"])
+        self.assertEqual(self.criterion(later, {**first, **failed}), ["AC-1  passing  C-1: T-1 passed; T-2 failed earlier"])
+        self.assertEqual(self.criterion(later, {**first, **failed}, {**failed, "ran_at": "2026-12-23"}),
+                         ["AC-1  passing  C-1: T-1 passed; T-2 and 1 more failed earlier"])
+        # A failure that no longer applies is not held against the check, however recent it is.
+        self.assertEqual(self.criterion(first, {**later, **failed, "uncommitted": "A new test."}), ["AC-1  passing  C-1: T-1 passed"])
+
+    def test_the_worst_result_counts_if_the_order_is_unknown(self):
+        day, morning, evening = "2026-12-24", "2026-12-24T08:00:00Z", "2026-12-24T20:00:00Z"
+        for failed, passed, status in (
+            (day, day, "failing"), (day, evening, "failing"), (evening, day, "failing"), (morning, morning, "failing"),
+            (morning, evening, "passing"), (evening, morning, "failing"), (day, "2026-12-25", "passing"),
+            (day, "2026-12-25T00:00:00Z", "passing"), ("2026-12-24T23:30:00-01:00", day, "failing"),
+        ):
+            for order in (1, -1):
+                with self.subTest(failed=failed, passed=passed, order=order):
+                    results = [{"state": "failed", "ran_at": failed}, {"ran_at": passed}][::order]
+                    self.assertEqual(self.criterion(*results)[0].split("  ")[1], status)
+        self.assertEqual(self.criterion({"state": "skipped"}, {}), ["AC-1  unsettled  C-1: T-1 skipped"])
+
+    def test_corrected_results_are_left_out(self):
+        self.assertEqual(self.criterion({"state": "failed"}, {"corrects": "T-1"}), ["AC-1  passing  C-1: T-2 passed"])
+
+    def test_the_worst_check_decides(self):
+        """In the order failing, unsettled, out of date, not run, passing."""
+        checks = [self.check_record(f"C-{n}") for n in (1, 2)]
+        links = [self.LINK, {**self.LINK, "target": "C-2"}, self.CODE]
+        kinds = [
+            ("failing", {"state": "failed"}, "failed"), ("unsettled", {"state": "blocked"}, "blocked"),
+            ("out of date", {"uncommitted": "x"}, "passed, but is not known to be current, because it had uncommitted changes"),
+            ("not run", None, "no result"), ("passing", {}, "passed"),
+        ]
+        for n, (worst, first, text) in enumerate(kinds):
+            for _, second, other in kinds[n:]:
+                for one, two, says in ((first, second, (text, other)), (second, first, (other, text))):
+                    given = [{**result, "check": f"C-{k}@1"} for k, result in ((1, one), (2, two)) if result is not None]
+                    expected, count = [], 0
+                    for k, (result, words) in enumerate(zip((one, two), says), 1):
+                        count += result is not None
+                        expected.append(f"C-{k}: {words}" if result is None else f"C-{k}: T-{count} {words}")
+                    with self.subTest(expected):
+                        self.assertEqual(self.criterion(*given, links=links, checks=checks), [f"AC-1  {worst}  {expected[0]}", expected[1]])
+
+    def test_uncertain_links_are_shown_but_not_counted(self):
+        for confidence in ("inferred", "uncertain", "unknown"):
+            with self.subTest(confidence):
+                weak = {"confidence": confidence}
+                self.assertEqual(self.criterion({}, links=[{**self.LINK, **weak}, {**self.CODE, **weak}]), [
+                    f"AC-1  not linked  not counted: C-1 ({confidence})",
+                    "no code linked",
+                    f"not counted: src/a.py ({confidence})",
+                ])
+        known = {"confidence": "known", "evidence": ["docs/c.md"]}
+        self.assertEqual(self.criterion({}, links=[{**self.LINK, **known}, self.CODE]), ["AC-1  passing  C-1: T-1 passed"])
+
+    def test_whole_records_are_shown_but_not_counted(self):
+        links = [{"type": link["type"], "target": link["target"]} for link in (self.LINK, self.CODE)]
+        specs = [self.spec("F-1", *links), self.check_record()]
+        self.assertEqual(self.report(specs, [{"specifications": ["F-1@1"]}]).coverage[1:], [
+            "  F-1",
+            "    AC-1  not linked   no code linked",
+            "    not counted, because they name no criterion: C-1, src/a.py, T-1",
+        ])
+
+    def test_results_of_a_check_that_is_not_linked(self):
+        self.assertEqual(self.criterion({"state": "failed"}, links=[self.CODE]),
+                         ["AC-1  not linked  not counted: T-1 failed (C-1 is not linked)"])
+
+    def test_results_for_another_criterion_do_not_count(self):
+        specs = [self.spec("F-1", self.LINK, self.CODE, criteria=("AC-1", "AC-2")), self.spec("F-2"), self.check_record()]
+        lines = self.report(specs, [{"specifications": ["F-1@1#AC-2", "F-2@1#AC-1"]}]).coverage
+        self.assertEqual(lines[2], "    AC-1  not run      C-1: no result")
+
+    def test_checks_that_cannot_count(self):
+        retired = self.check_record(lifecycle="withdrawn", lifecycle_reason="Not needed.")
+        self.assertEqual(self.criterion({}, checks=[retired], problems=["retired-target"]),
+                         ["AC-1  not linked  not counted: C-1 (withdrawn)"])
+        self.assertEqual(self.criterion(links=[{**self.LINK, "target": "other:C-1"}, self.CODE], problems=["unchecked"]),
+                         ["AC-1  not linked  not counted: other:C-1 (not a check in these records)"])
+        for changes, problem in (({"kind": "decision"}, "bad-target"), ({"schema_version": "9.0"}, "unsupported-version")):
+            with self.subTest(changes):
+                self.assertEqual(self.criterion(checks=[{**self.check_record(), **changes}], problems=[problem]),
+                                 ["AC-1  not linked  not counted: C-1 (not a check in these records)"])
+
+    def test_a_check_in_another_format_cannot_count(self):
+        self.write({"specs.json": json.dumps([self.spec("F-1", self.LINK, self.CODE)]), "own.json": json.dumps([{"id": "C-1", "kind": "check"}])})
+        sets = {"specs": ResultTests.CONFIG["sets"]["specs"], "own": {"files": ["own.json"], "id": {"field": "id", "pattern": "C-1"}}}
+        self.assertIn("    AC-1  not linked   not counted: C-1 (not a check in these records)",
+                      check(self.root, {"version": "0.1", "sets": sets}).coverage)
+
+    def test_records_of_another_project_with_the_same_id(self):
+        link = {"type": "constrained_by", "target": "other:R-1", "criteria": ["AC-1"]}
+        specs = [self.spec("F-1", link, self.LINK), self.check_record(), self.spec("R-1", kind="rule", criteria=())]
+        lines = self.report(specs, [{"specifications": ["other:F-1@1#AC-1"]}], ["unchecked", "unchecked"]).coverage
+        self.assertEqual(lines[2], "    AC-1  not run      C-1: no result")
+        self.assertEqual(lines[-1], "  R-1  no criterion")
+
+    def test_a_versioned_target_is_the_same_check(self):
+        self.assertEqual(self.criterion({}, links=[{**self.LINK, "target": "C-1@1"}, self.CODE]), ["AC-1  passing  C-1: T-1 passed"])
+
+    def test_code_is_separate_from_the_status(self):
+        self.assertEqual(self.criterion({}, links=[self.LINK]), ["AC-1  passing  C-1: T-1 passed", "no code linked"])
+
+    def rules(self, *specs):
+        lines = self.report([*specs, self.spec("R-1", kind="rule", criteria=())]).coverage
+        return lines[lines.index(next(line for line in lines if line.startswith("Rules: "))):]
+
+    def test_links_that_cover_a_rule(self):
+        for kind, target in (("constrained_by", "R-1"), ("satisfies", "R-1"), ("satisfies", "R-1@1"), ("satisfies", " R-1 ")):
+            with self.subTest(kind=kind, target=target):
+                self.assertEqual(self.rules(self.spec("F-1", {"type": kind, "target": target, "criteria": ["AC-1"]})),
+                                 ["Rules: 0 of 1 have no criterion", "  R-1  1 criterion: 1 not linked"])
+        both = [{"type": kind, "target": "R-1", "criteria": ["AC-1"]} for kind in ("constrained_by", "satisfies")]
+        self.assertEqual(self.rules(self.spec("F-1", *both), self.spec("F-2", both[0]))[1], "  R-1  2 criteria: 2 not linked")
+        self.assertEqual(self.rules(self.spec("F-1", {"type": "depends_on", "target": "R-1", "criteria": ["AC-1"]}))[1], "  R-1  no criterion")
+
+    def test_a_rule_is_covered_by_its_own_criteria(self):
+        report = self.report([self.spec("R-1", kind="requirement")])
+        self.assertEqual(report.coverage[-2:], ["Requirements: 0 of 1 have no criterion", "  R-1  1 criterion: 1 not linked"])
+        # What names only the rule is listed once, beside its criteria.
+        whole = self.report([self.spec("R-1", {"type": "verified_by", "target": "C-1"}, kind="rule"), self.check_record()]).coverage
+        self.assertEqual(len([line for line in whole if "not counted" in line]), 1)
+
+    def test_links_that_do_not_cover_a_rule_are_shown(self):
+        link = {"type": "constrained_by", "target": "R-1"}
+        self.assertEqual(self.rules(self.spec("F-1", link), self.spec("F-2", {**link, "criteria": ["AC-1"], "confidence": "inferred"})), [
+            "Rules: 1 of 1 have no criterion", "  R-1  no criterion",
+            "       not counted: F-1 (names no criterion), F-2#AC-1 (inferred)",
+        ])
+        rule = self.spec("R-1", {"type": "verified_by", "target": "C-1"}, kind="rule", criteria=())
+        self.assertEqual(self.report([rule, self.check_record()], [{"specifications": ["R-1@1"]}]).coverage[-1],
+                         "       not counted: C-1 (names no criterion), T-1 (names no criterion)")
+
+    def test_retired_records_are_left_out(self):
+        retired = {"lifecycle": "deprecated", "lifecycle_reason": "Not needed."}
+        link = {"type": "constrained_by", "target": "R-1", "criteria": ["AC-1"]}
+        self.assertEqual(self.rules(self.spec("F-1", link, **retired))[1], "  R-1  no criterion")
+        self.assertEqual(self.report([self.spec("F-1", **retired), self.spec("R-1", kind="rule", **retired)]).coverage, ["Criteria: none"])
+
+    def test_malformed_records_are_reported_as_before(self):
+        for change in (
+            {"relationships": "x"}, {"relationships": [1, {"type": [], "target": {}}]}, {"criteria": "x"}, {"criteria": [1, {"id": 2}]},
+            {"id": None}, {"id": []}, {"kind": []}, {"lifecycle": []}, {"relationships": [{**self.LINK, "criteria": "x", "confidence": []}]},
+        ):
+            with self.subTest(change):
+                self.write({"specs.json": json.dumps([{**self.spec("F-1", self.LINK), **change}, self.check_record()]), "results.json": json.dumps(
+                    [{**RESULT, "ran_at": 1, "state": [], "specifications": ["F-1@1#AC-1", 2]}, {**RESULT, "id": "T-2", "check": []}])})
+                self.assertIn("schema", {f.code for f in check(self.root, ResultTests.CONFIG).errors})
+
+    def test_a_malformed_state_is_not_a_pass(self):
+        self.assertEqual(self.criterion({"state": []}, problems=["schema", "schema"]), ["AC-1  unsettled  C-1: T-1 []"])
+
+    def test_a_link_about_an_undefined_criterion_covers_nothing(self):
+        link = {"type": "constrained_by", "target": "R-1", "criteria": ["AC-9"]}
+        report = self.report([self.spec("F-1", link), self.spec("R-1", kind="rule", criteria=())], problems=["unknown-criterion"])
+        self.assertEqual(report.coverage[-1], "  R-1  no criterion")
+
+    def test_only_the_option_prints_it_and_the_exit_code_stays_the_same(self):
+        self.report([self.spec("F-1", self.LINK), self.check_record()], [{"state": "failed"}])
+
+        def run_main(*arguments):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                code = main([str(self.root), "--strict", *arguments])
+            return code, output.getvalue()
+        (plain_code, plain), (code, text) = run_main(), run_main("--report")
+        self.assertEqual((plain_code, code), (0, 0))
+        self.assertNotIn("AC-1", plain)
+        self.assertIn("\n      AC-1  failing      C-1: T-1 failed\n", text)
+        self.assertIn("not that the criterion is met", text)
+        self.assertTrue(text.endswith(plain[plain.rindex("\n\n"):]))
+
+    def test_a_project_with_its_own_format_is_told_why_there_is_no_report(self):
+        self.write({"specs.json": "[{\"id\": \"F-1\"}]"})
+        config = {"version": "0.1", "sets": {"specs": {"files": ["specs.json"], "id": {"field": "id", "pattern": "F-1"}}}}
+        self.assertEqual(check(self.root, config).coverage, ["No set uses the document-envelope schema, so there is nothing to report"])
 
 
 class ConfigTests(ProjectTestCase):

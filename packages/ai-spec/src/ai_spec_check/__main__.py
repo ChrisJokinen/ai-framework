@@ -22,6 +22,10 @@ def main(argv: list[str] | None = None) -> int:
         "--since", metavar="COMMIT",
         help="also report approved records and results edited since this branch split off from COMMIT",
     )
+    parser.add_argument(
+        "--report", action="store_true",
+        help="also print the status of each criterion and rule; this does not change the exit code",
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     options = parser.parse_args(argv)
     try:
@@ -35,6 +39,10 @@ def main(argv: list[str] | None = None) -> int:
     print("Checked")
     for line in report.summary:
         print(f"  {line}")
+    if options.report:
+        print("\nCoverage (passing means that the checks passed, not that the criterion is met)")
+        for line in report.coverage:
+            print(f"  {line}")
     if report.accepted:
         print(f"\nAccepted warnings: {len(report.accepted)}")
         for finding in sorted(report.accepted):

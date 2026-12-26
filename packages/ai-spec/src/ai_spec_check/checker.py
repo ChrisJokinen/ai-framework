@@ -62,6 +62,8 @@ NOT_TEXT = {"status", "relationships", "lifecycle", "lifecycle_reason", "approva
 REDACTABLE = {"summary", "environment", "output", "redacted"}
 STATES = ("passed", "failed", "inconclusive", "errored", "blocked", "skipped")
 ANSWERS = ("current", "out of date", "not known")  # whether a result still applies (ADR-023)
+CRITERION_STATUSES = ("failing", "unsettled", "out of date", "not run", "passing", "file only", "not linked")  # ADR-024, worst first
+NOT_COUNTED = ("inferred", "uncertain", "unknown")  # the confidence of links that are not coverage
 COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 NO_LOOPS = ("depends_on", "derived_from", "supersedes", "corrects")
 KNOWLEDGE_KINDS = {
@@ -101,6 +103,12 @@ def instant(value: object) -> tuple[str, float]:
         return "", 0.0
 
 
+def latest_instant(value: object) -> tuple[str, float]:
+    """The last moment that a date or timestamp can mean, to compare with instant()."""
+    day = isinstance(value, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", value)
+    return instant(f"{value}T23:59:59.999999Z" if day else value)
+
+
 class ConfigError(Exception):
     """The configuration cannot be used, so nothing was checked."""
 
@@ -126,6 +134,7 @@ class Report:
     warnings: set[Finding] = field(default_factory=set)
     accepted: dict[Finding, str] = field(default_factory=dict)  # finding -> reason
     summary: list[str] = field(default_factory=list)
+    coverage: list[str] = field(default_factory=list)  # the status of each criterion and rule (ADR-024)
 
 
 def bundled_schema(name: str) -> dict:
@@ -199,6 +208,20 @@ def strings(value: Any) -> list[str]:
 def criteria_of(record: Record) -> list[str]:
     criteria = record.data.get("criteria")
     return strings([item.get("id") for item in criteria if isinstance(item, dict)] if isinstance(criteria, list) else [])
+
+
+def links_of(record: Record, *kinds: str) -> Iterator[tuple[str, list[str], str | None]]:
+    """The target of each link of these types, the criteria it names, and its confidence if that is too low to count."""
+    links = record.data.get("relationships")
+    for link in links if isinstance(links, list) else []:
+        if isinstance(link, dict) and link.get("type") in kinds and isinstance(link.get("target"), str):
+            confidence = link.get("confidence")
+            yield link["target"].strip(), strings(link.get("criteria")), confidence if confidence in NOT_COUNTED else None
+
+
+def count_statuses(statuses: Iterable[str]) -> str:
+    counts = Counter(statuses)
+    return ", ".join(f"{counts[status]} {status}" for status in CRITERION_STATUSES if counts[status])
 
 
 class Checker:
@@ -631,25 +654,11 @@ class Checker:
             self.error(record.where, "bad-target", f"'{kind}' names {identifier}, a {actual}, but needs: {expected}")
 
     def check_criteria(self, name: str) -> None:
-        """Apply ADR-021: criterion IDs are unique in a record, and those that nothing checks are counted."""
-        total = unchecked = 0
+        """Apply ADR-021: criterion IDs are unique in a record."""
         for _, record in self.readable(name):
-            criteria = criteria_of(record)
-            for criterion, uses in Counter(criteria).items():
+            for criterion, uses in Counter(criteria_of(record)).items():
                 if uses > 1:
                     self.error(record.where, "duplicate-criterion", f"has {uses} criteria with the id '{criterion}'")
-            if record.data.get("lifecycle") in RETIRED:
-                continue
-            links = record.data.get("relationships")
-            checked = {
-                criterion for link in (links if isinstance(links, list) else [])
-                if isinstance(link, dict) and link.get("type") == "verified_by"
-                for criterion in strings(link.get("criteria"))
-            }
-            total += len(set(criteria))
-            unchecked += len(set(criteria) - checked)
-        if total:
-            self.report.summary.append(f"{name}: {total} criteria, {unchecked} not linked to a check")
 
     # --- approval ----------------------------------------------------------
 
@@ -916,6 +925,12 @@ class Checker:
             self.not_known.setdefault(key, "it had uncommitted changes")
         return "out of date" if key in self.outdated else "not known" if key in self.not_known else "current"
 
+    def why_not_current(self, key: tuple[str, int]) -> str:
+        """Why a judged result does not count as current, or nothing if it does."""
+        if key in self.outdated:
+            return f"is out of date, because {self.outdated[key]}"
+        return f"is not known to be current, because {self.not_known[key]}" if key in self.not_known else ""
+
     def explain_outdated(self) -> None:
         """Name each check that has results but no current one, with the reason from its latest result."""
         latest: dict[str, tuple[tuple[str, float], str]] = {}
@@ -929,13 +944,11 @@ class Checker:
                 home = self.set_of(check)
                 if home is None or self.ids[home][check].data.get("lifecycle") in RETIRED:
                     continue
-                if key in self.outdated:
-                    text = f"{identifier} is out of date, because {self.outdated[key]}"
-                elif key in self.not_known:
-                    text = f"{identifier} is not known to be current, because {self.not_known[key]}"
-                else:
+                reason = self.why_not_current(key)
+                if not reason:
                     current.add(check)
                     continue
+                text = f"{identifier} {reason}"
                 latest[check] = max(latest.get(check, (("", -1.0), "")), (instant(record.data.get("ran_at")), text), key=lambda item: item[0])
         self.report.summary += [
             f"{check} has no current result: {text}" for check, (_, text) in sorted(latest.items()) if check not in current
@@ -961,6 +974,155 @@ class Checker:
         if len(counted) < len(results):
             text += f"; {len(results) - len(counted)} corrected and not counted"
         self.report.summary.append(text)
+
+    # --- coverage report ---------------------------------------------------
+
+    def report_coverage(self) -> None:
+        """Apply ADR-024: give each criterion a status, and say which rules have none. Nothing here is a problem."""
+        sets = self.sets_with("document-envelope")
+        if not sets:
+            self.report.coverage = ["No set uses the document-envelope schema, so there is nothing to report"]
+            return
+        results = self.results_by_record()
+        everything: list[str] = []
+        lines: list[str] = []
+        rules: dict[str, list[str]] = {kind: [] for kind in ("rule", "requirement", "security-requirement")}
+        covering: dict[str, dict[tuple[str, str], str]] = {}  # rule ID -> its criteria, with the status of each
+        not_covering: dict[str, list[str]] = {}
+        for name in sets:
+            statuses: list[str] = []
+            for _, record in self.readable(name):
+                own, lifecycle = record.data.get("id"), record.data.get("lifecycle")
+                if not isinstance(own, str) or lifecycle in RETIRED:
+                    continue
+                tested = results.get(own, [])
+                found = {
+                    criterion: self.judge_criterion(record, criterion, [item for item in tested if item[0] == criterion])
+                    for criterion in dict.fromkeys(criteria_of(record))
+                }
+                statuses += [status for status, _ in found.values()]
+                notes = [target for target, criteria, _ in links_of(record, "verified_by", "implemented_by") if not criteria]
+                notes += [str(data["id"]) for criterion, _, data in tested if criterion is None]
+                note = f"not counted, because they name no criterion: {', '.join(notes)}" if notes else ""
+                if found:
+                    lines.append(f"  {own}" + (f" ({lifecycle})" if isinstance(lifecycle, str) else ""))
+                    width = max(map(len, found))
+                    for criterion, (status, details) in found.items():
+                        first, *others = details or [""]
+                        lines.append(f"    {criterion:{width}}  {status:11}  {first}".rstrip())
+                        lines += [" " * (width + 19) + other for other in others]
+                    lines += [f"    {note}"] if note else []
+                if record.data.get("kind") in list(rules):
+                    rules[record.data["kind"]].append(own)
+                    covering.setdefault(own, {}).update({(own, criterion): status for criterion, (status, _) in found.items()})
+                    if not found:
+                        not_covering.setdefault(own, []).extend(f"{target} (names no criterion)" for target in notes)
+                for target, criteria, doubt in links_of(record, "constrained_by", "satisfies"):
+                    parsed = REFERENCE.fullmatch(target)
+                    if not parsed or parsed["project"]:
+                        continue
+                    if doubt or not criteria:
+                        named = ", ".join(f"{own}#{criterion}" for criterion in criteria) or own
+                        not_covering.setdefault(parsed["id"], []).append(f"{named} ({doubt or 'names no criterion'})")
+                    else:
+                        covering.setdefault(parsed["id"], {}).update(
+                            {(own, criterion): found[criterion][0] for criterion in criteria if criterion in found})
+            if statuses:
+                self.report.summary.append(f"{name}: {len(statuses)} criteria: {count_statuses(statuses)}")
+            everything += statuses
+        self.report.coverage = [f"Criteria: {count_statuses(everything) or 'none'}", *lines]
+        for kind, identifiers in rules.items():
+            if not identifiers:
+                continue
+            without = sum(not covering[identifier] for identifier in identifiers)
+            self.report.coverage.append(f"{kind.replace('-', ' ').capitalize()}s: {without} of {len(identifiers)} have no criterion")
+            width = max(map(len, identifiers))
+            for identifier in identifiers:
+                count = len(covering[identifier])
+                text = f"{count} criteri{'on' if count == 1 else 'a'}: {count_statuses(covering[identifier].values())}"
+                self.report.coverage.append(f"  {identifier:{width}}  {text if count else 'no criterion'}")
+                if not_covering.get(identifier):
+                    self.report.coverage.append(" " * (width + 4) + f"not counted: {', '.join(not_covering[identifier])}")
+
+    def results_by_record(self) -> dict[str, list[tuple[str | None, tuple[str, int], dict]]]:
+        """Record ID -> the results that name it, each with the criterion it names, if any."""
+        found: dict[str, list[tuple[str | None, tuple[str, int], dict]]] = {}
+        for name in self.sets_with("verification-result"):
+            for index, record in self.readable(name):
+                identifier = record.data.get("id")
+                if not isinstance(identifier, str) or identifier in self.corrected or not isinstance(record.data.get("check"), str):
+                    continue
+                for value in dict.fromkeys(strings(record.data.get("specifications"))):
+                    parsed = REFERENCE.fullmatch(value)
+                    if parsed and not parsed["project"]:
+                        found.setdefault(parsed["id"], []).append((parsed["criterion"], (name, index), record.data))
+        return found
+
+    def judge_criterion(self, record: Record, criterion: str, tested: list) -> tuple[str, list[str]]:
+        """The status of one criterion, and a line for each thing that explains it."""
+        by_check: dict[str, list[tuple[tuple[str, int], dict]]] = {}
+        for _, key, data in tested:
+            by_check.setdefault(data["check"].partition("@")[0], []).append((key, data))
+        statuses, details, files, ignored, named = [], [], [], [], set()
+        for target, criteria, doubt in links_of(record, "verified_by"):
+            if criterion not in criteria:
+                continue
+            parsed = None if "/" in target else REFERENCE.fullmatch(target)
+            identifier = parsed["id"] if parsed and not parsed["project"] else target
+            named.add(identifier)
+            doubt = doubt or ("" if "/" in target else self.why_no_check(identifier))
+            if doubt:
+                ignored.append(f"{target} ({doubt})")
+            elif "/" in target:
+                files.append(target)
+            else:
+                status, text = self.judge_check(by_check.get(identifier, []))
+                statuses.append(status)
+                details.append(f"{identifier}: {text}")
+        for check, results in by_check.items():
+            if check not in named:
+                ignored.append(f"{self.judge_check(results)[1]} ({check} is not linked)")
+        details += files
+        if ignored:
+            details.append(f"not counted: {', '.join(ignored)}")
+        code = [(target, doubt) for target, criteria, doubt in links_of(record, "implemented_by") if criterion in criteria]
+        if all(doubt for _, doubt in code):
+            details.append("no code linked")
+            if code:
+                details.append(f"not counted: {', '.join(f'{target} ({doubt})' for target, doubt in code)}")
+        status = min(statuses, key=CRITERION_STATUSES.index) if statuses else "file only" if files else "not linked"
+        return status, details
+
+    def why_no_check(self, identifier: str) -> str:
+        """Why a link to this record cannot count as a check, or nothing if it can."""
+        home = self.set_of(identifier)
+        found = self.ids[home][identifier] if home else None
+        if not found or not found.readable or self.sets[home].get("schema") != "document-envelope" or found.data.get("kind") != "check":
+            return "not a check in these records"
+        lifecycle = found.data.get("lifecycle")
+        return lifecycle if lifecycle in RETIRED else ""
+
+    def judge_check(self, results: list[tuple[tuple[str, int], dict]]) -> tuple[str, str]:
+        """What the results of one check say about one criterion. The latest current one decides."""
+        if not results:
+            return "not run", "no result"
+        current = [data for key, data in results if not self.why_not_current(key)]
+        if not current:
+            key, data = max(results, key=lambda item: instant(item[1].get("ran_at")))
+            return "out of date", f"{data['id']} {data.get('state')}, but {self.why_not_current(key)}"
+        # A result recorded with only a date may have run at any time that day. Of those that may be the latest, take the worst.
+        start = max(instant(data.get("ran_at")) for data in current)
+        last = [data for data in current if latest_instant(data.get("ran_at")) >= start]
+        order = ("failed", "inconclusive", "errored", "blocked", "skipped", "passed")
+        decides = min(last, key=lambda data: order.index(data["state"]) if data.get("state") in order else 1)
+        state = decides.get("state")
+        text = f"{decides['id']} {state}"
+        if state == "failed":
+            return "failing", text
+        failed = sorted((data for data in current if data.get("state") == "failed"), key=lambda data: instant(data.get("ran_at")))
+        if failed:
+            text += f"; {failed[-1]['id']}{f' and {len(failed) - 1} more' if len(failed) > 1 else ''} failed earlier"
+        return "passing" if state == "passed" else "unsettled", text
 
     def check_loops(self) -> None:
         """Report loops, visiting each record once and without recursion, so long chains are safe."""
@@ -1359,6 +1521,7 @@ class Checker:
         for name in self.sets_with("verification-result"):
             self.summarize_results(name)
         self.explain_outdated()
+        self.report_coverage()
         self.check_loops()
         self.check_superseded()
         self.explain_older_formats()
