@@ -690,6 +690,7 @@ class CoverageTests(ProjectTestCase):
             (day, day, "failing"), (day, evening, "failing"), (evening, day, "failing"), (morning, morning, "failing"),
             (morning, evening, "passing"), (evening, morning, "failing"), (day, "2026-12-25", "passing"),
             (day, "2026-12-25T00:00:00Z", "passing"), ("2026-12-24T23:30:00-01:00", day, "failing"),
+            (day, "2026-12-24T23:59:59.9999995Z", "failing"),
         ):
             for order in (1, -1):
                 with self.subTest(failed=failed, passed=passed, order=order):
@@ -729,6 +730,9 @@ class CoverageTests(ProjectTestCase):
                     "no code linked",
                     f"not counted: src/a.py ({confidence})",
                 ])
+        other = {**self.CODE, "target": "docs/c.md", "confidence": "inferred"}  # shown beside one that counts
+        self.assertEqual(self.criterion({}, links=[self.LINK, self.CODE, other]),
+                         ["AC-1  passing  C-1: T-1 passed", "not counted: docs/c.md (inferred)"])
         known = {"confidence": "known", "evidence": ["docs/c.md"]}
         self.assertEqual(self.criterion({}, links=[{**self.LINK, **known}, self.CODE]), ["AC-1  passing  C-1: T-1 passed"])
 
@@ -739,6 +743,10 @@ class CoverageTests(ProjectTestCase):
             "  F-1",
             "    AC-1  not linked   no code linked",
             "    not counted, because they name no criterion: C-1, src/a.py, T-1",
+        ])
+        specs[0] = self.spec("F-1", *links, criteria=())
+        self.assertEqual(self.report([*specs, self.spec("F-2", criteria=())], [{"specifications": ["F-1@1"]}]).coverage, [
+            "Criteria: none", "  F-1", "    not counted, because they name no criterion: C-1, src/a.py, T-1",
         ])
 
     def test_results_of_a_check_that_is_not_linked(self):

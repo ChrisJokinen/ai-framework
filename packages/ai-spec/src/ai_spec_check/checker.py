@@ -106,7 +106,7 @@ def instant(value: object) -> tuple[str, float]:
 def latest_instant(value: object) -> tuple[str, float]:
     """The last moment that a date or timestamp can mean, to compare with instant()."""
     day = isinstance(value, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", value)
-    return instant(f"{value}T23:59:59.999999Z" if day else value)
+    return (instant(f"{value}T23:59:59Z")[0], 1.0) if day else instant(value)
 
 
 class ConfigError(Exception):
@@ -1004,9 +1004,9 @@ class Checker:
                 notes = [target for target, criteria, _ in links_of(record, "verified_by", "implemented_by") if not criteria]
                 notes += [str(data["id"]) for criterion, _, data in tested if criterion is None]
                 note = f"not counted, because they name no criterion: {', '.join(notes)}" if notes else ""
-                if found:
+                if found or note and record.data.get("kind") not in list(rules):  # rules have their own section
                     lines.append(f"  {own}" + (f" ({lifecycle})" if isinstance(lifecycle, str) else ""))
-                    width = max(map(len, found))
+                    width = max(map(len, found), default=0)
                     for criterion, (status, details) in found.items():
                         first, *others = details or [""]
                         lines.append(f"    {criterion:{width}}  {status:11}  {first}".rstrip())
@@ -1088,8 +1088,9 @@ class Checker:
         code = [(target, doubt) for target, criteria, doubt in links_of(record, "implemented_by") if criterion in criteria]
         if all(doubt for _, doubt in code):
             details.append("no code linked")
-            if code:
-                details.append(f"not counted: {', '.join(f'{target} ({doubt})' for target, doubt in code)}")
+        doubtful = [f"{target} ({doubt})" for target, doubt in code if doubt]
+        if doubtful:
+            details.append(f"not counted: {', '.join(doubtful)}")
         status = min(statuses, key=CRITERION_STATUSES.index) if statuses else "file only" if files else "not linked"
         return status, details
 
