@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/document-envelope.schema.json",
   "title": "AI Spec Document Envelope",
-  "$comment": "Provisional schema, version 0.6. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
+  "$comment": "Provisional schema, version 0.7. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
   "type": "object",
   "additionalProperties": false,
   "required": ["kind", "id", "status", "title", "payload"],

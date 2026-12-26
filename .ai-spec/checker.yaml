@@ -5,6 +5,8 @@ sets:
     files: [.ai-spec/rules/*.yaml]
     id: {field: id, pattern: 'RULE-\d{3}'}
     schema: document-envelope
+    fields:
+      approval.approved_by: {values: [Chris Jokinen]}  # agents may not approve (ADR-019)
   features:
     files: [.ai-spec/features/*.yaml]
     id: {field: id, pattern: 'FEATURE-\d{3}'}

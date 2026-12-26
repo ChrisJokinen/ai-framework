@@ -141,6 +141,6 @@ report format. No project uses `criteria` or `check` records yet.
 
 ## Open questions
 
-- Who may judge compliance, and must it be someone other than the implementer? See AF-B12.
+- Who may judge compliance, and must it be someone other than the implementer? For reviews, see [ADR-026](ADR-026-reviewer-independence.md).
 - Does a new version of a feature make its earlier results out of date? Settled in
   [ADR-023](ADR-023-out-of-date-results.md): yes.

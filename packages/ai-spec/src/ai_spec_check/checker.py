@@ -25,8 +25,8 @@ SCHEMAS = {
     "change-contract": "semantic/change-contract.schema.json",
     "verification-result": "ai-spec/verification-result.schema.json",
 }
-FORMAT_VERSION = "0.6"  # of the record schemas; see ADR-018 for when it changes
-OLDER_FORMATS = ("0.2", "0.3", "0.4", "0.5")  # released before it, oldest first
+FORMAT_VERSION = "0.7"  # of the record schemas; see ADR-018 for when it changes
+OLDER_FORMATS = ("0.2", "0.3", "0.4", "0.5", "0.6")  # released before it, oldest first
 CHANGES = f"https://github.com/ChrisJokinen/ai-framework/blob/v{__version__}/schemas/README.md"
 CONFIG_VERSIONS = ("0.1",)
 CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
@@ -62,7 +62,8 @@ NOT_TEXT = {"status", "relationships", "lifecycle", "lifecycle_reason", "approva
 REDACTABLE = {"summary", "environment", "output", "redacted"}
 STATES = ("passed", "failed", "inconclusive", "errored", "blocked", "skipped")
 ANSWERS = ("current", "out of date", "not known")  # whether a result still applies (ADR-023)
-CRITERION_STATUSES = ("failing", "unsettled", "out of date", "not run", "passing", "file only", "not linked")  # ADR-024, worst first
+# ADR-024 and ADR-026, worst first
+CRITERION_STATUSES = ("failing", "unsettled", "out of date", "not run", "not independent", "passing", "file only", "not linked")
 NOT_COUNTED = ("inferred", "uncertain", "unknown")  # the confidence of links that are not coverage
 COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 NO_LOOPS = ("depends_on", "derived_from", "supersedes", "corrects")
@@ -223,6 +224,17 @@ def links_of(record: Record, *kinds: str) -> Iterator[tuple[str, list[str], str 
         if isinstance(link, dict) and link.get("type") in kinds and isinstance(link.get("target"), str):
             confidence = link.get("confidence")
             yield link["target"].strip(), strings(link.get("criteria")), confidence if confidence in NOT_COUNTED else None
+
+
+def why_not_independent(result: dict) -> str:
+    """Why a passing review does not count (ADR-026), or nothing if it is stated to be independent."""
+    stated = result.get("independence")
+    state = stated.get("state") if isinstance(stated, dict) else None
+    if state == "independent":
+        return ""
+    if state == "not_independent":
+        return "the reviewer was not independent"
+    return ("it is not known" if state == "unknown" else "it does not say") + " whether the reviewer was independent"
 
 
 def count_statuses(statuses: Iterable[str]) -> str:
@@ -1018,10 +1030,11 @@ class Checker:
                 if found or note and record.data.get("kind") not in list(rules):  # rules have their own section
                     lines.append(f"  {own}" + (f" ({lifecycle})" if isinstance(lifecycle, str) else ""))
                     width = max(map(len, found), default=0)
+                    status_width = max([11, *(len(status) for status, _ in found.values())])
                     for criterion, (status, details) in found.items():
                         first, *others = details or [""]
-                        lines.append(f"    {criterion:{width}}  {status:11}  {first}".rstrip())
-                        lines += [" " * (width + 19) + other for other in others]
+                        lines.append(f"    {criterion:{width}}  {status:{status_width}}  {first}".rstrip())
+                        lines += [" " * (width + status_width + 8) + other for other in others]
                     lines += [f"    {note}"] if note else []
                 if record.data.get("kind") in list(rules):
                     rules[record.data["kind"]].append(own)
@@ -1087,12 +1100,12 @@ class Checker:
             elif "/" in target:
                 files.append(target)
             else:
-                status, text = self.judge_check(by_check.get(identifier, []))
+                status, text = self.judge_check(identifier, by_check.get(identifier, []))
                 statuses.append(status)
                 details.append(f"{identifier}: {text}")
         for check, results in by_check.items():
             if check not in named:
-                ignored.append(f"{self.judge_check(results)[1]} ({check} is not linked)")
+                ignored.append(f"{self.judge_check(check, results)[1]} ({check} is not linked)")
         details += files
         if ignored:
             details.append(f"not counted: {', '.join(ignored)}")
@@ -1114,14 +1127,26 @@ class Checker:
         lifecycle = found.data.get("lifecycle")
         return lifecycle if lifecycle in RETIRED else ""
 
-    def judge_check(self, results: list[tuple[tuple[str, int], dict]]) -> tuple[str, str]:
-        """What the results of one check say about one criterion. The latest current one decides."""
+    def is_review(self, identifier: str) -> bool:
+        home = self.set_of(identifier)
+        payload = self.ids[home][identifier].data.get("payload") if home else None
+        return isinstance(payload, dict) and payload.get("method") == "review"
+
+    def judge_check(self, identifier: str, results: list[tuple[tuple[str, int], dict]]) -> tuple[str, str]:
+        """What the results of one check say about one criterion. The latest current one that counts decides."""
         if not results:
             return "not run", "no result"
         current = [data for key, data in results if not self.why_not_current(key)]
         if not current:
             key, data = max(results, key=lambda item: instant(item[1].get("ran_at")))
             return "out of date", f"{data['id']} {data.get('state')}, but {self.why_not_current(key)}"
+        # A passing review by someone who is not independent never decides, so it cannot clear a failure (ADR-026).
+        review = self.is_review(identifier)
+        judged = [(data, why_not_independent(data) if review and data.get("state") == "passed" else "") for data in current]
+        ignored = [(data, f"{data['id']} passed, but {doubt}") for data, doubt in judged if doubt]
+        current = [data for data, doubt in judged if not doubt]
+        if not current:
+            return "not independent", max(ignored, key=lambda item: instant(item[0].get("ran_at")))[1]
         # A result recorded with only a date may have run at any time that day. Of those that may be the latest, take the worst.
         start = max(instant(data.get("ran_at")) for data in current)
         last = [data for data in current if latest_instant(data.get("ran_at")) >= start]
@@ -1129,12 +1154,14 @@ class Checker:
         decides = min(last, key=lambda data: order.index(data["state"]) if data.get("state") in order else 1)
         state = decides.get("state")
         text = f"{decides['id']} {state}"
+        later = [reason for data, reason in ignored if latest_instant(data.get("ran_at")) > instant(decides.get("ran_at"))]
+        not_counted = f"; not counted: {', '.join(later)}" if later else ""
         if state == "failed":
-            return "failing", text
+            return "failing", text + not_counted
         failed = sorted((data for data in current if data.get("state") == "failed"), key=lambda data: instant(data.get("ran_at")))
         if failed:
             text += f"; {failed[-1]['id']}{f' and {len(failed) - 1} more' if len(failed) > 1 else ''} failed earlier"
-        return "passing" if state == "passed" else "unsettled", text
+        return "passing" if state == "passed" else "unsettled", text + not_counted
 
     def report_code(self) -> None:
         """Apply ADR-025: list the files of code that no record in use names. Only a pattern without files is a problem."""

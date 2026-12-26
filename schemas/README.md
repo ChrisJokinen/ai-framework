@@ -22,10 +22,21 @@ approval really gave it.
 
 ## Versions
 
-All record schemas share one format version, now 0.6. Write it as `schema_version` in your records.
+All record schemas share one format version, now 0.7. Write it as `schema_version` in your records.
 The checker configuration has its own version. `ai-spec-check` accepts records written for an older
 version if they still fit, and otherwise points here. See
 [ADR-018](../docs/architecture/adr/ADR-018-format-versions-and-compatibility.md).
+
+## Changes in 0.7
+
+Not released yet.
+
+**Verification result**, from [ADR-026](../docs/architecture/adr/ADR-026-reviewer-independence.md):
+
+- **`independence`:** an optional statement of whether the reviewer was independent, with the reason. A
+  passing review without it no longer counts in the coverage report.
+
+Every record that fits 0.6 still fits. The other schemas did not change.
 
 ## Changes in 0.6
 

@@ -29,7 +29,7 @@
         "summary": "40 tests passed.",
         "ran_at": "2026-12-24T10:15:00Z",
         "ran_by": "CI",
-        "schema_version": "0.6",
+        "schema_version": "0.7",
         "uncommitted": "The new test file.",
         "counts": {
           "passed": 1087,
@@ -43,7 +43,11 @@
           "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
         "redacted": "A customer name in one test's output.",
-        "corrects": "RESULT-1"
+        "corrects": "RESULT-1",
+        "independence": {
+          "state": "independent",
+          "basis": "Did not write any of the work."
+        }
       }
     },
     {
@@ -119,6 +123,44 @@
         "summary": "Why, or what was seen.",
         "ran_at": "2026-12-24",
         "ran_by": "CI"
+      }
+    },
+    {
+      "name": "independence not_independent",
+      "record": {
+        "id": "RESULT-1",
+        "check": "CHECK-1@1",
+        "specifications": [
+          "FEATURE-1@1#AC-1"
+        ],
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "state": "passed",
+        "summary": "40 tests passed.",
+        "ran_at": "2026-12-24",
+        "ran_by": "CI",
+        "independence": {
+          "state": "not_independent",
+          "basis": "Why."
+        }
+      }
+    },
+    {
+      "name": "independence unknown",
+      "record": {
+        "id": "RESULT-1",
+        "check": "CHECK-1@1",
+        "specifications": [
+          "FEATURE-1@1#AC-1"
+        ],
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "state": "passed",
+        "summary": "40 tests passed.",
+        "ran_at": "2026-12-24",
+        "ran_by": "CI",
+        "independence": {
+          "state": "unknown",
+          "basis": "Why."
+        }
       }
     }
   ],
@@ -398,6 +440,62 @@
       "base": "minimal",
       "change": {
         "comit": "typo"
+      }
+    },
+    {
+      "name": "independence without a basis",
+      "base": "minimal",
+      "change": {
+        "independence": {
+          "state": "independent"
+        }
+      }
+    },
+    {
+      "name": "blank independence basis",
+      "base": "minimal",
+      "change": {
+        "independence": {
+          "state": "independent",
+          "basis": " "
+        }
+      }
+    },
+    {
+      "name": "independence without a state",
+      "base": "minimal",
+      "change": {
+        "independence": {
+          "basis": "Why."
+        }
+      }
+    },
+    {
+      "name": "unknown independence state",
+      "base": "minimal",
+      "change": {
+        "independence": {
+          "state": "yes",
+          "basis": "Why."
+        }
+      }
+    },
+    {
+      "name": "extra independence field",
+      "base": "minimal",
+      "change": {
+        "independence": {
+          "state": "independent",
+          "basis": "Why.",
+          "by": "Sam"
+        }
+      }
+    },
+    {
+      "name": "independence as text",
+      "base": "minimal",
+      "change": {
+        "independence": "independent"
       }
     }
   ]
