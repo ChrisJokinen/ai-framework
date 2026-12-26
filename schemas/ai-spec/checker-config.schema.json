@@ -98,6 +98,47 @@
         }
       }
     },
+    "code": {
+      "description": "Which files are code. The coverage report lists those that no record in use names, alone or through a folder. implemented_by and verified_by links in document-envelope records are read without further settings.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files"
+      ],
+      "properties": {
+        "files": {
+          "$ref": "#/$defs/globs"
+        },
+        "exclude": {
+          "$ref": "#/$defs/globs"
+        },
+        "linked_by": {
+          "description": "Fields of records in other formats that name code.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "in",
+              "field"
+            ],
+            "properties": {
+              "in": {
+                "$ref": "#/$defs/text"
+              },
+              "field": {
+                "description": "A field listed in the paths of 'in'.",
+                "$ref": "#/$defs/text"
+              },
+              "name": {
+                "description": "A field listed in the references of 'in', such as the feature a table row is about. The report names it instead of the record.",
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        }
+      }
+    },
     "numbered_sections": {
       "description": "Citations such as 'E023 §9' must name a numbered heading in the file that record points to.",
       "type": "array",

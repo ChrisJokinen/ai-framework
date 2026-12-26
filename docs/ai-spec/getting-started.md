@@ -134,7 +134,9 @@ check's `affected_by` changes. `ai-spec-check` says which checks have no current
 [ADR-023](../architecture/adr/ADR-023-out-of-date-results.md) has the details.
 
 To see which criteria pass, fail, or have no check, and which rules have no criterion, run
-`ai-spec-check --report`. [ADR-024](../architecture/adr/ADR-024-coverage-report.md) has the details.
+`ai-spec-check --report`. [ADR-024](../architecture/adr/ADR-024-coverage-report.md) has the details. If you also
+[say which files are code](../../packages/ai-spec/README.md#code-that-no-record-names), it lists those that no
+record names.
 
 `status` says how far the work is implemented; `lifecycle` says what authority
 the document has. Moving to `lifecycle: approved` requires a `version` and an

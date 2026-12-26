@@ -1,0 +1,49 @@
+# Run again after the code report was added. Do not edit these; add a new result instead (ADR-022).
+- id: RESULT-018
+  check: CHECK-001@2
+  specifications: ["FEATURE-001@2#AC-1"]
+  commit: a7c7714e93233e5504b25c01071975340de01ff3
+  state: passed
+  summary: >-
+    Both runs exited with 0 and gave identical output. The control opened a web page with the network, and
+    could not without it ("Name or service not known").
+  ran_at: "2026-12-26T15:26:33Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: &environment
+    ai-spec-check: "0.4.0, installed from the tested commit"
+    python: "3.10.12"
+    git: "2.34.1"
+    linux: "5.15.0-208-generic"
+
+- id: RESULT-019
+  check: CHECK-002@2
+  specifications: ["FEATURE-001@2#AC-2"]
+  commit: a7c7714e93233e5504b25c01071975340de01ff3
+  state: passed
+  summary: The checker exited with 0, and its trace had 0 lines with AF_INET. The control had 18.
+  ran_at: "2026-12-26T15:26:33Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: {<<: *environment, strace: "5.16"}
+
+- id: RESULT-020
+  check: CHECK-003@2
+  specifications: ["FEATURE-001@2#AC-3"]
+  commit: a7c7714e93233e5504b25c01071975340de01ff3
+  state: passed
+  summary: The checker exited with 0, and all 132 files were unchanged. The control was noticed.
+  ran_at: "2026-12-26T15:26:33Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: *environment
+
+- id: RESULT-021
+  check: CHECK-004@2
+  specifications: ["FEATURE-001@2#AC-4"]
+  commit: a7c7714e93233e5504b25c01071975340de01ff3
+  state: passed
+  summary: >-
+    Read the four record schemas in full again; none has changed since RESULT-014. No field, allowed value,
+    or pattern names or needs a vendor. The only names are the GitHub addresses that identify the schemas,
+    and two examples in descriptions: "php" and "src/**/*.py". The reviewer also wrote the check and much
+    of the schemas, so this is not an independent review.
+  ran_at: "2026-12-26T15:26:55Z"
+  ran_by: Claude Opus 5.6, in Claude Code
