@@ -56,7 +56,8 @@ We compared three ways to tell, using past merges:
 5. **Tool changes count when they are in a listed file,** such as a lock file, a Dockerfile, or a CI
    workflow. `environment` is not compared: the computer running `ai-spec-check` is usually not the one
    that ran the check.
-6. **Nothing expires by date.** Facts that change outside the repository belong to AF-B25.
+6. **Nothing expires by date.** The exception is a result about a fact outside the repository, or one
+   that states its own last day ([ADR-028](ADR-028-expiring-facts.md)).
 
 ### Checker
 

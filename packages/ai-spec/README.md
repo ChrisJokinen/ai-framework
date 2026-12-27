@@ -22,6 +22,7 @@ ai-spec-check --strict              # also fail on warnings; recommended for CI
 ai-spec-check --since origin/main   # also catch edits to approved records and results
 ai-spec-check --report              # also list the status of every criterion and rule
 ai-spec-check --gate merge          # also apply a gate, which blocks criteria by their status
+ai-spec-check --as-of 2027-03-01    # judge which results have expired on that day, not today
 ```
 
 | Exit code | Meaning |
@@ -204,6 +205,7 @@ rely on; not every CI run needs one.
 | `bad-target` | `check` names something other than a `check` record, or `corrects` names a result of another check |
 | `unknown-id`, `wrong-kind`, or `unknown-criterion` | A result names something that does not exist, or the wrong type of record |
 | `self-link` or `link-loop` | A result corrects itself, directly or through others |
+| `bad-date` | `valid_until` is before the day it ran |
 | `result-edited` | With `--since`, a recorded result was changed |
 | `result-missing` | With `--since`, a recorded result was deleted |
 
@@ -228,7 +230,7 @@ affected_by: [src/export/, "src/**/*.sql", package-lock.json]
 | Answer | When |
 | --- | --- |
 | `current` | Nothing below applies |
-| `out of date` | A listed file has changed since the tested commit, or the check or specification has a new version |
+| `out of date` | A listed file has changed since the tested commit, or the check or specification has a new version, or its [last day](#facts-outside-the-project) has passed |
 | `not known` | It could not be compared, for example because the check has no `affected_by` or the commit is not in the local Git history |
 
 - **None of these is a problem,** even with `--strict`. A check that has results but no current one gets a
@@ -238,6 +240,28 @@ affected_by: [src/export/, "src/**/*.sql", package-lock.json]
 - **Only committed files are compared.** This uses the local Git history, so in CI download all of it, as
   shown under [edits to approved records](#edits-to-approved-records).
 - **"Current" is only as good as the list.** The checker cannot tell that a file is missing from it.
+
+#### Facts outside the project
+
+Some results depend on something no file shows, such as a supplier's confirmation. Say how long an answer
+lasts in the check's `payload`, following [ADR-028](../../docs/architecture/adr/ADR-028-expiring-facts.md):
+
+```yaml
+affected_by: []        # no project file can change the outcome
+valid_for_days: 180    # required with an empty list
+settled_by: The town's water supplier
+```
+
+- **A result counts through that many days after its `ran_at`,** and is `out of date` from the next day. Days are
+  counted in UTC. Write the day the fact was confirmed as `ran_at`, not the day you recorded it.
+- **A result can end sooner** with `valid_until: "2027-03-01"`, its last day, for something like a price quote.
+- **To renew it,** ask again and add a new result.
+- **Failures expire too,** so a gate that blocks only `failing` lets an expired failure through. Without `blocks`,
+  only `passing` gets through.
+- **A result dated in the future is `not known`** if it can expire.
+- **The same files can pass today and fail later.** `--report` shows the last day of each pass, and `--as-of` shows
+  whether a gate will still be open on a given day.
+- **Nothing is noticed until the checker runs.** To catch a lapsed fact in time, run it on a schedule.
 
 ### Coverage report
 

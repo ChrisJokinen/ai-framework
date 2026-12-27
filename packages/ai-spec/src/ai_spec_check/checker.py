@@ -7,7 +7,7 @@ import re
 import tempfile
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 from urllib.parse import unquote
@@ -25,8 +25,8 @@ SCHEMAS = {
     "change-contract": "semantic/change-contract.schema.json",
     "verification-result": "ai-spec/verification-result.schema.json",
 }
-FORMAT_VERSION = "0.7"  # of the record schemas; see ADR-018 for when it changes
-OLDER_FORMATS = ("0.2", "0.3", "0.4", "0.5", "0.6")  # released before it, oldest first
+FORMAT_VERSION = "0.8"  # of the record schemas; see ADR-018 for when it changes
+OLDER_FORMATS = ("0.2", "0.3", "0.4", "0.5", "0.6", "0.7")  # released before it, oldest first
 CHANGES = f"https://github.com/ChrisJokinen/ai-framework/blob/v{__version__}/schemas/README.md"
 CONFIG_VERSIONS = ("0.1",)
 CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
@@ -67,6 +67,7 @@ CRITERION_STATUSES = ("failing", "unsettled", "out of date", "not run", "not ind
 NO_CRITERION = "no criterion"  # what a gate calls a record without any (ADR-027)
 NO_CODE = "no code linked"
 NOT_COUNTED = ("inferred", "uncertain", "unknown")  # the confidence of links that are not coverage
+LONGEST_LIMIT = 36500  # days, as in the schema (ADR-028)
 COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 NO_LOOPS = ("depends_on", "derived_from", "supersedes", "corrects")
 KNOWLEDGE_KINDS = {
@@ -110,6 +111,12 @@ def latest_instant(value: object) -> tuple[str, float]:
     """The last moment that a date or timestamp can mean, to compare with instant()."""
     day = isinstance(value, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", value)
     return (instant(f"{value}T23:59:59Z")[0], 1.0) if day else instant(value)
+
+
+def day_of(value: object) -> date | None:
+    """The day of a date or timestamp in UTC, or nothing if it is not one."""
+    moment = instant(value)[0]
+    return date.fromisoformat(moment[:10]) if moment else None
 
 
 class ConfigError(Exception):
@@ -245,12 +252,15 @@ def count_statuses(statuses: Iterable[str]) -> str:
 
 
 class Checker:
-    def __init__(self, root: Path, config: dict) -> None:
+    def __init__(self, root: Path, config: dict, as_of: date | None = None) -> None:
         self.given = Path(os.path.abspath(root))  # as written, so without following links
         self.root = root.resolve()
         self.config = config
         self.sets: dict[str, dict] = config["sets"]
         self.report = Report()
+        self.today = as_of or datetime.now(timezone.utc).date()  # the day that decides what has expired (ADR-028)
+        if as_of:
+            self.report.summary.append(f"expiry judged as of {as_of}, as asked")
         self.records: dict[str, list[Record]] = {}
         self.ids: dict[str, dict[str, Record]] = {name: {} for name in self.sets}
         # (set, field) -> ID -> positions of the records that name it
@@ -810,6 +820,9 @@ class Checker:
                     self.check_is_a_check(record, identifier)
             for specification in specifications:
                 self.check_tested(name, index, record, "specifications", specification, others)
+            ran, until = record.data.get("ran_at"), record.data.get("valid_until")
+            if day_of(ran) and day_of(until) and until[:10] < ran[:10]:  # as written, because it is about the day where it ran
+                self.error(record.where, "bad-date", f"'valid_until' is {until}, before it ran on {ran[:10]}")
             earlier, own = record.data.get("corrects"), record.data.get("id")
             if not isinstance(earlier, str) or not REFERENCE.fullmatch(earlier) or RESERVED.search(earlier):
                 continue
@@ -902,6 +915,9 @@ class Checker:
     def compare_files(self, commit: str, identifier: str) -> tuple[str, str]:
         """Say why the files that affect a check differ from this commit, or cannot be compared; blank if neither."""
         entries = self.affected_by(self.ids[self.set_of(identifier)][identifier])
+        payload = self.check_payload(identifier)
+        if payload.get("affected_by") == [] and "valid_for_days" in payload:
+            return "", ""  # no project file can change the outcome; its time limit is judged separately (ADR-028)
         if not entries:
             return "", f"{identifier} has no 'affected_by'"
         patterns, not_known = [], ""
@@ -939,8 +955,37 @@ class Checker:
         targets = tracked_files(self.root, f":(literal){target}")
         return bool(targets) and targets.keys() <= files.keys()
 
+    def check_payload(self, identifier: str) -> dict:
+        home = self.set_of(identifier)
+        payload = self.ids[home][identifier].data.get("payload") if home else None
+        return payload if isinstance(payload, dict) else {}
+
+    def last_day(self, data: dict) -> tuple[date | None, str]:
+        """The last day that a result counts, if it can expire, and why that cannot be told, if so (ADR-028)."""
+        check, ran = data.get("check"), day_of(data.get("ran_at"))
+        identifier = check.partition("@")[0] if isinstance(check, str) else ""
+        payload, days = self.check_payload(identifier), []
+        if "valid_for_days" not in payload and "valid_until" not in data:
+            return None, ""
+        if ran is None:
+            return None, "its 'ran_at' could not be used"
+        if "valid_for_days" in payload:
+            limit = payload["valid_for_days"]
+            whole = type(limit) is int or isinstance(limit, float) and limit.is_integer()  # as in JSON Schema, 30.0 is one
+            if not whole or not 1 <= limit <= LONGEST_LIMIT:
+                return None, f"the 'valid_for_days' of {identifier} could not be used"
+            days.append(ran + timedelta(min(int(limit), (date.max - ran).days)))
+        if "valid_until" in data:
+            until = data["valid_until"]
+            if not isinstance(until, str) or len(until) != 10 or day_of(until) is None:
+                return None, "its 'valid_until' could not be used"
+            days.append(day_of(until))
+        if (ran - self.today).days > 1:  # it can already be tomorrow elsewhere
+            return None, f"its date, {ran}, is after {self.today}"
+        return min(days), ""
+
     def judge_result(self, name: str, index: int, data: dict) -> str:
-        """Apply ADR-023: say whether a result still applies, and keep the reason if not."""
+        """Apply ADR-023 and ADR-028: say whether a result still applies, and keep the reason if not."""
         key, check, commit = (name, index), data.get("check"), data.get("commit")
         identifier = check.partition("@")[0] if isinstance(check, str) else ""
         if key not in self.outdated and self.set_of(identifier) and isinstance(commit, str) and COMMIT.fullmatch(commit):
@@ -953,6 +998,11 @@ class Checker:
                 self.not_known.setdefault(key, unknown)
         elif key not in self.outdated:
             self.not_known.setdefault(key, "what it tested could not be read")
+        last, unknown = self.last_day(data)
+        if last and last < self.today:
+            self.outdated.setdefault(key, f"it counted through {last}")
+        elif unknown:
+            self.not_known.setdefault(key, unknown)
         if "uncommitted" in data:
             self.not_known.setdefault(key, "it had uncommitted changes")
         return "out of date" if key in self.outdated else "not known" if key in self.not_known else "current"
@@ -1140,9 +1190,7 @@ class Checker:
         return lifecycle if lifecycle in RETIRED else ""
 
     def is_review(self, identifier: str) -> bool:
-        home = self.set_of(identifier)
-        payload = self.ids[home][identifier].data.get("payload") if home else None
-        return isinstance(payload, dict) and payload.get("method") == "review"
+        return self.check_payload(identifier).get("method") == "review"
 
     def judge_check(self, identifier: str, results: list[tuple[tuple[str, int], dict]]) -> tuple[str, str]:
         """What the results of one check say about one criterion. The latest current one that counts decides."""
@@ -1166,6 +1214,9 @@ class Checker:
         decides = min(last, key=lambda data: order.index(data["state"]) if data.get("state") in order else 1)
         state = decides.get("state")
         text = f"{decides['id']} {state}"
+        last_day = self.last_day(decides)[0] if state == "passed" else None
+        if last_day:
+            text += f", and counts through {last_day}"
         later = [reason for data, reason in ignored if latest_instant(data.get("ran_at")) > instant(decides.get("ran_at"))]
         not_counted = f"; not counted: {', '.join(later)}" if later else ""
         if state == "failed":
@@ -1707,9 +1758,13 @@ def load_config(path: Path) -> dict:
 
 def check(
     root: Path, config: dict, since: str | None = None, config_path: Path | None = None, gates: Iterable[str] = (),
+    as_of: date | None = None,
 ) -> Report:
-    """Check a project. 'since' also compares approved records with an earlier commit. 'gates' are the ones to apply."""
+    """Check a project. 'since' also compares approved records with an earlier commit. 'gates' are the ones to apply.
+
+    'as_of' is the day that decides which results have expired, if not today.
+    """
     try:
-        return Checker(root, config).run(since, config_path, gates)
+        return Checker(root, config, as_of).run(since, config_path, gates)
     except re.error as exc:
         raise ConfigError(f"invalid regular expression {exc.pattern!r}: {exc}") from exc

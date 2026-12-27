@@ -64,7 +64,7 @@ Make the records useful for verification and traceability.
 | AF-B16 | Define coverage queries and reports | Done | AF-B09, AF-B10, AF-B15 |
 | AF-B21 | Validate additive compatibility mapping | Partly done | AF-B08, AF-B15, AF-B16 |
 | AF-B23 | Define evidence gates | Done | AF-B09, AF-B11 |
-| AF-B25 | Define expiring external facts | Not started | AF-B03, AF-B11 |
+| AF-B25 | Define expiring external facts | Done | AF-B03, AF-B11 |
 
 ### Later
 
@@ -438,7 +438,7 @@ Validate:
 ### AF-B23: Define evidence gates
 
 **Done:** [ADR-027](adr/ADR-027-evidence-gates.md) defines named gates in the checker's configuration, and
-`ai-spec-check --gate` applies them. Facts that change outside the repository belong to AF-B25.
+`ai-spec-check --gate` applies them. Facts that change outside the repository follow ADR-028.
 
 A check passes only with evidence, a date, and a named confirmer. An unanswered check counts as
 failed, and a passed check reopens when it stops being true. Suggested by
@@ -450,6 +450,9 @@ A general core with narrower profiles on top. A profile may add stricter rules b
 a core rule. Suggested by SecondStart.
 
 ### AF-B25: Define expiring external facts
+
+**Done:** [ADR-028](adr/ADR-028-expiring-facts.md) lets a check say how long its results count and who can
+confirm the fact, and `ai-spec-check` applies it.
 
 Facts with no commit to track record who can confirm them and when they were last checked.
 Suggested by SecondStart.

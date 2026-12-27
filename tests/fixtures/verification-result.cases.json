@@ -29,7 +29,7 @@
         "summary": "40 tests passed.",
         "ran_at": "2026-12-24T10:15:00Z",
         "ran_by": "CI",
-        "schema_version": "0.7",
+        "schema_version": "0.8",
         "uncommitted": "The new test file.",
         "counts": {
           "passed": 1087,
@@ -161,6 +161,22 @@
           "state": "unknown",
           "basis": "Why."
         }
+      }
+    },
+    {
+      "name": "last day it counts",
+      "record": {
+        "id": "RESULT-1",
+        "check": "CHECK-1@1",
+        "specifications": [
+          "FEATURE-1@1#AC-1"
+        ],
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "state": "passed",
+        "summary": "40 tests passed.",
+        "ran_at": "2026-12-24",
+        "ran_by": "CI",
+        "valid_until": "2027-03-01"
       }
     }
   ],
@@ -496,6 +512,27 @@
       "base": "minimal",
       "change": {
         "independence": "independent"
+      }
+    },
+    {
+      "name": "last day with a time",
+      "base": "minimal",
+      "change": {
+        "valid_until": "2027-03-01T10:00:00Z"
+      }
+    },
+    {
+      "name": "last day that does not exist",
+      "base": "minimal",
+      "change": {
+        "valid_until": "2027-02-30"
+      }
+    },
+    {
+      "name": "last day as a number",
+      "base": "minimal",
+      "change": {
+        "valid_until": 30
       }
     }
   ]

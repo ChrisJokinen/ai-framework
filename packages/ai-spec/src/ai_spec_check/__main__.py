@@ -2,11 +2,22 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
+from datetime import date
 from pathlib import Path
 
 from . import __version__
 from .checker import ConfigError, check, load_config
+
+
+def parse_day(text: str | None) -> date | None:
+    try:
+        if text is None or re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
+            return text and date.fromisoformat(text)
+    except ValueError:  # such as a day that does not exist
+        pass
+    raise ConfigError(f"--as-of needs a date such as 2027-03-01, not {text!r}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,13 +41,18 @@ def main(argv: list[str] | None = None) -> int:
         "--gate", metavar="NAME", action="append", default=[],
         help="also apply this gate from the configuration, which blocks criteria by their status; can be repeated",
     )
+    parser.add_argument(
+        "--as-of", metavar="DATE",
+        help="judge which results have expired as of this day, such as 2027-03-01, instead of today",
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     options = parser.parse_args(argv)
     try:
         if not options.root.is_dir():
             raise ConfigError(f"{options.root} is not a folder")
         config_path = options.config or options.root / ".ai-spec/checker.yaml"
-        report = check(options.root, load_config(config_path), options.since, config_path, options.gate)
+        as_of = parse_day(options.as_of)
+        report = check(options.root, load_config(config_path), options.since, config_path, options.gate, as_of)
     except ConfigError as exc:
         print(f"ai-spec-check could not run: {exc}", file=sys.stderr)
         return 2

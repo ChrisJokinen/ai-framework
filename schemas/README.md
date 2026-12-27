@@ -22,10 +22,24 @@ approval really gave it.
 
 ## Versions
 
-All record schemas share one format version, now 0.7. Write it as `schema_version` in your records.
+All record schemas share one format version, now 0.8. Write it as `schema_version` in your records.
 The checker configuration has its own version. `ai-spec-check` accepts records written for an older
 version if they still fit, and otherwise points here. See
 [ADR-018](../docs/architecture/adr/ADR-018-format-versions-and-compatibility.md).
+
+## Changes in 0.8
+
+Not released yet.
+
+From [ADR-028](../docs/architecture/adr/ADR-028-expiring-facts.md), for facts that change outside the project:
+
+- **`valid_for_days` and `settled_by` in the `payload` of a `check`:** optional fields for how long a result
+  counts, and who can confirm the fact.
+- **`affected_by` in the `payload` of a `check`:** may be empty, which says that no project file can change the
+  outcome. The two fields above are then required.
+- **`valid_until` in a verification result:** an optional last day on which it counts.
+
+Every record that fits 0.7 still fits. The knowledge record and change contract did not change.
 
 ## Changes in 0.7
 

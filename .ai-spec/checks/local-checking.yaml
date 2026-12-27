@@ -57,7 +57,7 @@
 
 - kind: check
   id: CHECK-004
-  version: "2"
+  version: "3"
   title: The formats are vendor-neutral
   status: implemented
   lifecycle: draft
@@ -66,7 +66,8 @@
     procedure: >-
       Read every record schema in schemas/, which leaves out the checker configuration. List each field,
       allowed value, or pattern that names or needs one AI provider, source-control host, programming
-      language, or hosted database. Git is not a host (RULE-001).
+      language, or hosted database. Git is not a host (RULE-001). Examples in descriptions do not count,
+      because they do not limit what a record may hold.
     passes_when: Nothing is listed, apart from the addresses that identify the schemas themselves.
     required_evidence: [What was listed, and where]
     limits: [Does not cover the checker's code or the documentation]

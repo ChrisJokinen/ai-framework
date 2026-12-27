@@ -178,7 +178,7 @@
         "status": "proposed",
         "title": "Add a settings export",
         "payload": {},
-        "schema_version": "0.7",
+        "schema_version": "0.8",
         "criteria": [
           {
             "id": "AC-1",
@@ -258,6 +258,53 @@
             "src/**/*.py",
             "package-lock.json"
           ]
+        }
+      }
+    },
+    {
+      "name": "check of an outside fact",
+      "record": {
+        "kind": "check",
+        "id": "CHECK-002",
+        "status": "implemented",
+        "title": "The supplier can provide water",
+        "payload": {
+          "method": "review",
+          "procedure": "Ask the supplier in writing.",
+          "passes_when": "It confirms supply without conditions.",
+          "required_evidence": [
+            "The date of the answer"
+          ],
+          "affected_by": [],
+          "valid_for_days": 180,
+          "settled_by": "The town's water supplier"
+        }
+      }
+    },
+    {
+      "name": "check that depends on files and on time",
+      "record": {
+        "kind": "check",
+        "id": "CHECK-001",
+        "status": "implemented",
+        "title": "Settings round trip",
+        "payload": {
+          "method": "test",
+          "procedure": "make test",
+          "passes_when": "Every case passes.",
+          "required_evidence": [
+            "Counts for each state"
+          ],
+          "preconditions": [
+            "A PHP runtime is installed."
+          ],
+          "limits": [
+            "Covers only the supported fields."
+          ],
+          "affected_by": [
+            "package-lock.json"
+          ],
+          "valid_for_days": 30
         }
       }
     },
@@ -817,6 +864,69 @@
             "src/",
             "src/"
           ]
+        }
+      }
+    },
+    {
+      "name": "check that no file affects, without a time limit",
+      "base": "check of an outside fact",
+      "change": {
+        "payload": {
+          "valid_for_days": null
+        }
+      }
+    },
+    {
+      "name": "check that no file affects, without who can confirm it",
+      "base": "check of an outside fact",
+      "change": {
+        "payload": {
+          "settled_by": null
+        }
+      }
+    },
+    {
+      "name": "check with a time limit of no days",
+      "base": "check of an outside fact",
+      "change": {
+        "payload": {
+          "valid_for_days": 0
+        }
+      }
+    },
+    {
+      "name": "check with a time limit in part of a day",
+      "base": "check of an outside fact",
+      "change": {
+        "payload": {
+          "valid_for_days": 1.5
+        }
+      }
+    },
+    {
+      "name": "check with a time limit as text",
+      "base": "check of an outside fact",
+      "change": {
+        "payload": {
+          "valid_for_days": "180"
+        }
+      }
+    },
+    {
+      "name": "check with a time limit of over 100 years",
+      "base": "check of an outside fact",
+      "change": {
+        "payload": {
+          "valid_for_days": 36501
+        }
+      }
+    },
+    {
+      "name": "check with a blank settled_by",
+      "base": "check of an outside fact",
+      "change": {
+        "payload": {
+          "settled_by": " "
         }
       }
     }
