@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ChrisJokinen/ai-framework/main/schemas/ai-spec/document-envelope.schema.json",
   "title": "AI Spec Document Envelope",
-  "$comment": "Provisional schema, version 0.7. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
+  "$comment": "Provisional schema, version 0.8. Not the final .ai-spec standard. 'status' says how far a document is implemented; 'lifecycle' says what authority it has. An approved document can still be unimplemented.",
   "type": "object",
   "additionalProperties": false,
   "required": ["kind", "id", "status", "title", "payload"],
@@ -65,13 +65,24 @@
         },
         "limits": { "description": "What a pass does not show.", "$ref": "#/$defs/textList" },
         "affected_by": {
-          "description": "The project files that could change the outcome, as files, folders, or patterns such as 'src/**/*.py'. When one of them changes, earlier results are out of date (ADR-023).",
+          "description": "The project files that could change the outcome, as files, folders, or patterns such as 'src/**/*.py'. When one of them changes, earlier results are out of date (ADR-023). An empty list says that no project file can, which needs a time limit (ADR-028).",
           "type": "array",
-          "minItems": 1,
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/text" }
+        },
+        "valid_for_days": {
+          "description": "How many days after 'ran_at' a result still counts. For facts that change outside the project (ADR-028).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 36500
+        },
+        "settled_by": {
+          "description": "Who can confirm the fact, as a role or an organization where possible.",
+          "$ref": "#/$defs/text"
         }
-      }
+      },
+      "if": { "required": ["affected_by"], "properties": { "affected_by": { "type": "array", "maxItems": 0 } } },
+      "then": { "required": ["valid_for_days", "settled_by"] }
     },
     "dateOrTime": {
       "anyOf": [

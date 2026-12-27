@@ -88,7 +88,7 @@ Its three requirements are met by records that already exist:
 
 It would have to write its launch checks as criteria, checks, and results first. They are now a table
 without outcomes, which a gate cannot read. Facts that change outside the repository, such as a water
-supplier's confirmation, need AF-B25.
+supplier's confirmation, follow [ADR-028](ADR-028-expiring-facts.md).
 
 ## What already follows this
 

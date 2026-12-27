@@ -92,4 +92,4 @@ format yet.
 
 ## Open questions
 
-- Should an approval be able to expire? See AF-B25.
+- Should an approval be able to expire? [ADR-028](ADR-028-expiring-facts.md) covers only results.

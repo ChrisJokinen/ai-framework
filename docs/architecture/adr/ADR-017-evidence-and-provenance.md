@@ -68,7 +68,7 @@ No project keeps its records in this format yet, so this has been tested only on
 
 ## Consequences
 
-- A reader can repeat a reading, and a tool can later tell when evidence is out of date (AF-B25).
+- A reader can repeat a reading, and a tool can later tell when evidence is out of date.
 - Records with evidence that has neither a revision nor a digest stop being valid until
   `unversioned` is added. None of the three known projects keeps records in this format.
 - Facts taken from live web pages need a saved copy and its digest before they can be `known`.
@@ -76,6 +76,7 @@ No project keeps its records in this format yet, so this has been tested only on
 
 ## Open questions
 
-- When a digest or revision no longer matches, what happens to the records that rely on it? See
-  AF-B25. [ADR-023](ADR-023-out-of-date-results.md) settles it for verification results only.
+- When a digest or revision no longer matches, what happens to the records that rely on it?
+  [ADR-023](ADR-023-out-of-date-results.md) and [ADR-028](ADR-028-expiring-facts.md) settle it for
+  verification results only.
 - Which fields need redaction before syncing to a hosted service? See ADR-002 and ADR-012.

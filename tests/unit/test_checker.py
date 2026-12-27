@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -1124,6 +1125,165 @@ class GateTests(ProjectTestCase):
         self.assertIn("no gate 'nope'", output)
 
 
+class ExpiryTests(ProjectTestCase):
+    """ADR-028: results about facts outside the repository count for a limited time."""
+
+    start = FreshnessTests.start
+    OUTSIDE = {"affected_by": [], "valid_for_days": 30, "settled_by": "The water supplier"}
+
+    def setUp(self):
+        super().setUp()
+        self.start()
+
+    def report(self, *results, as_of="2026-12-27", payload=OUTSIDE, problems=(), gates=()):
+        """Check results of C-1, which tests AC-1 of F-1. They ran on 2026-12-24, unless they say otherwise."""
+        link = {"type": "verified_by", "target": "C-1", "criteria": ["AC-1"]}
+        checked = {**ResultTests.CHECK, "payload": {**ResultTests.CHECK["payload"], **payload}}
+        self.write({
+            "specs.json": json.dumps([checked, {**ResultTests.FEATURE, "relationships": [link]}]),
+            "results.json": json.dumps([
+                {**RESULT, "id": f"T-{n}", "commit": self.tested, "state": "passed", **result} for n, result in enumerate(results, 1)
+            ]),
+        })
+        config = {**ResultTests.CONFIG, "gates": {"launch": [{"in": ["specs"]}]}}
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(config)})
+        report = check(self.root, config, gates=gates, as_of=date.fromisoformat(as_of) if as_of else None)
+        self.assertEqual(sorted(f.code for f in report.errors | report.warnings), sorted(problems))
+        return report
+
+    def criterion(self, *results, **options):
+        """The status of AC-1, and what explains it."""
+        line = next(line for line in self.report(*(results or [{}]), **options).coverage if line.startswith("    AC-1"))
+        return re.split("  +", line.strip())[1:]
+
+    def assertExpired(self, day, *results, state="passed", **options):
+        self.assertEqual(self.criterion(*results, **options), [
+            "out of date", f"C-1: T-1 {state}, but is out of date, because it counted through {day}"])
+
+    def assertCounts(self, day, *results, **options):
+        self.assertEqual(self.criterion(*results, **options), ["passing", f"C-1: T-1 passed, and counts through {day}"])
+
+    def assertUnknown(self, reason, *results, **options):
+        self.assertEqual(self.criterion(*results, **options), [
+            "out of date", f"C-1: T-1 passed, but is not known to be current, because {reason}"])
+
+    def test_a_result_counts_through_its_last_day(self):
+        self.assertCounts("2027-01-23", as_of="2027-01-23")
+        self.assertExpired("2027-01-23", as_of="2027-01-24")
+
+    def test_the_summary_says_why_a_check_has_no_current_result(self):
+        self.assertIn("C-1 has no current result: T-1 is out of date, because it counted through 2027-01-23",
+                      self.report({}, as_of="2027-01-24").summary)
+
+    def test_days_are_counted_in_utc(self):
+        self.assertCounts("2027-01-24", {"ran_at": "2026-12-24T23:30:00-05:00"})
+        self.assertCounts("2027-01-22", {"ran_at": "2026-12-24T01:00:00+09:00"})
+
+    def test_a_gate_closes_when_a_result_expires(self):
+        self.report({}, gates=["launch"])
+        report = self.report({}, gates=["launch"], as_of="2027-02-01", problems=["gate"])
+        self.assertIn("F-1#AC-1 is out of date, which the gate 'launch' blocks", next(iter(report.errors)).message)
+
+    def test_a_result_can_end_sooner_but_not_later(self):
+        self.assertCounts("2026-12-31", {"valid_until": "2026-12-31"}, as_of="2026-12-31")
+        self.assertExpired("2026-12-31", {"valid_until": "2026-12-31"}, as_of="2027-01-01")
+        self.assertExpired("2027-01-23", {"valid_until": "2028-01-01"}, as_of="2027-01-24")
+
+    def test_a_result_can_end_without_a_limit_in_the_check(self):
+        inside = {"affected_by": ["src"]}
+        self.assertCounts("2026-12-31", {"valid_until": "2026-12-31"}, payload=inside)
+        self.assertExpired("2026-12-31", {"valid_until": "2026-12-31"}, payload=inside, as_of="2027-01-01")
+
+    def test_results_without_a_limit_never_expire(self):
+        inside = {"affected_by": ["src"]}
+        self.assertEqual(self.criterion(payload=inside, as_of="2099-01-01"), ["passing", "C-1: T-1 passed"])
+        self.assertEqual(self.criterion({"ran_at": "2098-01-01"}, payload=inside), ["passing", "C-1: T-1 passed"])
+
+    def test_files_and_time_both_count(self):
+        both = {"affected_by": ["src"], "valid_for_days": 30}
+        self.assertCounts("2027-01-23", payload=both)
+        self.assertExpired("2027-01-23", payload=both, as_of="2027-01-24")
+        self.write({"src/a.py": "2"})
+        self.commit()
+        for day in ("2026-12-27", "2027-01-24"):
+            self.assertEqual(self.criterion(payload=both, as_of=day), [
+                "out of date", "C-1: T-1 passed, but is out of date, because src/a.py changed"])
+
+    def test_an_expired_result_is_out_of_date_even_if_files_cannot_be_compared(self):
+        self.assertExpired("2027-01-23", {"commit": "0" * 40}, payload={"affected_by": ["src"], "valid_for_days": 30}, as_of="2027-01-24")
+
+    def test_no_files_are_compared_for_an_outside_fact(self):
+        self.write({"src/a.py": "2"})
+        self.commit()
+        self.assertCounts("2027-01-23")
+        self.assertCounts("2027-01-23", {"commit": "0" * 40})
+
+    def test_a_missing_list_of_files_is_still_not_known(self):
+        self.assertUnknown("C-1 has no 'affected_by'", payload={"valid_for_days": 30, "settled_by": "The supplier"})
+
+    def test_an_empty_list_of_files_needs_a_limit(self):
+        self.assertUnknown("C-1 has no 'affected_by'", payload={"affected_by": [], "settled_by": "x"}, problems=["schema"])
+
+    def test_failures_expire_too(self):
+        self.assertEqual(self.criterion({"state": "failed"}), ["failing", "C-1: T-1 failed"])
+        self.assertExpired("2027-01-23", {"state": "failed"}, state="failed", as_of="2027-01-24")
+
+    def test_a_new_result_takes_over(self):
+        self.assertEqual(self.criterion({}, {"ran_at": "2027-01-20"}, as_of="2027-02-01"),
+                         ["passing", "C-1: T-2 passed, and counts through 2027-02-19"])
+
+    def test_a_result_from_the_future_is_not_known(self):
+        self.assertCounts("2027-01-27", {"ran_at": "2026-12-28"})  # already tomorrow in some places
+        self.assertUnknown("its date, 2026-12-29, is after 2026-12-27", {"ran_at": "2026-12-29"})
+        self.assertUnknown("its date, 2026-12-29, is after 2026-12-27",
+                           {"ran_at": "2026-12-29", "valid_until": "2027-01-01"}, payload={"affected_by": ["src"]})
+
+    def test_a_result_cannot_end_before_it_ran(self):
+        for result, problems in (
+            ({"valid_until": "2026-12-23"}, ["bad-date"]), ({"valid_until": "2026-12-24"}, []),
+            ({"valid_until": "2026-12-24", "ran_at": "2026-12-24T23:30:00-05:00"}, []),  # the same day where it ran
+        ):
+            with self.subTest(result):
+                report = self.report(result, problems=problems)
+                self.assertEqual([f.message for f in report.errors],
+                                 ["'valid_until' is 2026-12-23, before it ran on 2026-12-24"] if problems else [])
+
+    def test_malformed_values_never_make_a_result_current(self):
+        for value in ("30", 0, -1, True, 1.5, None, [], 10**30):
+            with self.subTest(valid_for_days=value):
+                self.assertUnknown("the 'valid_for_days' of C-1 could not be used",
+                                   payload={"affected_by": ["src"], "valid_for_days": value}, problems=["schema"])
+        for value in ("2027-02-30", "2027-03-01T00:00:00Z", "soon", 30, None, []):
+            with self.subTest(valid_until=value):
+                self.assertUnknown("its 'valid_until' could not be used", {"valid_until": value}, problems=["schema"])
+        for value in ("yesterday", 20261224, "2999-02-30"):
+            with self.subTest(ran_at=value):
+                self.assertUnknown("its 'ran_at' could not be used", {"ran_at": value, "valid_until": "2027-03-01"}, problems=["schema"])
+
+    def test_the_last_dates_that_exist(self):
+        self.assertCounts("9999-12-31", {"ran_at": "9999-12-20"}, as_of="9999-12-31")
+
+    def test_today_is_used_by_default(self):
+        today = datetime.now(timezone.utc).date()
+        recent, old = (str(today - timedelta(days)) for days in (5, 40))
+        self.assertEqual(self.criterion({"ran_at": recent}, as_of=None)[0], "passing")
+        self.assertEqual(self.criterion({"ran_at": old}, as_of=None)[0], "out of date")
+        self.assertEqual([line for line in self.report({}, as_of=None).summary if "as of" in line], [])
+
+    def test_the_option(self):
+        self.report({})
+        run = CommandTests.run_main
+        code, output = run(self, "--strict", "--gate", "launch", "--as-of", "2027-01-23")
+        self.assertEqual(code, 0, output)
+        self.assertIn("expiry judged as of 2027-01-23, as asked", output)
+        self.assertEqual(run(self, "--strict", "--gate", "launch", "--as-of", "2027-01-24")[0], 1)
+        for value in ("tomorrow", "2027-02-30", "20270101", "2027-W01-1", ""):
+            with self.subTest(value):
+                code, output = run(self, "--as-of", value)
+                self.assertEqual(code, 2, output)
+                self.assertIn("--as-of needs a date such as 2027-03-01", output)
+
+
 class CodeTests(ProjectTestCase):
     """ADR-025: which files of code no record mentions."""
 
@@ -1469,7 +1629,7 @@ class HistoryTests(ProjectTestCase):
             ("the summary", {"summary": "Fine."}, edited),
             ("output removed", {"output": None}, edited),
             ("a new field", {"counts": {"failed": 2}}, edited),
-            ("the format version", {"schema_version": "0.7"}, edited),
+            ("the format version", {"schema_version": "0.8"}, edited),
             ("the summary, redacted", {"summary": "Failed.", **note}, []),
             ("output and environment, redacted", {"output": None, "environment": {"host": "removed"}, **note}, []),
             ("the state, with a redaction", {"state": "passed", **note}, edited),

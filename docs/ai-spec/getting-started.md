@@ -131,7 +131,9 @@ beside a later pass. [ADR-022](../architecture/adr/ADR-022-verification-results.
 
 A result goes out of date when the check or feature gets a new version, or when a file listed in the
 check's `affected_by` changes. `ai-spec-check` says which checks have no current result.
-[ADR-023](../architecture/adr/ADR-023-out-of-date-results.md) has the details.
+[ADR-023](../architecture/adr/ADR-023-out-of-date-results.md) has the details. If a check depends on a fact outside
+the project, such as a supplier's confirmation, [say how long an answer
+lasts](../../packages/ai-spec/README.md#facts-outside-the-project).
 
 To see which criteria pass, fail, or have no check, and which rules have no criterion, run
 `ai-spec-check --report`. [ADR-024](../architecture/adr/ADR-024-coverage-report.md) has the details. If you also
