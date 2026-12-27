@@ -29,7 +29,7 @@ version if they still fit, and otherwise points here. See
 
 ## Changes in 0.8
 
-Not released yet.
+Released in `v0.7.0`.
 
 From [ADR-028](../docs/architecture/adr/ADR-028-expiring-facts.md), for facts that change outside the project:
 
