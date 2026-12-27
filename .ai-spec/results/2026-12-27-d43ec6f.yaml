@@ -1,0 +1,58 @@
+# Run again for ADR-028 and record format 0.8. Do not edit these; add a new result instead (ADR-022).
+- id: RESULT-035
+  check: CHECK-001@2
+  specifications: ["FEATURE-001@2#AC-1"]
+  commit: d43ec6f351dd0e55d2b098a57756a0084060399d
+  state: passed
+  summary: >-
+    Both runs exited with 0 and gave identical output. The control opened a web page with the network, and
+    could not without it ("Name or service not known").
+  ran_at: "2026-12-27T19:09:28Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: &environment
+    ai-spec-check: "0.6.0, installed from the tested commit"
+    python: "3.10.12"
+    git: "2.34.1"
+    linux: "5.15.0-208-generic"
+
+- id: RESULT-036
+  check: CHECK-002@2
+  specifications: ["FEATURE-001@2#AC-2"]
+  commit: d43ec6f351dd0e55d2b098a57756a0084060399d
+  state: passed
+  summary: The checker exited with 0, and its trace had 0 lines with AF_INET. The control had 18.
+  ran_at: "2026-12-27T19:09:28Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: {<<: *environment, strace: "5.16"}
+
+- id: RESULT-037
+  check: CHECK-003@2
+  specifications: ["FEATURE-001@2#AC-3"]
+  commit: d43ec6f351dd0e55d2b098a57756a0084060399d
+  state: passed
+  summary: The checker exited with 0, and all 143 files were unchanged. The control was noticed.
+  ran_at: "2026-12-27T19:09:28Z"
+  ran_by: Claude Opus 5.6, in Claude Code
+  environment: *environment
+
+- id: RESULT-038
+  check: CHECK-004@3
+  specifications: ["FEATURE-001@2#AC-4"]
+  commit: d43ec6f351dd0e55d2b098a57756a0084060399d
+  state: passed
+  summary: >-
+    Read the four record schemas in full. Listed only the GitHub addresses in their `$id`, which identify the
+    schemas themselves. The closest call was `commit` in the verification result, which is required and accepts
+    only the form of a full Git commit ID, so a project that uses another version control system could not record
+    a result. It was not listed, because RULE-001 says that Git is not a host and that records may name Git commits.
+    The check does not say whether needing Git itself is acceptable.
+  ran_at: "2026-12-27T19:09:53Z"
+  ran_by: Claude Opus 5.6, as a new agent in Claude Code
+  independence:
+    state: independent
+    basis: >-
+      A new agent that wrote none of the schemas. It was given a folder with only the check, RULE-001, and the
+      schemas, and a log of its commands shows that it read nothing else. It is the same model as the agent that
+      wrote the check and much of the schemas, so it may share its blind spots, and that agent's session started
+      it. It also saw five recent commit titles and three short messages from the maintainer, none of which gave
+      an outcome for this check.
