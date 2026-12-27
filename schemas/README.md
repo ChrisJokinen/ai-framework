@@ -29,7 +29,7 @@ version if they still fit, and otherwise points here. See
 
 ## Changes in 0.7
 
-Not released yet.
+Released in `v0.6.0`.
 
 **Verification result**, from [ADR-026](../docs/architecture/adr/ADR-026-reviewer-independence.md):
 
