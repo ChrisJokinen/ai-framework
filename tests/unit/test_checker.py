@@ -1248,11 +1248,17 @@ class ExpiryTests(ProjectTestCase):
                 self.assertEqual([f.message for f in report.errors],
                                  ["'valid_until' is 2026-12-23, before it ran on 2026-12-24"] if problems else [])
 
+    def test_a_whole_number_can_be_written_with_a_decimal_point(self):
+        """JSON Schema counts 30.0 as an integer."""
+        self.assertCounts("2027-01-23", payload={**self.OUTSIDE, "valid_for_days": 30.0})
+        self.assertExpired("2027-01-23", payload={**self.OUTSIDE, "valid_for_days": 30.0}, as_of="2027-01-24")
+
     def test_malformed_values_never_make_a_result_current(self):
-        for value in ("30", 0, -1, True, 1.5, None, [], 10**30):
+        for value in ("30", 0, -1, True, 1.5, None, [], 10**30, float("inf"), float("nan")):
             with self.subTest(valid_for_days=value):
                 self.assertUnknown("the 'valid_for_days' of C-1 could not be used",
-                                   payload={"affected_by": ["src"], "valid_for_days": value}, problems=["schema"])
+                                   payload={"affected_by": ["src"], "valid_for_days": value},
+                                   problems=["schema"] * (2 if value == float("inf") else 1))  # not whole, and too large
         for value in ("2027-02-30", "2027-03-01T00:00:00Z", "soon", 30, None, []):
             with self.subTest(valid_until=value):
                 self.assertUnknown("its 'valid_until' could not be used", {"valid_until": value}, problems=["schema"])

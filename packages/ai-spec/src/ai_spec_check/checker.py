@@ -971,9 +971,10 @@ class Checker:
             return None, "its 'ran_at' could not be used"
         if "valid_for_days" in payload:
             limit = payload["valid_for_days"]
-            if type(limit) is not int or not 1 <= limit <= LONGEST_LIMIT:
+            whole = type(limit) is int or isinstance(limit, float) and limit.is_integer()  # as in JSON Schema, 30.0 is one
+            if not whole or not 1 <= limit <= LONGEST_LIMIT:
                 return None, f"the 'valid_for_days' of {identifier} could not be used"
-            days.append(ran + timedelta(min(limit, (date.max - ran).days)))
+            days.append(ran + timedelta(min(int(limit), (date.max - ran).days)))
         if "valid_until" in data:
             until = data["valid_until"]
             if not isinstance(until, str) or len(until) != 10 or day_of(until) is None:
