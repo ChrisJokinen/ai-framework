@@ -2976,6 +2976,11 @@
             "rules": {
               "files": [
                 "rules.yaml"
+              ],
+              "paths": [
+                {
+                  "field": "code"
+                }
               ]
             }
           },
@@ -2990,7 +2995,6 @@
               {
                 "in": "rules",
                 "field": "code",
-                "name": "feature",
                 "doubt": {
                   "field": "confidence",
                   "values": [
