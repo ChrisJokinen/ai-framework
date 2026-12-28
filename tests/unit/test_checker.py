@@ -1621,6 +1621,35 @@ class RemovedLinkTests(ProjectTestCase):
         self.assertEqual(lines[0], "AC-1  failing  C-2: T-2 failed")
         self.assertIn("F-1#AC-1 is failing", blocked[0])
 
+    def test_a_link_to_a_criterion_of_the_check_is_a_link_to_the_check(self):
+        checks = [{**self.check_record(), "criteria": [{"id": "QA", "statement": "Holds."}]}, self.check_record("C-2")]
+        precise = {**self.LINK, "target": "C-1#QA"}
+        for before, after, lines in (
+            (precise, [], ["AC-1  failing  C-1: T-1 failed (this change removes the link)"]),
+            (self.LINK, [precise], ["AC-1  failing  C-1: T-1 failed"]),
+            (precise, [self.LINK], ["AC-1  failing  C-1: T-1 failed"]),
+            (self.LINK, [{**self.LINK, "target": "C-1@1#QA"}], ["AC-1  failing  C-1: T-1 failed"]),
+        ):
+            with self.subTest(before=before, after=after):
+                self.save(self.spec("F-1", before, self.CODE), *checks, results=[{"state": "failed"}])
+                self.branch()
+                self.save(self.spec("F-1", *after, self.CODE), *checks, results=[{"state": "failed"}])
+                report = self.check(["gate"], gates=["merge"])
+                self.assertEqual([re.sub(r"  +", "  ", line.strip()) for line in report.coverage if "T-1" in line], lines)
+                self.git("switch", "-q", "main")
+                self.git("branch", "-q", "-D", "work")
+
+    def test_a_path_does_not_replace_a_record_with_the_same_name(self):
+        self.write({"C-1": "A file.", "src/x.py": "1"})
+        for target in ("./", "./C-1"):
+            with self.subTest(target):
+                self.assertEqual(self.change([self.LINK], [{**self.LINK, "target": target}]), ["F-1#AC-1  verified_by C-1"])
+                self.assertEqual(self.change([{**self.LINK, "target": target}], [self.LINK]), [f"F-1#AC-1  verified_by {target}"])
+        self.assertEqual(self.change([{**self.CODE, "target": "./C-1"}], [{**self.CODE, "target": "./"}]), [])
+        self.assertEqual(self.change([self.CODE], [{**self.CODE, "target": "./src"}]), [])
+        self.assertEqual(self.change([self.CODE], [{**self.CODE, "target": "src"}], problems=["bad-target"]), ["F-1#AC-1  implemented_by src/a.py"])
+        self.assertEqual(self.change([{**self.CODE, "target": "./src"}], [{**self.CODE, "target": "src/"}]), [])
+
     def test_only_the_same_criterion_of_the_same_record_is_kept(self):
         cover = {"type": "satisfies", "target": "C-1", "criteria": ["AC-2"]}  # not a link to a check, although it names one
         self.save(self.spec("F-1", self.LINK, cover, criteria=("AC-1", "AC-2")), self.spec("F-2"), self.check_record())
@@ -1628,6 +1657,13 @@ class RemovedLinkTests(ProjectTestCase):
         results = [{"state": "failed", "specifications": [name]} for name in ("F-1@1#AC-1", "F-1@1#AC-2", "F-2@1#AC-1")]
         self.save(self.spec("F-1", criteria=("AC-1", "AC-2")), self.spec("F-2"), self.check_record(), results=results)
         self.assertIn("specs: 3 criteria: 1 failing, 2 not linked", self.check().summary)
+
+    def test_moving_the_link_to_another_criterion_does_not_open_a_gate(self):
+        both = ("AC-1", "AC-2")
+        self.save(self.spec("F-1", self.LINK, criteria=both), self.check_record(), results=[{"state": "failed"}])
+        self.branch()
+        self.save(self.spec("F-1", {**self.LINK, "criteria": ["AC-2"]}, criteria=both), self.check_record(), results=[{"state": "failed"}])
+        self.assertIn("specs: 2 criteria: 1 failing, 1 not run", self.check(["gate"], gates=["merge"]).summary)
 
     def test_a_retired_check_may_be_replaced(self):
         retired = self.check_record(lifecycle="withdrawn", lifecycle_reason="Replaced by C-2.")
@@ -1700,6 +1736,12 @@ class RemovedLinkTests(ProjectTestCase):
         self.ROWS = {**self.ROWS, "paths": [{"field": "code", "base": "src"}, {"field": "tests", "optional": True}]}
         self.assertEqual(self.rows([{"feature": "F-1", "code": ["a.py", "deep/b.py"]}], [{"feature": "F-1", "code": ["../src/a.py"]}]),
                          ["F-1  code: src/deep/b.py"])
+
+    def test_rows_with_a_schema_of_the_project(self):
+        self.ROWS = {**self.ROWS, "schema": "schemas/matrix.schema.json"}
+        self.write({"schemas/matrix.schema.json": '{"type": "object", "required": ["code"]}'})
+        row = {"feature": "F-1", "code": ["src/a.py"], "tests": ["docs/c.md"]}
+        self.assertEqual(self.rows([row], [{**row, "code": ["src/deep/b.py"]}]), ["F-1  code: src/a.py"])
 
     def test_a_row_file_that_cannot_be_read_now(self):
         self.assertEqual(self.rows([{"feature": "F-1", "code": ["src/a.py"], "tests": ["docs/c.md"]}], "{", problems=["unreadable"]), [])

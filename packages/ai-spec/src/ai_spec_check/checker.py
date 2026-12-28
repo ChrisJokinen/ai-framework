@@ -245,18 +245,25 @@ def links_of(record: Record, *kinds: str) -> Iterator[tuple[str, list[str], str 
             yield link["target"].strip(), strings(link.get("criteria")), confidence if confidence in NOT_COUNTED else None
 
 
-def plain(target: str) -> str:
-    """A target in one way of writing it: a path without './' or a last '/', or an ID without its version."""
-    if "/" in target:
-        path, mark, heading = target.partition("#")
-        return os.path.normpath(path) + mark + heading
+def plain_path(target: str) -> str:
+    """A path in one way of writing it. It always contains '/', so it cannot be taken for an ID."""
+    path, mark, heading = target.partition("#")
+    path = os.path.normpath(path)
+    return ("./" if path == "." else path if "/" in path else f"./{path}") + mark + heading
+
+
+def plain_id(target: str) -> str:
+    """A reference to a record without the version."""
     parsed = REFERENCE.fullmatch(target)
     return target.replace(parsed["version"], "", 1) if parsed and parsed["version"] else target
 
 
 def names_it(link: str, target: str) -> bool:
-    """Whether a link names this target, or a folder that contains it."""
-    return link in (target, target.partition("#")[0], ".") or target.startswith(f"{link}/")
+    """Whether a link names this target, the record that has this criterion, or a folder that contains this file."""
+    whole = target.partition("#")[0]
+    if link in (target, whole):
+        return True
+    return "/" in link and "/" in whole and (link == "./" or whole.startswith(link.removeprefix("./") + "/"))
 
 
 def why_not_independent(result: dict) -> str:
@@ -1178,7 +1185,7 @@ class Checker:
         for _, key, data in tested:
             by_check.setdefault(data["check"].partition("@")[0], []).append((key, data))
         statuses, details, files, ignored, named = [], [], [], [], set()
-        kept = self.kept_checks(record.data["id"], criterion, by_check)
+        kept = self.kept_checks(record, criterion, by_check)
         for target, criteria, doubt in links_of(record, "verified_by"):
             if criterion not in criteria:
                 continue
@@ -1213,17 +1220,22 @@ class Checker:
             self.without_removed[record.data["id"], criterion] = status
         return worst, details
 
-    def kept_checks(self, own: str, criterion: str, by_check: dict[str, list]) -> dict[str, tuple[str, str]]:
+    def kept_checks(self, record: Record, criterion: str, by_check: dict[str, list]) -> dict[str, tuple[str, str]]:
         """The checks that still count although the change removes the link to them, with what their results say.
 
         A passing one is left out, so that a removed link never improves the status.
         """
+        linked = [target.partition("@")[0].partition("#")[0] for target, criteria, doubt in links_of(record, "verified_by")
+                  if criterion in criteria and not doubt and "/" not in target]
         found = {}
         for source, about, kind, target in self.removed:
-            if (source, about, kind) == (own, criterion, "verified_by") and target in by_check and not self.why_no_check(target):
-                judged = self.judge_check(target, by_check[target])
+            check = target.partition("#")[0]  # results belong to the check, not to one of its criteria
+            if (source, about, kind) != (record.data["id"], criterion, "verified_by") or check in linked:
+                continue
+            if check in by_check and not self.why_no_check(check):
+                judged = self.judge_check(check, by_check[check])
                 if judged[0] != "passing":
-                    found[target] = judged
+                    found[check] = judged
         return found
 
     def why_no_check(self, identifier: str) -> str:
@@ -1319,12 +1331,13 @@ class Checker:
                 for kind in COVERAGE if isinstance(own, str) else ():
                     for target, criteria, doubt in links_of(record, kind):
                         for criterion in criteria or [None]:
-                            yield StatedLink(own, criterion, kind, plain(target)), doubt, record
+                            written = plain_path(target) if "/" in target else plain_id(target)
+                            yield StatedLink(own, criterion, kind, written), doubt, record
         for item in self.config.get("code", {}).get("linked_by", []):
             spec = next(spec for spec in self.sets[item["in"]]["paths"] if spec["field"] == item["field"])
             for _, record, value, _ in self.items(item["in"], spec, "paths"):
                 if isinstance(value, str) and value:
-                    target = os.path.normpath(os.path.join(spec.get("base", "."), value))
+                    target = plain_path(os.path.join(spec.get("base", "."), value))
                     for label in self.names_of(record, self.sets[item["in"]], item.get("name")) or [record.path]:
                         yield StatedLink(label, None, item["field"], target), self.doubt_of(record, item), record
 
@@ -1738,7 +1751,7 @@ class Checker:
         for name, spec in sets.items():
             snapshot.fill(checker.files(spec, name))
             checker.records[name] = checker.load_set(name, spec)
-            if "schema" in spec:
+            if spec.get("schema") in SCHEMAS:  # which says whether its records can be read; a project's own schema does not
                 checker.check_schema(name, spec)
         return checker
 
