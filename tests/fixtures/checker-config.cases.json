@@ -87,6 +87,45 @@
       }
     },
     {
+      "name": "code links in doubt",
+      "record": {
+        "version": "0.1",
+        "sets": {
+          "rules": {
+            "files": [
+              "rules.yaml"
+            ],
+            "paths": [
+              {
+                "field": "code"
+              }
+            ]
+          }
+        },
+        "code": {
+          "files": [
+            "src/**/*.py"
+          ],
+          "exclude": [
+            "src/gen/*"
+          ],
+          "linked_by": [
+            {
+              "in": "rules",
+              "field": "code",
+              "doubt": {
+                "field": "confidence",
+                "values": [
+                  "inferred",
+                  "unknown"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "gates",
       "record": {
         "version": "0.1",
@@ -281,6 +320,66 @@
           "linked_by": [
             {
               "in": "rules"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "doubt without values",
+      "base": "code",
+      "change": {
+        "code": {
+          "linked_by": [
+            {
+              "in": "rules",
+              "field": "code",
+              "doubt": {
+                "field": "confidence"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "doubt with an empty value",
+      "base": "code",
+      "change": {
+        "code": {
+          "linked_by": [
+            {
+              "in": "rules",
+              "field": "code",
+              "doubt": {
+                "field": "confidence",
+                "values": [
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "doubt with a misspelled option",
+      "base": "code",
+      "change": {
+        "code": {
+          "linked_by": [
+            {
+              "in": "rules",
+              "field": "code",
+              "doubt": {
+                "field": "confidence",
+                "value": [
+                  "inferred"
+                ],
+                "values": [
+                  "inferred"
+                ]
+              }
             }
           ]
         }
