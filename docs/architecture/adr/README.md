@@ -42,3 +42,4 @@ needs explicit maintainer approval. What has been built is tracked in the
 | ADR-026 | [Reviewer independence](ADR-026-reviewer-independence.md) |
 | ADR-027 | [Evidence gates](ADR-027-evidence-gates.md) |
 | ADR-028 | [Expiring external facts](ADR-028-expiring-facts.md) |
+| ADR-029 | [Removed and inferred links](ADR-029-removed-links.md) |

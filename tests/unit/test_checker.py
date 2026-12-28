@@ -1473,6 +1473,372 @@ class CodeTests(ProjectTestCase):
         self.assertIn("\n  Changed code: 1 of 1 files not linked\n    src/a.py\n", output.getvalue())
 
 
+class RemovedLinkTests(ProjectTestCase):
+    """ADR-029: links that a change removes, and links in doubt in a project's own format."""
+
+    start, spec, check_record = FreshnessTests.start, CoverageTests.spec, CoverageTests.check_record
+    LINK, CODE = CoverageTests.LINK, CoverageTests.CODE
+    ROWS = {"files": ["matrix.json"], "paths": [{"field": "code"}, {"field": "tests"}], "references": [{"field": "feature", "to": ["specs"]}]}
+
+    def setUp(self):
+        super().setUp()
+        self.start()
+        self.settings = copy.deepcopy(ResultTests.CONFIG)
+        self.settings["sets"]["specs"]["id"]["pattern"] = r"[CFR]-\d"
+        self.settings["gates"] = {"merge": [{"in": ["specs"], "blocks": ["failing", "unsettled"]}]}
+
+    def save(self, *specs, results=(), files=None):
+        self.write({"specs.json": json.dumps(specs), ".ai-spec/checker.yaml": yaml.safe_dump(self.settings), **(files or {}),
+                    "results.json": json.dumps([{**RESULT, "id": f"T-{n}", "commit": self.tested, "state": "passed", **result}
+                                                for n, result in enumerate(results, 1)])})
+
+    def branch(self):
+        self.commit()
+        self.git("switch", "-q", "-c", "work")
+
+    def check(self, problems=(), gates=(), since="main"):
+        self.commit()
+        report = check(self.root, self.settings, since, self.root / ".ai-spec/checker.yaml", gates)
+        self.assertEqual(sorted(f.code for f in report.errors | report.warnings if f.code != "empty-set"), sorted(problems), report.errors)
+        return report
+
+    def removed(self, **options):
+        """The part of the report about removed links; the summary must have the same count."""
+        report = self.check(**options)
+        lines = report.coverage[next(n for n, line in enumerate(report.coverage) if line.startswith("Removed links")):]
+        lines = lines[:next((n for n, line in enumerate(lines) if n and not line.startswith(" ")), None)]
+        self.assertIn(f"history: {len(lines) - 1} link{'' if len(lines) == 2 else 's'} removed", report.summary)
+        self.assertEqual(lines[0], f"Removed links: {len(lines) - 1 or 'none'}")
+        return [re.sub(r"  +", "  ", line.strip()) for line in lines[1:]]
+
+    def change(self, before, after, **options):
+        """What the report lists when the links of F-1 change like this."""
+        rules = [self.check_record(), self.spec("R-1", kind="rule", criteria=())]
+        self.git("switch", "-q", "main")
+        self.git("branch", "-q", "-D", "work") if self.git("branch", "--list", "work") else None
+        self.save(self.spec("F-1", *before, criteria=("AC-1", "AC-2")), *rules)
+        self.branch()
+        self.save(self.spec("F-1", *after, criteria=("AC-1", "AC-2")), *rules)
+        return self.removed(**options)
+
+    def test_removed_links_are_listed(self):
+        cover = {"type": "constrained_by", "target": "R-1", "criteria": ["AC-1"]}
+        needs = {"type": "satisfies", "target": "R-1"}
+        other = {"type": "supported_by", "target": "docs/c.md"}
+        self.assertEqual(self.change([self.LINK, self.CODE, cover, needs, other], []), [
+            "F-1#AC-1  implemented_by src/a.py", "F-1#AC-1  verified_by C-1",
+            "F-1#AC-1  constrained_by R-1", "F-1  satisfies R-1",
+        ])
+        self.assertEqual(self.change([self.LINK, self.CODE], [self.CODE, self.LINK, cover]), [])
+
+    def test_a_record_of_another_project_is_another_target(self):
+        cover = {"type": "constrained_by", "target": "acme:R-1", "criteria": ["AC-1"]}
+        self.assertEqual(self.change([cover], [{**cover, "target": "R-1"}]), ["F-1#AC-1  constrained_by acme:R-1"])
+
+    def test_each_criterion_counts(self):
+        both = {**self.LINK, "criteria": ["AC-1", "AC-2"]}
+        plain = {"type": "verified_by", "target": "C-1"}
+        for before, after, expected in (
+            (both, self.LINK, ["F-1#AC-2  verified_by C-1"]),
+            (self.LINK, both, []),
+            (both, plain, ["F-1#AC-1  verified_by C-1", "F-1#AC-2  verified_by C-1"]),
+            (plain, self.LINK, []),
+        ):
+            with self.subTest(before=before, after=after):
+                self.assertEqual(self.change([before], [after]), expected)
+
+    def test_a_link_that_is_now_in_doubt_counts_as_removed(self):
+        for doubt in ("inferred", "uncertain", "unknown"):
+            with self.subTest(doubt):
+                doubtful = {**self.LINK, "confidence": doubt}
+                self.assertEqual(self.change([self.LINK], [doubtful]), [f"F-1#AC-1  verified_by C-1 (now {doubt})"])
+                self.assertEqual(self.change([doubtful], []), [], "it did not count before")
+                self.assertEqual(self.change([doubtful], [self.LINK]), [])
+
+    def test_the_same_target_can_be_written_in_other_ways(self):
+        def code(target): return {**self.CODE, "target": target}
+        for before, after, expected in (
+            ("src/a.py", "./src/a.py", []), ("src/deep", "src/deep/", []), ("src/deep/b.py", "src/deep", []), ("src/deep/b.py", "./", []),
+            ("src/deep", "src/deep/b.py", ["F-1#AC-1  implemented_by src/deep"]), ("src/a.py", "src/deep", ["F-1#AC-1  implemented_by src/a.py"]),
+            ("src/a.py#x", "src/a.py", []), ("src/deep/b.py", "src/dee/", ["F-1#AC-1  implemented_by src/deep/b.py"]),
+        ):
+            self.write({"src/dee/x.py": "1"})
+            with self.subTest(before=before, after=after):
+                self.assertEqual(self.change([code(before)], [code(after)]), expected)
+        doubtful = {**code("src/a.py"), "confidence": "inferred"}
+        self.assertEqual(self.change([code("src/a.py")], [doubtful, code("src/")]), [], "one link that counts is enough")
+        self.assertEqual(self.change([self.LINK], [{**self.LINK, "target": "C-1@1"}]), [])
+        cover = {"type": "constrained_by", "target": "R-1", "criteria": ["AC-1"]}
+        rules = [self.spec("R-1", kind="rule")]
+        for before, after in ((cover, {**cover, "target": "R-1#AC-1"}), ({**cover, "target": "R-1@1#AC-1"}, cover)):
+            with self.subTest(before=before, after=after):
+                self.git("switch", "-q", "main")
+                self.git("branch", "-q", "-D", "work")
+                self.save(self.spec("F-1", before), *rules)
+                self.branch()
+                self.save(self.spec("F-1", after), *rules)
+                self.assertEqual(self.removed(), [], "it is still a link to the same record")
+
+    def test_web_addresses_are_kept_as_written(self):
+        def code(target): return {**self.CODE, "target": target}
+        page = "https://example.com/a/b"
+        self.assertEqual(self.change([code(page)], []), [f"F-1#AC-1  implemented_by {page}"])
+        self.assertEqual(self.change([code(page)], [code(page)], problems=["unchecked"]), [])
+        for other in ("https://example.com/a", "./"):
+            with self.subTest(other):
+                problems = ["unchecked"] if "example" in other else []
+                self.assertEqual(self.change([code(page)], [code(other)], problems=problems), [f"F-1#AC-1  implemented_by {page}"])
+
+    def test_a_link_through_a_symbolic_link_is_another_way_to_name_a_file(self):
+        """Only the names are compared, so this is listed. A gate is not affected, because a check is named by its ID."""
+        (self.root / "src/link.py").symlink_to("a.py")
+        self.assertEqual(self.change([{**self.CODE, "target": "src/link.py"}], [self.CODE]), ["F-1#AC-1  implemented_by src/link.py"])
+
+    def test_records_that_are_gone_or_retired(self):
+        self.save(self.spec("F-1", self.CODE), self.spec("F-2", self.CODE), self.spec("F-3", self.CODE, lifecycle="withdrawn", lifecycle_reason="x"))
+        self.branch()
+        self.save(self.spec("F-1", lifecycle="withdrawn", lifecycle_reason="x"))
+        self.assertEqual(self.removed(), ["F-2#AC-1  implemented_by src/a.py"])
+
+    def test_records_that_cannot_be_read_now(self):
+        self.save(self.spec("F-1", self.CODE))
+        self.branch()
+        self.save(self.spec("F-1", schema_version="9.9"))
+        self.assertEqual(self.removed(problems=["unsupported-version"]), [])
+        self.write({"specs.json": "{"})
+        self.assertEqual(self.removed(problems=["unreadable"]), [])
+
+    def test_only_with_an_earlier_commit(self):
+        self.save(self.spec("F-1", self.CODE))
+        self.commit()
+        report = check(self.root, self.settings)
+        self.assertNotIn("removed", " ".join(report.summary).lower())
+        self.assertNotIn("Removed", " ".join(report.coverage))
+
+    def judged(self, *after, results=({"state": "failed"},), before=None, checks=None, problems=(), blocks=None):
+        """The status of AC-1 of F-1 after its links changed to these, and what the gate blocks."""
+        checks = [self.check_record(), self.check_record("C-2")] if checks is None else checks
+        if blocks:
+            self.settings["gates"]["merge"][0]["blocks"] = blocks
+        self.save(self.spec("F-1", *(before or [self.LINK, self.CODE])), self.check_record(), self.check_record("C-2"), results=results)
+        self.branch()
+        self.save(self.spec("F-1", *after), *checks, results=results)
+        report = self.check([*problems], gates=["merge"])
+        blocked = [f.message for f in report.errors if f.code == "gate"]
+        lines = report.coverage[2:next(n for n, line in enumerate(report.coverage) if line.startswith("Removed"))]
+        return [re.sub(r"  +", "  ", line.strip()) for line in lines], blocked
+
+    def test_removing_the_link_to_a_failing_check_does_not_open_a_gate(self):
+        self.assertEqual(self.judged(self.CODE, problems=["gate"]), (
+            ["AC-1  failing  C-1: T-1 failed (this change removes the link)"],
+            ["F-1#AC-1 is failing, which the gate 'merge' blocks: C-1: T-1 failed (this change removes the link)"]))
+
+    def test_nor_does_marking_it_as_doubtful(self):
+        lines, blocked = self.judged(self.CODE, {**self.LINK, "confidence": "inferred"}, problems=["gate"])
+        self.assertEqual((lines, len(blocked)), (["AC-1  failing  C-1: T-1 failed (this change removes the link)"], 1))
+
+    def test_nor_does_a_passing_check_in_its_place(self):
+        other = {**self.LINK, "target": "C-2"}
+        lines, blocked = self.judged(self.CODE, other, results=[{"state": "failed"}, {"check": "C-2@1"}], problems=["gate"])
+        self.assertEqual(lines, ["AC-1  failing  C-2: T-2 passed", "C-1: T-1 failed (this change removes the link)"])
+        self.assertEqual(len(blocked), 1)
+
+    def test_a_kept_link_does_not_hide_a_worse_check(self):
+        old = {"uncommitted": "A new test."}
+        lines, blocked = self.judged(self.CODE, {**self.LINK, "target": "C-2"}, problems=["gate"],
+                                     results=[old, {"check": "C-2@1", "state": "failed"}])
+        self.assertEqual(lines[0], "AC-1  failing  C-2: T-2 failed")
+        self.assertIn("F-1#AC-1 is failing", blocked[0])
+
+    def test_a_link_to_a_criterion_of_the_check_is_a_link_to_the_check(self):
+        checks = [{**self.check_record(), "criteria": [{"id": "QA", "statement": "Holds."}]}, self.check_record("C-2")]
+        precise = {**self.LINK, "target": "C-1#QA"}
+        for before, after, lines in (
+            (precise, [], ["AC-1  failing  C-1: T-1 failed (this change removes the link)"]),
+            (self.LINK, [precise], ["AC-1  failing  C-1: T-1 failed"]),
+            (precise, [self.LINK], ["AC-1  failing  C-1: T-1 failed"]),
+            (self.LINK, [{**self.LINK, "target": "C-1@1#QA"}], ["AC-1  failing  C-1: T-1 failed"]),
+        ):
+            with self.subTest(before=before, after=after):
+                self.save(self.spec("F-1", before, self.CODE), *checks, results=[{"state": "failed"}])
+                self.branch()
+                self.save(self.spec("F-1", *after, self.CODE), *checks, results=[{"state": "failed"}])
+                report = self.check(["gate"], gates=["merge"])
+                self.assertEqual([re.sub(r"  +", "  ", line.strip()) for line in report.coverage if "T-1" in line], lines)
+                self.assertIn("Removed links: none" if after else "Removed links: 1", report.coverage)
+                self.git("switch", "-q", "main")
+                self.git("branch", "-q", "-D", "work")
+
+    def test_a_path_does_not_replace_a_record_with_the_same_name(self):
+        self.write({"C-1": "A file.", "src/x.py": "1"})
+        for target in ("./", "./C-1"):
+            with self.subTest(target):
+                self.assertEqual(self.change([self.LINK], [{**self.LINK, "target": target}]), ["F-1#AC-1  verified_by C-1"])
+                self.assertEqual(self.change([{**self.LINK, "target": target}], [self.LINK]), [f"F-1#AC-1  verified_by {target}"])
+        self.assertEqual(self.change([{**self.CODE, "target": "./C-1"}], [{**self.CODE, "target": "./"}]), [])
+        self.assertEqual(self.change([self.CODE], [{**self.CODE, "target": "./src"}]), [])
+        self.assertEqual(self.change([self.CODE], [{**self.CODE, "target": "src"}], problems=["bad-target"]), ["F-1#AC-1  implemented_by src/a.py"])
+        self.assertEqual(self.change([{**self.CODE, "target": "./src"}], [{**self.CODE, "target": "src/"}]), [])
+
+    def test_only_the_same_criterion_of_the_same_record_is_kept(self):
+        cover = {"type": "satisfies", "target": "C-1", "criteria": ["AC-2"]}  # not a link to a check, although it names one
+        self.save(self.spec("F-1", self.LINK, cover, criteria=("AC-1", "AC-2")), self.spec("F-2"), self.check_record())
+        self.branch()
+        results = [{"state": "failed", "specifications": [name]} for name in ("F-1@1#AC-1", "F-1@1#AC-2", "F-2@1#AC-1")]
+        self.save(self.spec("F-1", criteria=("AC-1", "AC-2")), self.spec("F-2"), self.check_record(), results=results)
+        self.assertIn("specs: 3 criteria: 1 failing, 2 not linked", self.check().summary)
+
+    def test_moving_the_link_to_another_criterion_does_not_open_a_gate(self):
+        both = ("AC-1", "AC-2")
+        self.save(self.spec("F-1", self.LINK, criteria=both), self.check_record(), results=[{"state": "failed"}])
+        self.branch()
+        self.save(self.spec("F-1", {**self.LINK, "criteria": ["AC-2"]}, criteria=both), self.check_record(), results=[{"state": "failed"}])
+        self.assertIn("specs: 2 criteria: 1 failing, 1 not run", self.check(["gate"], gates=["merge"]).summary)
+
+    def test_a_retired_check_may_be_replaced(self):
+        retired = self.check_record(lifecycle="withdrawn", lifecycle_reason="Replaced by C-2.")
+        results = [{"state": "failed"}, {"check": "C-2@1"}]
+        lines, blocked = self.judged(self.CODE, {**self.LINK, "target": "C-2"}, results=results, checks=[retired, self.check_record("C-2")])
+        self.assertEqual((lines[0], blocked), ("AC-1  passing  C-2: T-2 passed", []))
+
+    def test_a_removed_link_never_improves_the_status(self):
+        lines, blocked = self.judged(self.CODE, results=[{}])
+        self.assertEqual((lines, blocked), (["AC-1  not linked  not counted: T-1 passed (C-1 is not linked)"], []))
+
+    def test_a_removed_link_without_a_result_changes_nothing(self):
+        lines, _ = self.judged(self.CODE, results=[{"check": "C-2@1"}])
+        self.assertEqual(lines, ["AC-1  not linked  not counted: T-1 passed (C-2 is not linked)"])
+
+    def test_a_gate_also_sees_the_status_without_the_removed_link(self):
+        """Otherwise a removed link with an old result would hide that nothing is linked any more."""
+        old = {"uncommitted": "A new test."}
+        lines, blocked = self.judged(self.CODE, results=[old], blocks=["failing", "not linked"], problems=["gate"])
+        self.assertTrue(lines[0].startswith("AC-1  out of date  C-1: T-1 passed, but is not known to be current"), lines)
+        self.assertEqual(len(blocked), 1)
+        self.assertTrue(blocked[0].startswith("F-1#AC-1 is not linked, which the gate 'merge' blocks"), blocked)
+
+    def test_a_rule_sees_the_same_status(self):
+        cover = {"type": "constrained_by", "target": "R-1", "criteria": ["AC-1"]}
+        rule = self.spec("R-1", kind="rule", criteria=())
+        self.save(self.spec("F-1", self.LINK, cover), self.check_record(), rule, results=[{"state": "failed"}])
+        self.branch()
+        self.save(self.spec("F-1", cover), self.check_record(), rule, results=[{"state": "failed"}])
+        self.assertIn("  R-1  1 criterion: 1 failing", self.check().coverage)
+
+    def test_after_the_merge_the_link_is_gone(self):
+        self.save(self.spec("F-1", self.LINK), self.check_record(), results=[{"state": "failed"}])
+        self.commit()
+        self.save(self.spec("F-1"), self.check_record(), results=[{"state": "failed"}])
+        self.commit()
+        self.assertIn("specs: 1 criteria: 1 not linked", self.check(gates=["merge"]).summary)
+
+    def rows(self, before, after, link=None, problems=(), files=None):
+        """What the report lists when a matrix in the project's own format changes like this."""
+        self.settings["sets"]["rows"] = copy.deepcopy(self.ROWS)
+        self.settings["code"] = {"files": ["src/**/*.py"], "linked_by": [
+            {"in": "rows", "field": field, "name": "feature", **(link or {})} for field in ("code", "tests")]}
+        features = [self.spec("F-1", criteria=()), self.spec("F-2", criteria=())]
+        self.save(*features, files={"matrix.json": json.dumps(before)})
+        self.branch()
+        self.save(*features, files={"matrix.json": after if isinstance(after, str) else json.dumps(after), **(files or {})})
+        return self.removed(problems=problems)
+
+    def test_links_in_another_format(self):
+        before = [{"feature": "F-1", "code": ["src/a.py", "src/deep/b.py"], "tests": ["docs/c.md"]}, {"feature": "F-2", "code": ["src/"], "tests": ["docs/c.md"]}]
+        after = [{"feature": "F-2", "code": ["src"], "tests": ["src/a.py"]}, {"feature": "F-1", "code": ["src/deep"], "tests": ["docs/c.md"]}]
+        self.assertEqual(self.rows(before, after), ["F-1  code: src/a.py", "F-2  tests: docs/c.md"])
+
+    def test_rows_without_a_name_may_move(self):
+        rows = [{"feature": "F-1", "code": [code], "tests": ["docs/c.md"]} for code in ("src/a.py", "src/deep/b.py")]
+        self.assertEqual(self.rows(rows, rows[::-1], {"name": "feature"}), [])
+        self.git("switch", "-q", "main")
+        self.git("branch", "-q", "-D", "work")
+        for item in self.settings["code"]["linked_by"]:
+            del item["name"]
+        self.write({".ai-spec/checker.yaml": yaml.safe_dump(self.settings), "matrix.json": json.dumps(rows)})
+        self.branch()
+        self.write({"matrix.json": json.dumps(rows[::-1])})
+        self.assertEqual(self.removed(), [])
+        self.write({"matrix.json": json.dumps(rows[1:])})
+        self.assertEqual(self.removed(), ["matrix.json  code: src/a.py"])
+
+    def test_paths_with_a_base_folder(self):
+        self.ROWS = {**self.ROWS, "paths": [{"field": "code", "base": "src"}, {"field": "tests", "optional": True}]}
+        self.assertEqual(self.rows([{"feature": "F-1", "code": ["a.py", "deep/b.py"]}], [{"feature": "F-1", "code": ["../src/a.py"]}]),
+                         ["F-1  code: src/deep/b.py"])
+
+    def test_rows_with_a_schema_of_the_project(self):
+        self.ROWS = {**self.ROWS, "schema": "schemas/matrix.schema.json"}
+        self.write({"schemas/matrix.schema.json": '{"type": "object", "required": ["code"]}'})
+        row = {"feature": "F-1", "code": ["src/a.py"], "tests": ["docs/c.md"]}
+        self.assertEqual(self.rows([row], [{**row, "code": ["src/deep/b.py"]}]), ["F-1  code: src/a.py"])
+
+    def test_web_addresses_in_another_format(self):
+        page = "https://example.com/a"
+        rows = [{"feature": "F-1", "code": [page, "src/a.py"], "tests": ["docs/c.md"]}]
+        self.assertEqual(self.rows(rows, [{**rows[0], "code": ["src/a.py"]}]), [f"F-1  code: {page}"])
+
+    def test_a_row_file_that_cannot_be_read_now(self):
+        self.assertEqual(self.rows([{"feature": "F-1", "code": ["src/a.py"], "tests": ["docs/c.md"]}], "{", problems=["unreadable"]), [])
+
+    DOUBT = {"doubt": {"field": "confidence", "values": ["inferred", "guess"]}}
+
+    def test_a_project_can_say_which_of_its_words_mean_doubt(self):
+        row = {"feature": "F-1", "code": ["src/a.py"], "tests": ["docs/c.md"]}
+        lines = self.rows([{**row, "confidence": "observed"}], [{**row, "confidence": "guess"}], self.DOUBT)
+        self.assertEqual(lines, ["F-1  code: src/a.py (now guess)", "F-1  tests: docs/c.md (now guess)"])
+        report = check(self.root, self.settings)
+        self.assertIn("  src/a.py  not counted: F-1 (guess)", report.coverage)
+        self.write({"matrix.json": json.dumps([{**row, "confidence": "guess"}, {**row, "feature": "F-2", "confidence": "observed"}])})
+        self.assertNotIn("src/a.py", " ".join(check(self.root, self.settings).coverage))
+
+    def test_a_doubt_field_that_no_record_has_is_a_problem(self):
+        row = {"feature": "F-1", "code": ["src/a.py"], "tests": ["docs/c.md"]}
+        self.rows([row], [row], self.DOUBT, problems=["field-never-used"])
+
+    def test_a_doubt_field_is_not_missing_if_there_are_no_records(self):
+        self.assertEqual(self.rows([], [], self.DOUBT), [])
+
+    def test_the_configuration_of_doubt_is_checked(self):
+        for doubt in ({}, {"field": "confidence"}, {"field": "confidence", "values": []}, {"field": "confidence", "values": [""]}, {"values": ["x"]}, {**self.DOUBT["doubt"], "other": 1}):
+            with self.subTest(doubt), self.assertRaises(ConfigError):
+                self.config(lambda c, d=doubt: c.update(code={"files": ["**/*"], "linked_by": [{"in": "features", "field": "x", "doubt": d}]}))
+
+    def test_a_setting_added_by_the_change_removes_nothing(self):
+        row = {"feature": "F-1", "code": ["src/a.py"], "tests": ["docs/c.md"]}
+        self.settings["sets"]["rows"] = self.ROWS
+        self.save(self.spec("F-1", criteria=()), files={"matrix.json": json.dumps([row])})
+        self.branch()
+        self.settings["code"] = {"files": ["src/**/*.py"], "linked_by": [{"in": "rows", "field": "code"}]}
+        self.save(self.spec("F-1", criteria=()), files={"matrix.json": json.dumps([row])})
+        self.assertEqual(self.removed(), [])
+
+    def test_the_earlier_configuration_decides_what_was_linked(self):
+        """Its records may refer to sets that are not compared, and the setting itself may be what the change removes."""
+        row = {"feature": "B-1", "code": ["src/a.py"], "tests": ["docs/c.md"]}
+        self.settings["sets"]["own"] = {"files": ["own.json"], "id": {"field": "id", "pattern": r"B-\d"}}
+        self.settings["sets"]["rows"] = {**self.ROWS, "references": [{"field": "feature", "to": ["own"]}]}
+        self.settings["code"] = {"files": ["src/**/*.py"], "linked_by": [{"in": "rows", "field": "code", "name": "feature"}]}
+        files = {"matrix.json": json.dumps([row]), "own.json": '[{"id": "B-1"}]'}
+        self.save(self.spec("F-1", criteria=()), files=files)
+        self.branch()
+        del self.settings["code"]["linked_by"]
+        self.save(self.spec("F-1", criteria=()), files=files)
+        self.assertEqual(self.removed(), ["B-1  code: src/a.py"])
+
+    def test_the_command(self):
+        self.save(self.spec("F-1", self.LINK), self.check_record(), results=[{"state": "failed"}])
+        self.branch()
+        self.save(self.spec("F-1"), self.check_record(), results=[{"state": "failed"}])
+        self.commit()
+        for options, expected in (([], 0), (["--gate", "merge"], 1)):
+            output = io.StringIO()
+            with self.subTest(options), contextlib.redirect_stdout(output):
+                code = main([str(self.root), "--strict", "--report", "--since", "main", *options])
+            self.assertEqual(code, expected)
+            self.assertIn("\n  Removed links: 1\n    F-1#AC-1  verified_by C-1\n", output.getvalue())
+
+
 class ConfigTests(ProjectTestCase):
     def test_unusable_configurations_are_refused(self):
         def unknown_set(c): c["mentions"][0]["sets"] = ["nope"]
@@ -1787,7 +2153,7 @@ class HistoryTests(ProjectTestCase):
         self.commit()
         self.rules({**records[299], "title": "New"}, path="spec/R-299.json")
         self.assertIn(["edited-after-approval", "spec/R-299.json R-299"], self.findings("HEAD"))
-        self.assertIn("300 approved records", self.summary[-1])
+        self.assertIn("300 approved records", " ".join(self.summary))
 
     def test_a_broken_file_is_not_also_reported_as_deleted(self):
         self.start(self.RULE)

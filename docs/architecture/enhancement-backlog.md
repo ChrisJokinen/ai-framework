@@ -60,7 +60,7 @@ Make the records useful for verification and traceability.
 | --- | --- | --- | --- |
 | AF-B04 | Establish canonical file persistence and derived indexes | Not started | AF-B01, AF-B02, AF-B03 |
 | AF-B08 | Define migration and compatibility behavior | Not started | AF-B05, AF-B06, AF-B07 |
-| AF-B15 | Define requirement-to-component and requirement-to-test links | Partly done | AF-B02, AF-B06, AF-B07 |
+| AF-B15 | Define requirement-to-component and requirement-to-test links | Done | AF-B02, AF-B06, AF-B07 |
 | AF-B16 | Define coverage queries and reports | Done | AF-B09, AF-B10, AF-B15 |
 | AF-B21 | Validate additive compatibility mapping | Partly done | AF-B08, AF-B15, AF-B16 |
 | AF-B23 | Define evidence gates | Done | AF-B09, AF-B11 |
@@ -316,11 +316,10 @@ disposition, correction, reassessment, and final human approval.
 
 ### AF-B15: Define requirement-to-component and requirement-to-test links
 
-**Done so far:** the checker resolves links between any configured records and files, and
-reports missing targets.
-
-**Remaining:** defined links among rules, requirements, components, tests, and changes, and
-marking inferred links.
+**Done:** [ADR-016](adr/ADR-016-relationship-types.md) defines the links, and a missing target is an error.
+`ai-spec-check --since` lists links that a change removes or puts in doubt, and a gate still sees a failing check
+whose link was removed, as set out in [ADR-029](adr/ADR-029-removed-links.md). A component is a file or a folder.
+Links to changes need the change records of AF-B17.
 
 Specify links among rules, requirements, decisions, components, tests, and
 changes.
