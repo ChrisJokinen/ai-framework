@@ -253,13 +253,13 @@ def plain_path(target: str) -> str:
 
 
 def plain_id(target: str) -> str:
-    """A reference to a record without the version."""
+    """A reference to a record without the version or the criterion, because the report counts it for the whole record."""
     parsed = REFERENCE.fullmatch(target)
-    return target.replace(parsed["version"], "", 1) if parsed and parsed["version"] else target
+    return (parsed["project"] or "") + parsed["id"] if parsed else target
 
 
 def names_it(link: str, target: str) -> bool:
-    """Whether a link names this target, the record that has this criterion, or a folder that contains this file."""
+    """Whether a link names this target, or a folder that contains it."""
     whole = target.partition("#")[0]
     if link in (target, whole):
         return True
@@ -1185,7 +1185,7 @@ class Checker:
         for _, key, data in tested:
             by_check.setdefault(data["check"].partition("@")[0], []).append((key, data))
         statuses, details, files, ignored, named = [], [], [], [], set()
-        kept = self.kept_checks(record, criterion, by_check)
+        kept = self.kept_checks(record.data["id"], criterion, by_check)
         for target, criteria, doubt in links_of(record, "verified_by"):
             if criterion not in criteria:
                 continue
@@ -1220,19 +1220,15 @@ class Checker:
             self.without_removed[record.data["id"], criterion] = status
         return worst, details
 
-    def kept_checks(self, record: Record, criterion: str, by_check: dict[str, list]) -> dict[str, tuple[str, str]]:
+    def kept_checks(self, own: str, criterion: str, by_check: dict[str, list]) -> dict[str, tuple[str, str]]:
         """The checks that still count although the change removes the link to them, with what their results say.
 
         A passing one is left out, so that a removed link never improves the status.
         """
-        linked = [target.partition("@")[0].partition("#")[0] for target, criteria, doubt in links_of(record, "verified_by")
-                  if criterion in criteria and not doubt and "/" not in target]
         found = {}
-        for source, about, kind, target in self.removed:
-            check = target.partition("#")[0]  # results belong to the check, not to one of its criteria
-            if (source, about, kind) != (record.data["id"], criterion, "verified_by") or check in linked:
-                continue
-            if check in by_check and not self.why_no_check(check):
+        for source, about, kind, check in self.removed:
+            same = (source, about, kind) == (own, criterion, "verified_by")
+            if same and check in by_check and not self.why_no_check(check):
                 judged = self.judge_check(check, by_check[check])
                 if judged[0] != "passing":
                     found[check] = judged

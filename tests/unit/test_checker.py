@@ -1531,6 +1531,10 @@ class RemovedLinkTests(ProjectTestCase):
         ])
         self.assertEqual(self.change([self.LINK, self.CODE], [self.CODE, self.LINK, cover]), [])
 
+    def test_a_record_of_another_project_is_another_target(self):
+        cover = {"type": "constrained_by", "target": "acme:R-1", "criteria": ["AC-1"]}
+        self.assertEqual(self.change([cover], [{**cover, "target": "R-1"}]), ["F-1#AC-1  constrained_by acme:R-1"])
+
     def test_each_criterion_counts(self):
         both = {**self.LINK, "criteria": ["AC-1", "AC-2"]}
         plain = {"type": "verified_by", "target": "C-1"}
@@ -1564,6 +1568,16 @@ class RemovedLinkTests(ProjectTestCase):
         doubtful = {**code("src/a.py"), "confidence": "inferred"}
         self.assertEqual(self.change([code("src/a.py")], [doubtful, code("src/")]), [], "one link that counts is enough")
         self.assertEqual(self.change([self.LINK], [{**self.LINK, "target": "C-1@1"}]), [])
+        cover = {"type": "constrained_by", "target": "R-1", "criteria": ["AC-1"]}
+        rules = [self.spec("R-1", kind="rule")]
+        for before, after in ((cover, {**cover, "target": "R-1#AC-1"}), ({**cover, "target": "R-1@1#AC-1"}, cover)):
+            with self.subTest(before=before, after=after):
+                self.git("switch", "-q", "main")
+                self.git("branch", "-q", "-D", "work")
+                self.save(self.spec("F-1", before), *rules)
+                self.branch()
+                self.save(self.spec("F-1", after), *rules)
+                self.assertEqual(self.removed(), [], "it is still a link to the same record")
 
     def test_records_that_are_gone_or_retired(self):
         self.save(self.spec("F-1", self.CODE), self.spec("F-2", self.CODE), self.spec("F-3", self.CODE, lifecycle="withdrawn", lifecycle_reason="x"))
@@ -1636,6 +1650,7 @@ class RemovedLinkTests(ProjectTestCase):
                 self.save(self.spec("F-1", *after, self.CODE), *checks, results=[{"state": "failed"}])
                 report = self.check(["gate"], gates=["merge"])
                 self.assertEqual([re.sub(r"  +", "  ", line.strip()) for line in report.coverage if "T-1" in line], lines)
+                self.assertIn("Removed links: none" if after else "Removed links: 1", report.coverage)
                 self.git("switch", "-q", "main")
                 self.git("branch", "-q", "-D", "work")
 
@@ -1765,7 +1780,7 @@ class RemovedLinkTests(ProjectTestCase):
         self.assertEqual(self.rows([], [], self.DOUBT), [])
 
     def test_the_configuration_of_doubt_is_checked(self):
-        for doubt in ({}, {"field": "confidence"}, {"field": "confidence", "values": []}, {"values": ["x"]}, {**self.DOUBT["doubt"], "other": 1}):
+        for doubt in ({}, {"field": "confidence"}, {"field": "confidence", "values": []}, {"field": "confidence", "values": [""]}, {"values": ["x"]}, {**self.DOUBT["doubt"], "other": 1}):
             with self.subTest(doubt), self.assertRaises(ConfigError):
                 self.config(lambda c, d=doubt: c.update(code={"files": ["**/*"], "linked_by": [{"in": "features", "field": "x", "doubt": d}]}))
 
