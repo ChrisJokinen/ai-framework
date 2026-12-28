@@ -6,8 +6,189 @@
   },
   "framework_words": {
     "schema_version": "The version of the record format.",
-    "kind": "From the file that the record is in.",
-    "relationships.type": "From the field that the link is in."
+    "kind": "From the file that the record is in."
+  },
+  "fields": {
+    "id": [
+      "id"
+    ],
+    "title": [
+      "title"
+    ],
+    "question": [
+      "question"
+    ],
+    "answer": [
+      "answer"
+    ],
+    "decided_by": [
+      "decided_by"
+    ],
+    "facts.id": [
+      "id"
+    ],
+    "features.id": [
+      "id"
+    ],
+    "name": [
+      "title"
+    ],
+    "features.name": [
+      "title"
+    ],
+    "status": [
+      "status",
+      "payload.status"
+    ],
+    "features.status": [
+      "payload.status"
+    ],
+    "facts.confidence": [
+      "status"
+    ],
+    "severity": [
+      "payload.severity"
+    ],
+    "statement": [
+      "payload.statement"
+    ],
+    "confidence": [
+      "payload.confidence"
+    ],
+    "created": [
+      "payload.created"
+    ],
+    "work_item": [
+      "payload.work_item"
+    ],
+    "approval": [
+      "payload.approval"
+    ],
+    "review": [
+      "payload.review"
+    ],
+    "why": [
+      "payload.why"
+    ],
+    "order": [
+      "payload.order"
+    ],
+    "success_criteria": [
+      "payload.success_criteria"
+    ],
+    "charter_success_criteria": [
+      "payload.charter_success_criteria"
+    ],
+    "design": [
+      "payload.design"
+    ],
+    "out_of_scope": [
+      "payload.out_of_scope"
+    ],
+    "evidence": [
+      "payload.evidence",
+      "evidence.source",
+      "relationships.supported_by"
+    ],
+    "facts.evidence": [
+      "evidence.source"
+    ],
+    "facts.statement": [
+      "evidence.summary"
+    ],
+    "purpose": [
+      "summary"
+    ],
+    "acceptance_criteria.id": [
+      "criteria.id"
+    ],
+    "acceptance_criteria.given": [
+      "criteria.given"
+    ],
+    "acceptance_criteria.when": [
+      "criteria.when"
+    ],
+    "acceptance_criteria.then": [
+      "criteria.then"
+    ],
+    "applicable_rules.business": [
+      "relationships.constrained_by"
+    ],
+    "applicable_rules.security": [
+      "relationships.constrained_by"
+    ],
+    "applicable_rules.architecture": [
+      "relationships.constrained_by"
+    ],
+    "features.applicable_rules": [
+      "relationships.constrained_by"
+    ],
+    "rules": [
+      "relationships.constrained_by"
+    ],
+    "features.rules_confidence": [
+      "relationships.confidence"
+    ],
+    "features.pull_request": [
+      "payload.pull_request"
+    ],
+    "features.specification": [
+      "relationships.derived_from"
+    ],
+    "features.decisions": [
+      "relationships.openapprentice:decision"
+    ],
+    "decisions": [
+      "relationships.openapprentice:decision"
+    ],
+    "dependencies": [
+      "relationships.depends_on"
+    ],
+    "decided_by_questions": [
+      "relationships.openapprentice:decided_by"
+    ],
+    "feature": [
+      "relationships.openapprentice:delivered_by"
+    ],
+    "links.code": [
+      "relationships.implemented_by"
+    ],
+    "links.tests": [
+      "relationships.verified_by"
+    ],
+    "links.confidence": [
+      "payload.traceability_confidence"
+    ],
+    "topic": [
+      "subject"
+    ],
+    "documented": [
+      "conflict.positions"
+    ],
+    "observed": [
+      "conflict.positions"
+    ],
+    "resolution": [
+      "validity_reason"
+    ],
+    "date": [
+      "decided_at"
+    ],
+    "work_025_php_content_layer2_session.id": [
+      "id"
+    ],
+    "work_025_php_content_layer2_session.status": [
+      "payload.session_status"
+    ],
+    "work_025_php_content_layer2_session.branch": [
+      "payload.branch"
+    ],
+    "work_025_php_content_layer2_session.verification": [
+      "payload.report"
+    ],
+    "work_025_php_content_layer2_session.feature": [
+      "relationships.openapprentice:reports_on"
+    ]
   },
   "unmapped": [
     "BUSINESS-001 does not say whether it is implemented, so its status is 'unknown'.",
@@ -57,12 +238,13 @@
       },
       "inferred": {
         "subject": "A short name written for the statement.",
-        "classification": "Read as 'known', because the source says how the fact was observed and at which commit.",
+        "classification": "Read as 'known', because the source says how the fact was observed and its file names a commit.",
         "evidence.surface": "The fact comes from running a command.",
         "evidence.basis": "Read from 'confidence: observed'.",
         "evidence.method": "Read from 'how'.",
         "evidence.procedure": "Read from 'how'.",
-        "evidence.observed_at": "The date in 'how'."
+        "evidence.observed_at": "The date in 'how'.",
+        "evidence.revision": "The file's 'base_commit', which covers all its facts. This fact names no commit of its own."
       },
       "record": {
         "schema_version": "0.8",
@@ -203,7 +385,12 @@
       "inferred": {
         "status": "The source reports on work and has no implementation status, so 'unknown'.",
         "title": "Written for this record; the source has no title.",
-        "payload.results": "Split by hand from the text in 'verification'."
+        "payload.results.check": "Split by hand from the text in 'verification'.",
+        "payload.results.state": "Split by hand from the text in 'verification'.",
+        "payload.results.count": "Split by hand from the text in 'verification'.",
+        "payload.results.quote": "Split by hand from the text in 'verification'.",
+        "payload.results.reason": "Split by hand from the text in 'verification'.",
+        "payload.results.reason_covers": "Split by hand from the text in 'verification'."
       },
       "record": {
         "schema_version": "0.8",
@@ -420,7 +607,7 @@
       "unmapped": {},
       "inferred": {
         "version": "The source has no version. '1' was assigned, because a check needs a version to name.",
-        "relationships.target": "The link to CHECK-033, which was written here. Each test function's name states its criterion, such as 'test_ac1_…', and the test file names FEATURE-033."
+        "verified_by CHECK-033": "The link to CHECK-033, which was written here. Each test function's name states its criterion, such as 'test_ac1_…', and the test file names FEATURE-033. Nobody has confirmed that each test covers its criterion."
       },
       "record": {
         "schema_version": "0.8",
@@ -521,7 +708,8 @@
               "AC-2",
               "AC-3",
               "AC-4"
-            ]
+            ],
+            "confidence": "inferred"
           }
         ]
       }
@@ -535,7 +723,9 @@
       },
       "inferred": {
         "classification": "The source gives a decision without evidence, so not 'known'.",
-        "status": "In the file of resolved questions, so 'decided'. The answer is also the decision."
+        "status": "In the file of resolved questions, so 'decided'.",
+        "decision": "The answer is also the decision.",
+        "subject": "The source has no subject. Its 'category' is the closest."
       },
       "record": {
         "schema_version": "0.8",
@@ -564,7 +754,10 @@
         "classification": "Which position held is not stated as a fact, so not 'known'.",
         "status": "In the file of conflicts.",
         "validity": "Read from 'status: resolved'.",
-        "evidence.unversioned": "The file gives one base commit for all its conflicts, not a revision for this evidence."
+        "evidence.unversioned": "The file gives one base commit for all its conflicts, not a revision for this evidence.",
+        "conflict.impact": "The source has no impact. Its 'severity' is the closest.",
+        "conflict.resolution_path": "Read from 'proposed_outcome'.",
+        "evidence.summary": "The conflict's topic; the source does not say what each file showed."
       },
       "record": {
         "schema_version": "0.8",
@@ -646,7 +839,7 @@
     }
   ],
   "written_here": {
-    "note": "These two records are not OpenApprentice records. They were written for this sample, to show a check and a real result for one of its features. The tests are its own; its records say nothing about this run.",
+    "note": "These two records are not OpenApprentice records. They were written for this sample, to show a check and a real result for one of its features. The tests are its own; its records say nothing about this run. The link from FEATURE-033 to the check is inferred, so a report does not count its criteria as passing.",
     "records": [
       {
         "schema": "document-envelope",

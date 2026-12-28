@@ -71,10 +71,13 @@ These gaps stay open until a project needs one closed.
 The test files with criteria in their function names were run on Python 3.12 in a temporary container, selecting
 those tests. All 418 passed. With the results recorded:
 
-- 114 of the 250 criteria pass. The other 136 have no check linked to them. Some may well be tested, but no
-  record or test function name says so.
-- A `merge` gate that blocks failing and unsettled criteria passes.
-- A `release` gate blocks 148 items: those 136 criteria, and the 12 oldest features, which have no criteria.
+- **No criterion counts as passing.** The tests that ran are named after 114 of the 250 criteria, but the links
+  between them are inferred, and [the report does not count an inferred
+  link](../architecture/adr/ADR-024-coverage-report.md). If someone confirmed those links, 114 would pass.
+- **The other 136 criteria have no check.** Some may well be tested, but no test function name says so.
+- **A `merge` gate** that blocks failing and unsettled criteria passes. An unconfirmed link does not block it.
+- **A `release` gate** blocks 262 items: all 250 criteria, and the 12 oldest features, which have no criteria.
+  With the 114 links confirmed, it would block 148.
 
 ### A result that looked current but was not
 

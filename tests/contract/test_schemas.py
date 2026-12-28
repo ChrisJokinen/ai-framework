@@ -70,10 +70,14 @@ def leaves(value, key=None):
 
 
 def places(value, path=""):
-    """Yield the place and text of each scalar, such as 'criteria.id', without list positions."""
+    """Yield the field and text of each scalar, such as 'criteria.id'. A link's target is under its type."""
     if isinstance(value, dict):
+        kind = value.get("type") if path == "relationships" else None
         for name, child in value.items():
-            yield from places(child, f"{path}.{name}" if path else name)
+            if kind and name == "target":
+                yield f"{path}.{kind}", child
+            elif not (kind and name == "type"):
+                yield from places(child, f"{path}.{name}" if path else name)
     elif isinstance(value, list):
         for child in value:
             yield from places(child, path)
@@ -197,17 +201,36 @@ class MappedRecordTests(unittest.TestCase):
                 self.assertEqual(lost, set(item["unmapped"]))
 
     def test_every_mapped_value_is_stated_or_listed_as_inferred(self):
+        """A value is stated if the source has it in a field that 'fields' maps to its place."""
         mapping = load(FIXTURES / "mapped/openapprentice.json")
+        used = set()
         for item in mapping["records"]:
             with self.subTest(item["record"]["id"]):
-                stated = {value for _, value in leaves(yaml.safe_load(item["source_text"]))}
-                added = {place for place, value in places(item["record"]) if value not in stated}
-                added = {place for place in added if place not in mapping["framework_words"]}
-                listed = set(item["inferred"])
-                covers = {place: {i for i in listed if place == i or place.startswith(i + ".")} for place in added}
-                self.assertEqual({place for place, found in covers.items() if not found}, set())
-                self.assertEqual(listed, set().union(*covers.values()), "an entry in 'inferred' covers nothing")
+                record, listed = copy.deepcopy(item["record"]), set(item["inferred"])
+                links = {f"{link['type']} {link['target']}": link for link in record.get("relationships", [])}
+                for name in listed & set(links):
+                    self.assertEqual(links[name].get("confidence"), "inferred", "or a report would count the link")
+                    record["relationships"].remove(links[name])
+                stated = set()
+                for field, value in places(yaml.safe_load(item["source_text"])):
+                    for place in mapping["fields"].get(field, []):
+                        stated.add((place, value))
+                        used |= {(field, place)} if (place, value) in set(places(record)) else set()
+                added = {place for place, value in places(record) if (place, value) not in stated}
+                added -= set(mapping["framework_words"])
+                self.assertEqual(added, listed - set(links))
                 self.assertTrue(all(reason.strip() for reason in item["inferred"].values()))
+        self.assertEqual(used, {(field, place) for field, to in mapping["fields"].items() for place in to})
+
+    def test_mapped_criteria_keep_their_ids_and_wording_together(self):
+        found = 0
+        for item in load(FIXTURES / "mapped/openapprentice.json")["records"]:
+            source = yaml.safe_load(item["source_text"])
+            if isinstance(source, dict) and "acceptance_criteria" in source:
+                found += 1
+                with self.subTest(item["record"]["id"]):
+                    self.assertEqual(item["record"]["criteria"], source["acceptance_criteria"])
+        self.assertEqual(found, 2)
 
     def test_no_approval_is_inferred(self):
         """RULE-004: only a person approves, so a mapping may not work one out from other text."""

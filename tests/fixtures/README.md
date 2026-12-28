@@ -50,10 +50,11 @@ The OpenApprentice file has one sample of each type of record, and these:
   not name the commit or the versions it tested. The feature's sandbox test skipped in that run, and running
   the examples separately in the pinned image does not change that result.
 
-In that file, three lists say how sure each value is, and tests fail if one is incomplete:
+In that file, these lists say how sure each value is, and tests fail if one is incomplete:
 
 - **`unmapped`:** each source field whose value was not kept.
 - **`inferred`:** each value that the source does not state, with the reason. An approval is never inferred.
+  An inferred link also says `confidence: inferred`, so a report does not count it.
 - **`framework_words`:** fields whose values are always the framework's own words, such as `kind`.
 
-Every other value is stated in the source.
+Every other value is stated in the source, in the field that `fields` gives for it.
