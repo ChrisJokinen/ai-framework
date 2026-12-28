@@ -69,6 +69,18 @@ def leaves(value, key=None):
         yield key, " ".join(str(value).split())
 
 
+def places(value, path=""):
+    """Yield the place and text of each scalar, such as 'criteria.id', without list positions."""
+    if isinstance(value, dict):
+        for name, child in value.items():
+            yield from places(child, f"{path}.{name}" if path else name)
+    elif isinstance(value, list):
+        for child in value:
+            yield from places(child, path)
+    else:
+        yield path, " ".join(str(value).split())
+
+
 class SchemaTests(unittest.TestCase):
     def test_schemas_are_valid_and_identified_by_their_path(self):
         for path in SCHEMAS.values():
@@ -183,6 +195,42 @@ class MappedRecordTests(unittest.TestCase):
                 source = leaves(yaml.safe_load(item["source_text"]))
                 lost = {key for key, value in source if value not in kept}
                 self.assertEqual(lost, set(item["unmapped"]))
+
+    def test_every_mapped_value_is_stated_or_listed_as_inferred(self):
+        mapping = load(FIXTURES / "mapped/openapprentice.json")
+        for item in mapping["records"]:
+            with self.subTest(item["record"]["id"]):
+                stated = {value for _, value in leaves(yaml.safe_load(item["source_text"]))}
+                added = {place for place, value in places(item["record"]) if value not in stated}
+                added = {place for place in added if place not in mapping["framework_words"]}
+                listed = set(item["inferred"])
+                covers = {place: {i for i in listed if place == i or place.startswith(i + ".")} for place in added}
+                self.assertEqual({place for place, found in covers.items() if not found}, set())
+                self.assertEqual(listed, set().union(*covers.values()), "an entry in 'inferred' covers nothing")
+                self.assertTrue(all(reason.strip() for reason in item["inferred"].values()))
+
+    def test_no_approval_is_inferred(self):
+        """RULE-004: only a person approves, so a mapping may not work one out from other text."""
+        for item in load(FIXTURES / "mapped/openapprentice.json")["records"]:
+            with self.subTest(item["record"]["id"]):
+                for place in item["inferred"]:
+                    self.assertNotIn(place.split(".")[0], ("lifecycle", "approval", "decision_status"))
+
+    def test_framework_records_for_openapprentice_are_kept_apart(self):
+        """The check and result were written here. OpenApprentice does not have them."""
+        mapping = load(FIXTURES / "mapped/openapprentice.json")
+        feature = next(r["record"] for r in mapping["records"] if r["record"]["id"] == "FEATURE-033")
+        check, result = (item["record"] for item in mapping["written_here"]["records"])
+        self.assertEqual(errors("document-envelope", check), [])
+        self.assertEqual(errors("verification-result", result), [])
+        self.assertFalse({check["id"], result["id"]} & {r["record"]["id"] for r in mapping["records"]})
+        link = next(r for r in feature["relationships"] if r["target"] == check["id"])
+        self.assertEqual(result["check"], f"{check['id']}@{check['version']}")
+        self.assertEqual(result["commit"], mapping["source"]["revision"])
+        self.assertEqual(
+            result["specifications"], [f"FEATURE-033@{feature['version']}#{name}" for name in link["criteria"]]
+        )
+        self.assertEqual(link["criteria"], [c["id"] for c in feature["criteria"]])
 
     def test_verification_report_keeps_skipped_checks_apart_from_passes(self):
         records = [r["record"] for r in load(FIXTURES / "mapped/openapprentice.json")["records"]]

@@ -224,7 +224,7 @@ The summary also says whether each result still applies to the current commit, f
 check's outcome in its `payload`:
 
 ```yaml
-affected_by: [src/export/, "src/**/*.sql", package-lock.json]
+affected_by: [src/, tests/, package-lock.json]
 ```
 
 | Answer | When |
@@ -239,7 +239,12 @@ affected_by: [src/export/, "src/**/*.sql", package-lock.json]
   (`outside-project`). A misspelled entry would never notice a change.
 - **Only committed files are compared.** This uses the local Git history, so in CI download all of it, as
   shown under [edits to approved records](#edits-to-approved-records).
-- **"Current" is only as good as the list.** The checker cannot tell that a file is missing from it.
+- **"Current" is only as good as the list.** The checker cannot tell that a file is missing from it. Start with
+  the whole source and test folders and the file that sets dependency versions. Narrow the list only when you
+  know everything that the check uses. A list of the files that a feature changed is not enough, because its
+  tests also run other code. In a [trial on a real project](../../docs/ai-spec/openapprentice-compatibility.md#a-result-that-looked-current-but-was-not),
+  such a list left results current after a change that could break them. A wide list costs more reruns.
+- **An entry can be a pattern,** such as `"src/**/*.sql"`.
 
 #### Facts outside the project
 
