@@ -211,6 +211,9 @@ class MappedRecordTests(unittest.TestCase):
                 for name in listed & set(links):
                     self.assertEqual(links[name].get("confidence"), "inferred", "or a report would count the link")
                     record["relationships"].remove(links[name])
+                for kind in {link["type"] for link in record.get("relationships", [])}:
+                    sure = {link.get("confidence") for link in record["relationships"] if link["type"] == kind}
+                    self.assertEqual(len(sure), 1, f"some '{kind}' links lost the confidence that the source gives them")
                 stated = set()
                 for field, value in places(yaml.safe_load(item["source_text"])):
                     for place in mapping["fields"].get(field, []):
