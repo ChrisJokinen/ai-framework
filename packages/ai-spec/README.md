@@ -324,6 +324,7 @@ Repeat the option to apply several gates. Without it, no gate applies.
 - **`where` limits the records.** An entry that finds nothing to judge is an error (`empty-gate`).
 - **Blocking `out of date`** means that a change to the code cannot be merged until its checks have run again
   and their results are recorded. That often suits a release better than a merge.
+- **Removing the link to a failing check does not open a gate,** if it runs with [`--since`](#removed-links).
 - **An open gate is not an approval.** It only says that the evidence is there.
 
 #### Independent reviews
@@ -371,6 +372,35 @@ Changed code: 1 of 4 files not linked
 - **A new file in a linked folder is not listed,** because the link covers it.
 - **Only committed changes count as changed.** A deleted file is left out.
 - **Version 0.4.0 and older do not know this setting** and stop with exit code 2.
+
+If your records say how sure a link is, name the words that mean doubt. Links in those records are then shown
+but not counted:
+
+```yaml
+  linked_by:
+    - {in: traceability, field: code, name: feature, doubt: {field: confidence, values: [inferred, unknown]}}
+```
+
+Version 0.7.0 and older do not know `doubt` and stop with exit code 2.
+
+#### Removed links
+
+With `--since`, the report also lists links that counted when your branch split off and no longer do, following
+[ADR-029](../../docs/architecture/adr/ADR-029-removed-links.md):
+
+```text
+Removed links: 2
+  FEATURE-001#AC-1  verified_by CHECK-001
+  FEATURE-005  tests: tests/unit/test_providers.py
+```
+
+- **It covers** `implemented_by`, `verified_by`, `constrained_by`, and `satisfies` links, and the fields in
+  `linked_by`. A link that is now marked `inferred`, `uncertain`, or `unknown` counts as removed.
+- **The list only reports.** Links are often removed for good reasons.
+- **A removed link to a check still counts for this change** if the check has a result that is not a pass. The
+  criterion keeps that status, and gates see it. To replace a check, mark the old one `superseded`, `deprecated`,
+  or `withdrawn`.
+- **After the merge,** the removed link is no longer seen.
 
 ### Record versions and other projects
 

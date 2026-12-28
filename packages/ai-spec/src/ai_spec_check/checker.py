@@ -9,7 +9,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator, NamedTuple
 from urllib.parse import unquote
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -67,6 +67,7 @@ CRITERION_STATUSES = ("failing", "unsettled", "out of date", "not run", "not ind
 NO_CRITERION = "no criterion"  # what a gate calls a record without any (ADR-027)
 NO_CODE = "no code linked"
 NOT_COUNTED = ("inferred", "uncertain", "unknown")  # the confidence of links that are not coverage
+COVERAGE = ("implemented_by", "verified_by", "constrained_by", "satisfies")  # links that --since compares (ADR-029)
 LONGEST_LIMIT = 36500  # days, as in the schema (ADR-028)
 COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 NO_LOOPS = ("depends_on", "derived_from", "supersedes", "corrects")
@@ -136,6 +137,15 @@ class Record:
     path: str
     data: dict[str, Any]
     readable: bool = True  # False if written for a format this release does not know
+
+
+class StatedLink(NamedTuple):
+    """A link that says what covers what (ADR-029)."""
+
+    source: str  # the record's ID, or what 'code.linked_by' calls it
+    criterion: str | None
+    kind: str  # the relationship type, or the field of a record in the project's own format
+    target: str
 
 
 @dataclass
@@ -235,6 +245,20 @@ def links_of(record: Record, *kinds: str) -> Iterator[tuple[str, list[str], str 
             yield link["target"].strip(), strings(link.get("criteria")), confidence if confidence in NOT_COUNTED else None
 
 
+def plain(target: str) -> str:
+    """A target in one way of writing it: a path without './' or a last '/', or an ID without its version."""
+    if "/" in target:
+        path, mark, heading = target.partition("#")
+        return os.path.normpath(path) + mark + heading
+    parsed = REFERENCE.fullmatch(target)
+    return target.replace(parsed["version"], "", 1) if parsed and parsed["version"] else target
+
+
+def names_it(link: str, target: str) -> bool:
+    """Whether a link names this target, or a folder that contains it."""
+    return link in (target, target.partition("#")[0], ".") or target.startswith(f"{link}/")
+
+
 def why_not_independent(result: dict) -> str:
     """Why a passing review does not count (ADR-026), or nothing if it is stated to be independent."""
     stated = result.get("independence")
@@ -268,6 +292,10 @@ class Checker:
         self.cited_files: dict[tuple[str, str], set[Path]] = {}
         self.cited_by: dict[tuple[str, str], list[tuple[Record, Path]]] = {}  # the same files, each with the record naming it
         self.compared: str | None = None  # the commit that --since compares with
+        # ADR-029: each link that counted at that commit and does not now -> its confidence, if it is only in doubt now
+        self.removed: dict[StatedLink, str | None] = {}
+        # (record ID, criterion) -> its status without the links to checks that the change removes, if that differs
+        self.without_removed: dict[tuple[str, str], str] = {}
         # relationship type -> ID -> the IDs it points to, for the types that may not form a loop
         self.links: dict[str, dict[str, list[str]]] = {kind: {} for kind in NO_LOOPS}
         # ID of a record in use -> (record ID, criterion) -> the status and what explains it, for the criteria it is judged by
@@ -1150,6 +1178,7 @@ class Checker:
         for _, key, data in tested:
             by_check.setdefault(data["check"].partition("@")[0], []).append((key, data))
         statuses, details, files, ignored, named = [], [], [], [], set()
+        kept = self.kept_checks(record.data["id"], criterion, by_check)
         for target, criteria, doubt in links_of(record, "verified_by"):
             if criterion not in criteria:
                 continue
@@ -1158,7 +1187,7 @@ class Checker:
             named.add(identifier)
             doubt = doubt or ("" if "/" in target else self.why_no_check(identifier))
             if doubt:
-                ignored.append(f"{target} ({doubt})")
+                ignored += [] if identifier in kept else [f"{target} ({doubt})"]
             elif "/" in target:
                 files.append(target)
             else:
@@ -1166,9 +1195,10 @@ class Checker:
                 statuses.append(status)
                 details.append(f"{identifier}: {text}")
         for check, results in by_check.items():
-            if check not in named:
+            if check not in named and check not in kept:
                 ignored.append(f"{self.judge_check(check, results)[1]} ({check} is not linked)")
         details += files
+        details += [f"{check}: {text} (this change removes the link)" for check, (_, text) in kept.items()]
         if ignored:
             details.append(f"not counted: {', '.join(ignored)}")
         code = [(target, doubt) for target, criteria, doubt in links_of(record, "implemented_by") if criterion in criteria]
@@ -1178,7 +1208,23 @@ class Checker:
         if doubtful:
             details.append(f"not counted: {', '.join(doubtful)}")
         status = min(statuses, key=CRITERION_STATUSES.index) if statuses else "file only" if files else "not linked"
-        return status, details
+        worst = min([status, *(found for found, _ in kept.values())], key=CRITERION_STATUSES.index)
+        if worst != status:
+            self.without_removed[record.data["id"], criterion] = status
+        return worst, details
+
+    def kept_checks(self, own: str, criterion: str, by_check: dict[str, list]) -> dict[str, tuple[str, str]]:
+        """The checks that still count although the change removes the link to them, with what their results say.
+
+        A passing one is left out, so that a removed link never improves the status.
+        """
+        found = {}
+        for source, about, kind, target in self.removed:
+            if (source, about, kind) == (own, criterion, "verified_by") and target in by_check and not self.why_no_check(target):
+                judged = self.judge_check(target, by_check[target])
+                if judged[0] != "passing":
+                    found[target] = judged
+        return found
 
     def why_no_check(self, identifier: str) -> str:
         """Why a link to this record cannot count as a check, or nothing if it can."""
@@ -1263,6 +1309,63 @@ class Checker:
         lines += [f"  {label}  {count} changed file{'' if count == 1 else 's'}" for label, count in sorted(linked.items())]
         self.report.coverage += lines
 
+    # --- removed links -----------------------------------------------------
+
+    def stated_links(self) -> Iterator[tuple[StatedLink, str | None, Record]]:
+        """Each link that says what covers what, why it does not count, and the record it is in."""
+        for name in self.sets_with("document-envelope"):
+            for _, record in self.readable(name):
+                own = record.data.get("id")
+                for kind in COVERAGE if isinstance(own, str) else ():
+                    for target, criteria, doubt in links_of(record, kind):
+                        for criterion in criteria or [None]:
+                            yield StatedLink(own, criterion, kind, plain(target)), doubt, record
+        for item in self.config.get("code", {}).get("linked_by", []):
+            spec = next(spec for spec in self.sets[item["in"]]["paths"] if spec["field"] == item["field"])
+            for _, record, value, _ in self.items(item["in"], spec, "paths"):
+                if isinstance(value, str) and value:
+                    target = os.path.normpath(os.path.join(spec.get("base", "."), value))
+                    for label in self.names_of(record, self.sets[item["in"]], item.get("name")) or [record.path]:
+                        yield StatedLink(label, None, item["field"], target), self.doubt_of(record, item), record
+
+    def doubt_of(self, record: Record, item: dict) -> str | None:
+        """The word with which a record in the project's own format says that its links are in doubt, if it does."""
+        if "doubt" not in item:
+            return None
+        found = select(record.data, item["doubt"]["field"].split("."))
+        return next((str(value) for values in found for value in leaves(values) if str(value) in item["doubt"]["values"]), None)
+
+    def find_removed(self, earlier: Checker, unreadable: set[str]) -> None:
+        """Apply ADR-029: find the links that counted at the earlier commit and do not now."""
+        now: dict[tuple[str, str], list[tuple[StatedLink, str | None]]] = {}
+        for link, doubt, _ in self.stated_links():
+            now.setdefault((link.source, link.kind), []).append((link, doubt))
+        # A record that is retired or cannot be read now is reported elsewhere, and its links are not removed.
+        skipped = {
+            record.data.get("id") for name in self.sets_with("document-envelope") for record in self.records[name]
+            if isinstance(record.data.get("id"), str) and (not record.readable or record.data.get("lifecycle") in RETIRED)
+        }
+        for link, doubt, record in earlier.stated_links():
+            if doubt or link.source in skipped or record.path in unreadable or record.data.get("lifecycle") in RETIRED:
+                continue
+            same_link = [
+                doubt for other, doubt in now.get((link.source, link.kind), [])
+                if link.criterion in (None, other.criterion) and names_it(other.target, link.target)
+            ]
+            if None not in same_link:
+                self.removed[link] = same_link[0] if same_link else None
+        self.report.summary.append(f"history: {len(self.removed)} link{'' if len(self.removed) == 1 else 's'} removed")
+
+    def report_removed(self) -> None:
+        """List the links that the change removes. Nothing here is a problem."""
+        if not self.compared:
+            return
+        self.report.coverage.append(f"Removed links: {len(self.removed) or 'none'}")
+        for link, doubt in self.removed.items():
+            source = f"{link.source}#{link.criterion}" if link.criterion else link.source
+            relation = link.kind if link.kind in COVERAGE else f"{link.kind}:"
+            self.report.coverage.append(f"  {source}  {relation} {link.target}" + (f" (now {doubt})" if doubt else ""))
+
     def names_of(self, record: Record, spec: dict, name: str | None) -> list[str]:
         """The IDs in the field that names a record, or else the record's own ID."""
         field_spec = next(item for item in spec["references"] if item["field"] == name) if name else spec.get("id")
@@ -1277,8 +1380,12 @@ class Checker:
         """Each file or folder that a record names as code or tests, with the record, and why it does not count."""
         found: list[tuple[str, Path, str | None]] = []
         for item in self.config["code"].get("linked_by", []):
+            field_name = item["doubt"]["field"] if "doubt" in item else None
+            records = [record for _, record in self.readable(item["in"])]
+            if field_name and records and not any(list(select(record.data, field_name.split("."))) for record in records):
+                self.unused("code.linked_by", field_name)
             found += [
-                (label, path, None) for record, path in self.cited_by.get((item["in"], item["field"]), [])
+                (label, path, self.doubt_of(record, item)) for record, path in self.cited_by.get((item["in"], item["field"]), [])
                 for label in self.names_of(record, self.sets[item["in"]], item.get("name")) or [record.where]
             ]
         for name in self.sets_with("document-envelope"):
@@ -1522,8 +1629,12 @@ class Checker:
                     empty = False
                     for (source, criterion), (status, details) in (self.judged[own] or {(own, ""): (NO_CRITERION, [])}).items():
                         judged.add((source, criterion))
-                        if status == "passing" or status not in entry.get("blocks", [status]):
+                        # A link that the change removes may not hide what the status is without it (ADR-029).
+                        possible = [status, self.without_removed.get((source, criterion), status)]
+                        stopped = [name for name in possible if name != "passing" and name in entry.get("blocks", possible)]
+                        if not stopped:
                             continue
+                        status = stopped[0]
                         blocked.add((source, criterion))
                         reason = "; ".join(detail for detail in details if detail != NO_CODE)
                         subject = f"{source}#{criterion} is {status}" if criterion else f"{own} has {NO_CRITERION}"
@@ -1600,9 +1711,10 @@ class Checker:
         if results:
             text += f" and {results} result{'' if results == 1 else 's'}"
         self.report.summary.append(f"history: {text} compared with {commit}, from '{since}'")
+        self.find_removed(earlier, unreadable)
 
     def earlier(self, snapshot: Snapshot, config_path: Path | None) -> Checker:
-        """Load the approved records and results of an earlier commit, using the configuration of that time."""
+        """Load the records of an earlier commit that are compared, using the configuration of that time."""
         found = self.earlier_config(snapshot, config_path)
         config = self.config
         if found:
@@ -1612,16 +1724,22 @@ class Checker:
                 raise HistoryError(str(exc).replace(f"{snapshot.folder}/", "the earlier ")) from exc
         else:
             self.report.summary.append("history: no earlier configuration was found, so the current configuration was used")
-        needed = ("files", "exclude", "table", "records", "id", "schema")
+        needed = ("files", "exclude", "table", "records", "id", "schema", "paths")
+        linked_by = config.get("code", {}).get("linked_by", [])
         sets = {
-            name: {key: spec[key] for key in needed if key in spec}
-            for name, spec in config["sets"].items() if spec.get("schema") in COMPARED
+            name: {
+                **{key: spec[key] for key in needed if key in spec},
+                "references": [{**item, "to": []} for item in spec.get("references", [])],  # their sets may not be loaded
+            }
+            for name, spec in config["sets"].items()
+            if spec.get("schema") in COMPARED or name in [item["in"] for item in linked_by]
         }
-        checker = Checker(snapshot.folder, {"version": config["version"], "sets": sets})
+        checker = Checker(snapshot.folder, {"version": config["version"], "sets": sets, "code": {"linked_by": linked_by}})
         for name, spec in sets.items():
             snapshot.fill(checker.files(spec, name))
             checker.records[name] = checker.load_set(name, spec)
-            checker.check_schema(name, spec)
+            if "schema" in spec:
+                checker.check_schema(name, spec)
         return checker
 
     def earlier_config(self, snapshot: Snapshot, config_path: Path | None) -> Path | None:
@@ -1721,7 +1839,10 @@ class Checker:
         for name in self.sets_with("verification-result"):
             self.summarize_results(name)
         self.explain_outdated()
+        if since is not None:  # before the report, which needs the links that the change removes
+            self.check_history(since, config_path)
         self.report_coverage()
+        self.report_removed()
         self.check_loops()
         self.check_superseded()
         self.explain_older_formats()
@@ -1730,8 +1851,6 @@ class Checker:
         self.check_mentions()
         self.check_links()
         self.check_coverage()
-        if since is not None:
-            self.check_history(since, config_path)
         self.report_code()
         self.check_gates(gates)
         self.accept_warnings()

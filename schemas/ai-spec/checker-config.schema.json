@@ -203,6 +203,27 @@
               "name": {
                 "description": "A field listed in the references of 'in', such as the feature a table row is about. The report names it instead of the record.",
                 "$ref": "#/$defs/text"
+              },
+              "doubt": {
+                "description": "Links of records whose field has one of these values are shown but not counted, like an inferred link in a document-envelope record (ADR-029).",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "field",
+                  "values"
+                ],
+                "properties": {
+                  "field": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "values": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           }
