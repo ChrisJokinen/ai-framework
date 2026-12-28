@@ -1579,6 +1579,21 @@ class RemovedLinkTests(ProjectTestCase):
                 self.save(self.spec("F-1", after), *rules)
                 self.assertEqual(self.removed(), [], "it is still a link to the same record")
 
+    def test_web_addresses_are_kept_as_written(self):
+        def code(target): return {**self.CODE, "target": target}
+        page = "https://example.com/a/b"
+        self.assertEqual(self.change([code(page)], []), [f"F-1#AC-1  implemented_by {page}"])
+        self.assertEqual(self.change([code(page)], [code(page)], problems=["unchecked"]), [])
+        for other in ("https://example.com/a", "./"):
+            with self.subTest(other):
+                problems = ["unchecked"] if "example" in other else []
+                self.assertEqual(self.change([code(page)], [code(other)], problems=problems), [f"F-1#AC-1  implemented_by {page}"])
+
+    def test_a_link_through_a_symbolic_link_is_another_way_to_name_a_file(self):
+        """Only the names are compared, so this is listed. A gate is not affected, because a check is named by its ID."""
+        (self.root / "src/link.py").symlink_to("a.py")
+        self.assertEqual(self.change([{**self.CODE, "target": "src/link.py"}], [self.CODE]), ["F-1#AC-1  implemented_by src/link.py"])
+
     def test_records_that_are_gone_or_retired(self):
         self.save(self.spec("F-1", self.CODE), self.spec("F-2", self.CODE), self.spec("F-3", self.CODE, lifecycle="withdrawn", lifecycle_reason="x"))
         self.branch()
@@ -1757,6 +1772,11 @@ class RemovedLinkTests(ProjectTestCase):
         self.write({"schemas/matrix.schema.json": '{"type": "object", "required": ["code"]}'})
         row = {"feature": "F-1", "code": ["src/a.py"], "tests": ["docs/c.md"]}
         self.assertEqual(self.rows([row], [{**row, "code": ["src/deep/b.py"]}]), ["F-1  code: src/a.py"])
+
+    def test_web_addresses_in_another_format(self):
+        page = "https://example.com/a"
+        rows = [{"feature": "F-1", "code": [page, "src/a.py"], "tests": ["docs/c.md"]}]
+        self.assertEqual(self.rows(rows, [{**rows[0], "code": ["src/a.py"]}]), [f"F-1  code: {page}"])
 
     def test_a_row_file_that_cannot_be_read_now(self):
         self.assertEqual(self.rows([{"feature": "F-1", "code": ["src/a.py"], "tests": ["docs/c.md"]}], "{", problems=["unreadable"]), [])

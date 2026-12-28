@@ -245,10 +245,12 @@ def links_of(record: Record, *kinds: str) -> Iterator[tuple[str, list[str], str 
             yield link["target"].strip(), strings(link.get("criteria")), confidence if confidence in NOT_COUNTED else None
 
 
-def plain_path(target: str) -> str:
-    """A path in one way of writing it. It always contains '/', so it cannot be taken for an ID."""
+def plain_path(target: str, base: str = ".") -> str:
+    """A path in one way of writing it. It always contains '/', so it cannot be taken for an ID. A web address stays as it is."""
+    if "://" in target:
+        return target
     path, mark, heading = target.partition("#")
-    path = os.path.normpath(path)
+    path = os.path.normpath(os.path.join(base, path))
     return ("./" if path == "." else path if "/" in path else f"./{path}") + mark + heading
 
 
@@ -261,9 +263,9 @@ def plain_id(target: str) -> str:
 def names_it(link: str, target: str) -> bool:
     """Whether a link names this target, or a folder that contains it."""
     whole = target.partition("#")[0]
-    if link in (target, whole):
-        return True
-    return "/" in link and "/" in whole and (link == "./" or whole.startswith(link.removeprefix("./") + "/"))
+    paths = "/" in link and "/" in whole and "://" not in target
+    in_folder = link == "./" or whole.startswith(link.removeprefix("./") + "/")
+    return link in (target, whole) or paths and in_folder
 
 
 def why_not_independent(result: dict) -> str:
@@ -1333,7 +1335,7 @@ class Checker:
             spec = next(spec for spec in self.sets[item["in"]]["paths"] if spec["field"] == item["field"])
             for _, record, value, _ in self.items(item["in"], spec, "paths"):
                 if isinstance(value, str) and value:
-                    target = plain_path(os.path.join(spec.get("base", "."), value))
+                    target = plain_path(value, spec.get("base", "."))
                     for label in self.names_of(record, self.sets[item["in"]], item.get("name")) or [record.path]:
                         yield StatedLink(label, None, item["field"], target), self.doubt_of(record, item), record
 
