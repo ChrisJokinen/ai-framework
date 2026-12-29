@@ -2436,5 +2436,94 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(parse_tables("| A | B |\n|---|---|\n| x \\| y | `z` |\n", ["A"]), [(3, {"A": "x | y", "B": "z"})])
 
 
+TABLE = "| ID | T |\n| --- | --- |\n| R-1 | a |\n"
+
+
+class TableTests(unittest.TestCase):
+    """Every row that GitHub shows is read, and a row that fell out of its table is an error, never ignored."""
+
+    def ids(self, text):
+        return [row["ID"] for _, row in parse_tables(text, ["ID", "T"])]
+
+    def test_leading_pipes_are_optional(self):
+        self.assertEqual(parse_tables(TABLE + "R-2 | b\n| R-3 | c |\n", ["ID"])[1:], [
+            (4, {"ID": "R-2", "T": "b"}), (5, {"ID": "R-3", "T": "c"}),
+        ])
+        for row in ("**R-2** | b", "-1 | b", "3.5 | b", "#5 | b", "<b>R-2</b> | b", "x \\| y | b"):
+            with self.subTest(row):
+                self.assertEqual(len(self.ids(TABLE + row + "\n")), 2)
+
+    def test_a_table_without_any_outer_pipes_is_read(self):
+        self.assertEqual(self.ids(TABLE + "\nID | T\n--- | ---\nR-2 | b\n"), ["R-1", "R-2"])
+        self.assertEqual(self.ids(TABLE + "\nID | T\n:-- | --:\nR-2 | b\n"), ["R-1", "R-2"])
+
+    def test_text_that_is_not_a_table_header_is_not_one(self):
+        for text in ("ID\n---\nR-2\n", "- ID | T\n--- | ---\nR-2 | b\n", "> ID | T\n--- | ---\nR-2 | b\n",
+                     "ID | T\n: | :\nR-2 | b\n", "ID | T\n```\n```\n--- | ---\nR-2 | b\n"):
+            with self.subTest(text):
+                self.assertEqual(self.ids(TABLE + "\n" + text), ["R-1"])
+        for text in ("ID\n---\nR-2\n", "- X | ID\n--- | ---\nR-2 | b\n", "ID | T\n```\n```\n--- | ---\nR-2 | b\n"):
+            with self.subTest(text), self.assertRaisesRegex(ValueError, "no table has"):
+                parse_tables(text, ["ID"])
+
+    def test_a_table_with_one_column_needs_no_pipes_in_its_rows(self):
+        self.assertEqual(parse_tables("| ID |\n| --- |\nR-1\n| R-2 |\n", ["ID"]), [(3, {"ID": "R-1"}), (4, {"ID": "R-2"})])
+        self.assertEqual(parse_tables("ID\n--- |\nR-1\n", ["ID"]), [(3, {"ID": "R-1"})])
+
+    def test_another_block_ends_the_table(self):
+        for block in ("", "# H | x", "- a | b", "-", "+ a | b", "* a | b", "2. a | b", "3) a | b", "> a | b", "***", "___",
+                      "<!-- a | b -->", "</details>", "<address>a | b", "<b>", "<div>a | b</div>", "    a | b", "\ta | b", "```\na | b\n```"):
+            with self.subTest(block):
+                self.assertEqual(self.ids(TABLE + block + "\n"), ["R-1"])
+
+    def test_text_directly_after_a_table_is_an_error(self):
+        for text in ("R-2", "Source: a report.", '<a id="x"></a>'):
+            with self.subTest(text), self.assertRaisesRegex(ValueError, "line 4: .*blank line"):
+                self.ids(TABLE + text + "\n")
+
+    def test_text_after_a_table_that_is_not_read_is_no_error(self):
+        self.assertEqual(self.ids("| X |\n| --- |\n| 1 |\nSource: a report.\n\n" + TABLE), ["R-1"])
+
+    def test_a_row_that_fell_out_of_its_table_is_an_error(self):
+        for between in ("\n", "\n--- |\n", "\n\nSome words.\n\n", "<!-- note -->\n", "***\n", "```\nx\n```\n", "- item\n"):
+            with self.subTest(between), self.assertRaisesRegex(ValueError, r"line \d+: .*not part of a table"):
+                self.ids(TABLE + between + "| R-2 | b |\n")
+
+    def test_only_rows_of_the_table_above_are_looked_for(self):
+        for text in ("\n## Next\n\n| R-2 | b |\n", "\n| X |\n| --- |\n| 1 |\n\n| 2 |\n", "\n```\n| R-2 | b |\n```\n",
+                     "\n<!--\n| R-2 | b |\n-->\n", "\n<!-- | R-2 | b |\n| R-3 | c | -->\n", "\n    | R-2 | b |\n"):
+            with self.subTest(text):
+                self.assertEqual(self.ids(TABLE + text), ["R-1"])
+        with self.assertRaisesRegex(ValueError, "not part of a table"):
+            self.ids(TABLE + "\n<!--\nx\n-->\n| R-2 | b |\n")
+
+    def test_a_table_directly_after_another_is_an_error(self):
+        glued = "| X |\n| --- |\n| 1 |\n"
+        for text in (glued + TABLE + "\n" + TABLE, glued + "words\n" + TABLE, TABLE + TABLE):
+            with self.subTest(text), self.assertRaisesRegex(ValueError, r"line \d: .*blank line"):
+                self.ids(text)
+
+    def test_a_header_whose_separator_does_not_fit_is_an_error(self):
+        """GitHub shows no table then, so its rows would be read from text that nobody sees as one."""
+        for text in ("| ID | T |\n| --- |\n| R-2 | b |\n", "ID | T | U\n--- | ---\nR-2 | b | c\n"):
+            with self.subTest(text), self.assertRaisesRegex(ValueError, "line 6: .*separator"):
+                self.ids(TABLE + "\n" + text)
+        self.assertEqual(self.ids(TABLE + "\n| X | Y |\n| --- |\n"), ["R-1"])
+
+    def test_long_lines_are_read_quickly(self):
+        start = time.monotonic()
+        for line in ("-" * 100_000 + "x", "- " * 50_000 + "x", "|-" * 50_000 + "x", "x" + "| " * 50_000, " " * 100_000 + "x",
+                     "<a" * 50_000):
+            with self.subTest(line[:4]):
+                self.assertEqual(self.ids(f"{TABLE}\n# H\n{line}\n{line}\n"), ["R-1"])
+        self.assertLess(time.monotonic() - start, 2)
+
+    def test_a_table_in_a_list_item_is_read(self):
+        nested = "- item\n\n" + "".join(f"    {line}\n" for line in (TABLE + "R-2 | b").splitlines())
+        self.assertEqual(self.ids(nested + "\nafter\n"), ["R-1", "R-2"])
+        self.assertEqual(self.ids(nested + "- next | item\n"), ["R-1", "R-2"])
+        self.assertEqual(self.ids(nested + "after \\| this\n"), ["R-1", "R-2"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -86,6 +86,21 @@ If a folder has YAML or JSON records and also other such files that no setting m
 A record in `5.yml` is easy to miss beside `*.yaml`. It is not a problem. List a file under `exclude` if it belongs there,
 such as a template. The project's top folder is left out, and so are folders without any matched record.
 
+### Markdown tables
+
+Tables are read as GitHub shows them, so the `|` at the start and end of a row is optional. If a record could be missed,
+the file is reported as `unreadable`, with the line:
+
+| Problem | Fix |
+| --- | --- |
+| A blank line, a comment, or other text splits the table, so later rows are not in it | Move it above or below the table |
+| Text comes directly after the table, which makes it a row | Add a blank line before it |
+| Another table comes directly after the table | Add a blank line between them |
+| The line below the header has too few or too many cells | Give it one cell for each column |
+
+This covers only tables that have the columns you configured. Rows cut off from their table are looked for up to the next
+heading or table, and only if they start with `|`. Rows inside a comment or code block are ignored.
+
 ### Parallel changes
 
 Git can merge two branches without a conflict and still leave the records wrong: both added the same new ID, or one
