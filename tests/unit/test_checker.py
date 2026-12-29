@@ -2556,6 +2556,8 @@ class TableTests(unittest.TestCase):
         self.assertEqual(self.ids("- item\n\n  ```\n  x\n\nwords\n\n" + TABLE), ["R-1"])  # the end of the item ends it
         self.assertEqual(self.ids("    ```\n\n" + TABLE), ["R-1"])
         self.assertEqual(self.ids("```\n``` x\n" + example + "```\n" + TABLE), ["R-1"])
+        self.assertEqual(self.ids("```\n``` ```\n" + example + "```\n" + TABLE), ["R-1"])
+        self.assertEqual(self.ids("```\n``` x\n" + example + "````  \n" + TABLE), ["R-1"])
         self.assertEqual(self.ids("```x``` is code\n\n" + TABLE), ["R-1"])
         self.assertEqual(self.ids("~~~ `x`\n" + example + "~~~\n" + TABLE), ["R-1"])
         self.assertEqual(self.ids("````\n```\n" + example + "    ````\n" + example + "````\n" + TABLE), ["R-1"])

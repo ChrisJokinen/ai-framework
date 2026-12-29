@@ -91,7 +91,7 @@ def _lines(text: str) -> Iterator[tuple[int, str, int, int]]:
         base = items[-1] if items else 0
         code, body = _indent(line) >= base + 4, line.lstrip(" \t")
         if fence:
-            if not code and body.startswith(fence) and not body.strip(fence[0]).strip():
+            if not code and body.startswith(fence) and not body.lstrip(fence[0]).strip():
                 fence = None
             continue
         if comment or body.startswith("<!--") and not code:
