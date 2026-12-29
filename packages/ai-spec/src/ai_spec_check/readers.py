@@ -76,6 +76,12 @@ def prose_lines(text: str) -> Iterator[tuple[int, str]]:
             fence = None
 
 
+def leftover_conflict(text: str, code_blocks: bool) -> int | None:
+    """Return the first line with a conflict marker that Git left. A lone '=======' can underline a heading."""
+    lines = prose_lines(text) if code_blocks else enumerate(text.splitlines(), 1)
+    return next((number for number, line in lines if re.match(r"(<{7}|>{7})( |$)", line)), None)
+
+
 def heading_anchors(text: str) -> set[str]:
     """Return GitHub-style anchors, including explicit HTML ids."""
     anchors: set[str] = set()
@@ -105,6 +111,8 @@ def parse_tables(text: str, columns: list[str]) -> list[tuple[int, dict[str, str
     found = in_table = False
     for number, line in prose_lines(text):
         if not line.lstrip().startswith("|"):
+            if in_table and header and line.rstrip() == "=======":
+                raise ValueError(f"line {number}: '=======' ends the table, and looks like a conflict marker that Git left")
             in_table, previous = False, None
             continue
         if not in_table:

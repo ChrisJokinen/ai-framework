@@ -58,7 +58,7 @@ Make the records useful for verification and traceability.
 
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
-| AF-B04 | Establish canonical file persistence and derived indexes | Not started | AF-B01, AF-B02, AF-B03 |
+| AF-B04 | Establish canonical file persistence and derived indexes | Done | AF-B01, AF-B02, AF-B03 |
 | AF-B08 | Define migration and compatibility behavior | Done | AF-B05, AF-B06, AF-B07 |
 | AF-B15 | Define requirement-to-component and requirement-to-test links | Done | AF-B02, AF-B06, AF-B07 |
 | AF-B16 | Define coverage queries and reports | Done | AF-B09, AF-B10, AF-B15 |
@@ -160,6 +160,11 @@ content digest or immutable artifact reference.
 - Sensitive command output and credentials are not copied into records.
 
 ### AF-B04: Establish canonical file persistence and derived indexes
+
+**Done:** [ADR-031](adr/ADR-031-files-and-indexes.md). The files are the only source, and `ai-spec-check` works
+everything out from them on each run, so no index can be out of date. It reports duplicate IDs and leftover conflict
+markers, and lists files beside the records that nothing reads. It never writes records; a tool that does must keep
+the fields it does not know.
 
 Specify the repository-local canonical file layout and rules for rebuilding
 derived indexes. Define how duplicate IDs, concurrent edits, and stale indexes

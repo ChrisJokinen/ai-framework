@@ -25,7 +25,6 @@ The framework must work locally and without a hosted service (RULE-003).
 - Conflict handling and index consistency become important.
 - Shared records remain portable across downstream tools.
 
-## Open questions
+## Settled later
 
-- What is the canonical local file layout and serialization?
-- How are derived indexes reconciled with canonical records?
+[ADR-031](ADR-031-files-and-indexes.md) answers both open questions: no layout is required, and no index is stored.

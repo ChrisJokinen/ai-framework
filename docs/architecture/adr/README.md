@@ -44,3 +44,4 @@ needs explicit maintainer approval. What has been built is tracked in the
 | ADR-028 | [Expiring external facts](ADR-028-expiring-facts.md) |
 | ADR-029 | [Removed and inferred links](ADR-029-removed-links.md) |
 | ADR-030 | [Upgrades and conversions](ADR-030-upgrades-and-conversions.md) |
+| ADR-031 | [Record files and indexes](ADR-031-files-and-indexes.md) |
