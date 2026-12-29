@@ -96,7 +96,8 @@ the file is reported as `unreadable`, with the line:
 | A blank line, a comment, or other text splits the table, so later rows are not in it | Move it above or below the table |
 | Text comes directly after the table, which makes it a row | Add a blank line before it |
 | Another table comes directly after the table | Add a blank line between them |
-| The line below the header has too few or too many cells | Give it one cell for each column |
+| The line below the header does not fit it | Give it one cell of dashes for each column |
+| A comment is never closed | Add `-->` |
 
 This covers only tables that have the columns you configured. Rows cut off from their table are looked for up to the next
 heading or table, and only if they start with `|`. Rows inside a comment or code block are ignored.

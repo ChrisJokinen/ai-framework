@@ -117,7 +117,7 @@ def _cells(line: str) -> list[str]:
 
 
 _PIPE = re.compile(r"(?<!\\)\|")
-_HEADING = re.compile(r"\s*#{1,6}(\s|$)")
+_HEADING = re.compile(r"[ \t]*#{1,6}([ \t]|$)")
 _BLOCK_TAGS = (  # from the GitHub Flavored Markdown specification, section 4.6
     "address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt "
     "fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link "
@@ -125,8 +125,8 @@ _BLOCK_TAGS = (  # from the GitHub Flavored Markdown specification, section 4.6
     "tbody td textarea tfoot th thead title tr track ul"
 )
 _OTHER_BLOCK = re.compile(  # heading, quote, list item, thematic break, comment, block tag, any tag on its own
-    r"\s*(#{1,6}(\s|$)|>|([-+*]|\d{1,9}[.)])(\s|$)|([-*_])[ \t]*(\5[ \t]*){2,}$|<[!?]|"
-    rf"</?({_BLOCK_TAGS.replace(' ', '|')})(\s|/?>|$)|</?[a-z][^<>]*>\s*$)", re.IGNORECASE
+    r"[ \t]*(#{1,6}([ \t]|$)|>|([-+*]|[0-9]{1,9}[.)])([ \t]|$)|([-*_])[ \t]*(\5[ \t]*){2,}$|<[!?]|"
+    rf"</?({_BLOCK_TAGS.replace(' ', '|')})([ \t]|/?>|$)|</?[a-z][^<>]*>[ \t]*$)", re.IGNORECASE | re.ASCII
 )
 
 
@@ -158,19 +158,24 @@ def parse_tables(text: str, columns: list[str]) -> list[tuple[int, dict[str, str
     lines = list(prose_lines(text))
     header: list[str] | None = None
     indent, last = 0, 0  # the indent of the latest table, and the previous line
-    found = in_table = comment = False
+    found = in_table = False
+    comment = 0  # the line where an open comment starts
     ended = False  # a table that is read has ended, and no heading or other table came since
     rule = 0  # the line below a header
     for (number, line), (after, below) in zip(lines, [*lines[1:], (0, "")]):
         if in_table and (number != last + 1 or _ends_table(line, indent)):  # a code block leaves a gap
             in_table, ended = False, header is not None
         last = number
+        nested = _indent(line) >= indent + 4  # a code block, or inside a list item below the table
+        if comment or line.lstrip().startswith("<!--") and not nested:
+            comment = 0 if "-->" in line else comment or number
+            continue
         names = _cells(line) if after == number + 1 and _is_header(line, below) else []
         wanted = bool(names) and set(columns) <= set(names)
         if in_table and wanted:
             raise ValueError(f"line {number}: a table starts directly after another one; add a blank line between them")
-        if wanted and len(names) != len(_cells(below)):
-            raise ValueError(f"line {after}: separator has {len(_cells(below))} cells, expected {len(names)}")
+        if wanted and [bool(re.fullmatch(":?-+:?", cell)) for cell in _cells(below)] != [True] * len(names):
+            raise ValueError(f"line {after}: separator must have {len(names)} cells of dashes, like the header")
         if names and not in_table:
             in_table, ended, indent, rule = True, False, _indent(line), after
             header = names if wanted else None
@@ -184,12 +189,12 @@ def parse_tables(text: str, columns: list[str]) -> list[tuple[int, dict[str, str
             if len(cells) != len(header):
                 raise ValueError(f"line {number}: row has {len(cells)} cells, expected {len(header)}")
             rows.append((number, dict(zip(header, cells))))
-        elif _HEADING.match(line):
+        elif _HEADING.match(line) and not nested:
             ended = False
-        elif ended and not comment and line.lstrip().startswith("|") and _indent(line) < indent + 4:
+        elif ended and line.lstrip().startswith("|") and not nested:
             raise ValueError(f"line {number}: row is not part of a table, because something ended the table above it")
-        if comment or line.lstrip().startswith("<!--"):
-            comment = "-->" not in line
+    if comment:
+        raise ValueError(f"line {comment}: comment never ends, so what follows cannot be read")
     if not found:
         raise ValueError(f"no table has the columns {', '.join(columns)}")
     return rows
