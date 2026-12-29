@@ -2047,6 +2047,11 @@ class CommandTests(ProjectTestCase):
             self.write({f"z/{name}.md": before})
         self.write({"z/reqs.md": "<<<<<<< HEAD\n", "z/more.md": "x\n"})
         self.assertIn("2 files were not read", self.run_main()[1])
+        more = {"z/re:a.md": "<<<<<<< HEAD\n", "z/re:b.md": "<<<<<<< HEAD\n", "z/re:c.md": "x\n", "z/re:d.md": "x\n"}
+        self.write(more)
+        self.assertIn("6 files were not read", self.run_main()[1])  # a name can contain a colon
+        for name in more:
+            (self.root / name).unlink()
         self.write({"a.md": "Nothing.\n"})
         code, output = self.run_main()
         self.assertEqual(code, 1)

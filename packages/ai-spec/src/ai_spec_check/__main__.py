@@ -76,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
             for finding in unread:
                 print(f"  {finding.where}: {finding.message} [{finding.code}]")
             if unread and len(unread) < len(findings):
-                count = len({finding.where.split(":")[0] for finding in unread})
+                count = len({f.where.rpartition(":")[0] if f.code == "merge-conflict" else f.where for f in unread})
                 text = "1 file was" if count == 1 else f"{count} files were"
                 print(f"  ({text} not read, so some of the problems below may only be caused by that)")
             for finding in sorted(findings - set(unread)):
