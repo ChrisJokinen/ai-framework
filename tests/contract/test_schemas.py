@@ -177,6 +177,32 @@ class ReleasedFormatTests(unittest.TestCase):
         self.assertEqual(used, set(fixes), "every fix is still needed")
 
 
+    def test_no_format_rejects_a_result_that_an_earlier_one_accepted(self):
+        """ADR-030: a recorded result cannot be edited, so nobody could apply a fix."""
+        found = 0
+        for release, content in self.RELEASED.items():
+            for case in content["samples"].get("verification-result", []):
+                found += 1
+                with self.subTest(f"{release}: {case['name']}"):
+                    self.assertEqual(errors("verification-result", case["record"]), [])
+        self.assertTrue(found)
+        self.assertNotIn("verification-result", [fix["schema"] for fix in load(FIXTURES / "released/fixes.json")])
+
+    def test_a_fix_says_which_values_it_loses(self):
+        """ADR-030: 'loses' gives each value of the old sample that the fixed one no longer has, and why."""
+        fixes = {(fix["schema"], fix["sample"]): fix for fix in load(FIXTURES / "released/fixes.json")}
+        for release, content in self.RELEASED.items():
+            for name, cases in content["samples"].items():
+                for case in cases:
+                    fix = fixes.get((name, case["name"]))
+                    if fix and errors(name, case["record"]):
+                        with self.subTest(f"{release} {name}: {case['name']}"):
+                            kept = set(places(patched(case["record"], fix["fix"])))
+                            lost = {value for place, value in places(case["record"]) if (place, value) not in kept}
+                            self.assertEqual(lost, set(fix.get("loses", {})))
+                            self.assertTrue(all(reason.strip() for reason in fix.get("loses", {}).values()))
+
+
 class MappedRecordTests(unittest.TestCase):
     """Records from two real projects, expressed in the framework schemas."""
 

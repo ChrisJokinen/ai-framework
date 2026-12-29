@@ -47,6 +47,9 @@
           "unversioned": "working notes, not under version control"
         }
       ]
+    },
+    "loses": {
+      "notes.md": "Written as './notes.md', the same file. 0.4 needs the './' to tell a file in the top folder from a record ID."
     }
   }
 ]

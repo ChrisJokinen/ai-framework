@@ -17,10 +17,11 @@ replacing lists whole.
 
 `released/` holds one file for each release, with its schemas and valid sample records. These files
 never change. The contract tests require each sample to fit the current schemas, or to have a fix in
-`released/fixes.json` that makes it fit.
+`released/fixes.json` that makes it fit. If the fix drops or replaces a value, its `loses` says which and why.
 
 - **If your schema change breaks a sample**, add the fix there and describe it in
-  [`schemas/README.md`](../../schemas/README.md).
+  [`schemas/README.md`](../../schemas/README.md). A sample result may not need a fix: see [when a rule for results
+  must change](../../schemas/README.md#when-a-rule-for-results-must-change).
 - **If you are preparing a release**, set the new version first, then run
   `python3 tests/store_release.py`. The tests fail until the release is stored.
 
