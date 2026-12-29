@@ -76,10 +76,21 @@ def prose_lines(text: str) -> Iterator[tuple[int, str]]:
             fence = None
 
 
-def leftover_conflict(text: str, code_blocks: bool) -> int | None:
-    """Return the first line with a conflict marker that Git left. A lone '=======' can underline a heading."""
-    lines = prose_lines(text) if code_blocks else enumerate(text.splitlines(), 1)
-    return next((number for number, line in lines if re.match(r"(<{7}|>{7})( |$)", line)), None)
+def leftover_conflict(text: str, markdown: bool) -> int | None:
+    """Return the first line with a conflict marker that Git left, outside code blocks in Markdown.
+
+    A '=======' line counts only directly after a table row, because it can underline a heading. A '|||||||' line
+    counts only with a label, which Git adds, because it can also be a table row of empty cells.
+    """
+    row = 0  # the last line that looks like a table row
+    for number, line in prose_lines(text) if markdown else enumerate(text.splitlines(), 1):
+        if re.match(r"(<{7}|>{7})( |$)", line) or re.match(r"\|{7} [^|]*[^|\s][^|]*$", line):
+            return number
+        if markdown and line.rstrip() == "=======" and row and row == number - 1:
+            return number
+        if line.lstrip().startswith("|"):
+            row = number
+    return None
 
 
 def heading_anchors(text: str) -> set[str]:
@@ -111,8 +122,6 @@ def parse_tables(text: str, columns: list[str]) -> list[tuple[int, dict[str, str
     found = in_table = False
     for number, line in prose_lines(text):
         if not line.lstrip().startswith("|"):
-            if in_table and header and line.rstrip() == "=======":
-                raise ValueError(f"line {number}: '=======' ends the table, and looks like a conflict marker that Git left")
             in_table, previous = False, None
             continue
         if not in_table:

@@ -155,16 +155,24 @@ class FileTests(ProjectTestCase):
         self.assertEqual(self.problems({}), [], "nothing reads this file")
         self.assertEqual(self.problems({}, links={"files": ["docs/note.md"]}), [("merge-conflict", "docs/note.md:2")])
 
-    def test_a_separator_left_inside_a_table_is_an_error(self):
-        report = self.report({"docs/t.md": self.TABLE + "=======\n| T-2 | two |\n"})
-        self.assertEqual([(finding.code, finding.where) for finding in report.errors], [("unreadable", "docs/t.md")])
-        self.assertIn("line 4", next(iter(report.errors)).message)
+    def test_a_single_leftover_line_is_an_error_in_a_table_and_in_a_document(self):
+        for line in ("=======", "||||||| 1a2b3c4", "||||||| merged common ancestors"):
+            text = self.TABLE + line + "\n| T-2 | two |\n"
+            with self.subTest(line):
+                self.assertEqual(self.problems({"docs/t.md": text}), [("merge-conflict", "docs/t.md:4")])
+                self.assertEqual(
+                    self.problems({"docs/t.md": self.TABLE, "docs/n.md": text}, links={"files": ["docs/n.md"]}),
+                    [("merge-conflict", "docs/n.md:4")],
+                )
 
     def test_text_that_only_looks_like_a_marker_is_fine(self):
         for name, text in (
             ("a code block", "\n```\n" + self.LEFTOVER + "```\n"),
             ("a heading underlined with seven signs", "\nHeading\n=======\n"),
             ("in a line", "\nGit writes <<<<<<< HEAD\n"),
+            ("a row of empty cells", "\n| A | B | C | D | E | F |\n|---|---|---|---|---|---|\n|||||||\n||||||| \n"),
+            ("a row with one full cell", "\n| A | B | C | D | E | F | G |\n|---|---|---|---|---|---|---|\n||||||| x |\n"),
+            ("other markers in a code block", "\n```\n| a |\n=======\n||||||| base\n```\n"),
             ("eight signs", "\n<<<<<<<< HEAD\n"),
         ):
             with self.subTest(name):
@@ -2078,6 +2086,26 @@ class HistoryTests(ProjectTestCase):
         record = copy.deepcopy(self.RULE)
         merge(record, fields)
         return {key: value for key, value in record.items() if value is not None}
+
+    def test_a_leftover_conflict_marker_is_not_a_deletion_and_not_a_clean_comparison(self):
+        self.start(self.RULE)
+        good = (self.root / "spec/rules.json").read_text(encoding="utf-8")
+        self.write({"spec/rules.json": f"<<<<<<< HEAD\n{good}\n>>>>>>> branch\n"})
+        self.assertEqual(self.findings(), [["empty-set", "sets.rules"], ["merge-conflict", "spec/rules.json:1"]])
+        self.commit()
+        self.write({"spec/rules.json": good})
+        self.assertEqual(self.findings("HEAD"), [["not-compared", "spec/rules.json:1"]])
+
+    def test_a_leftover_marker_in_a_table_is_not_a_removed_link(self):
+        table = "| ID | Tests |\n| --- | --- |\n| F-1 | docs/a.md |\n{}| F-2 | docs/a.md |\n"
+        config = {"version": "0.1", "code": {"files": ["docs/a.md"], "linked_by": [{"in": "m", "field": "Tests"}]}, "sets": {
+            "m": {"files": ["m.md"], "table": ["ID", "Tests"], "id": {"field": "ID", "pattern": r"F-\d"}, "paths": [{"field": "Tests"}]},
+        }}
+        self.write({"m.md": table.format(""), "docs/a.md": "x"})
+        self.start(config=config)
+        self.write({"m.md": table.format("=======\n")})
+        self.assertIn(["merge-conflict", "m.md:4"], self.findings())
+        self.assertIn("history: 0 links removed", self.summary)
 
     def test_changes_to_an_approved_record(self):
         edited = [["edited-after-approval", "spec/rules.json R-1"]]

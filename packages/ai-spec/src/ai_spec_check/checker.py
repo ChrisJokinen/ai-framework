@@ -418,15 +418,13 @@ class Checker:
             except (OSError, UnicodeError) as exc:
                 self.texts[path] = None
                 self.error(self.name(path), "unreadable", f"cannot be read: {exc}")
-            data = path.suffix.lower() in DATA_FILES
-            line = leftover_conflict(self.texts[path] or "", code_blocks=not data)
+            line = leftover_conflict(self.texts[path] or "", markdown=path.suffix.lower() not in DATA_FILES)
             if line:
+                self.texts[path] = None  # what it says is not settled, and records may be missing
                 self.error(
                     f"{self.name(path)}:{line}", "merge-conflict",
-                    "has a conflict marker that Git left here, so records may be missing; finish the merge",
+                    "has a conflict marker that Git left here, so the file was not read; finish the merge",
                 )
-                if data:
-                    self.texts[path] = None  # it cannot be parsed either, and one problem is enough
         return self.texts[path]
 
     # --- records -----------------------------------------------------------
@@ -1723,7 +1721,7 @@ class Checker:
                 raise ConfigError(f"cannot compare with '{since}': {exc}") from exc
         self.compared, commit = snapshot.commit, f"{snapshot.commit[:7]}"
         for finding in earlier.report.errors:
-            if finding.code in ("unreadable", "outside-project"):
+            if finding.code in ("unreadable", "merge-conflict", "outside-project"):
                 self.warn(finding.where, "not-compared", f"could not be read at {commit}: {finding.message}")
         current: dict[str, dict[str, Record]] = {}  # schema -> ID -> record
         for schema in COMPARED:
@@ -1732,6 +1730,7 @@ class Checker:
                 if isinstance(record.data.get("id"), str):
                     found.setdefault(record.data["id"], record)
         unreadable = {finding.where for finding in self.report.errors if finding.code == "unreadable"}
+        unreadable |= {finding.where.rpartition(":")[0] for finding in self.report.errors if finding.code == "merge-conflict"}
         counts = dict.fromkeys(COMPARED, 0)
         for schema, old in (
             (schema, record) for schema in COMPARED for name in earlier.sets_with(schema) for record in earlier.records[name]

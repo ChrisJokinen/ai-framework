@@ -95,8 +95,9 @@ renamed an ID that the other links to. The checker reports this, but only once b
 - **To find out before merging,** require branches to be up to date. GitHub has a branch protection setting for this.
 - **Do not store a "next free ID".** Two branches can take the same one. Look at the records instead.
 
-**`merge-conflict`** means that Git left a marker such as `<<<<<<< HEAD` in a file. In a Markdown table, the rows
-after it would otherwise not be read. Markers inside a code block are fine.
+**`merge-conflict`** means that Git left a marker such as `<<<<<<< HEAD` in a file. The file is not read until
+the merge is finished, because rows after a marker in a Markdown table would otherwise vanish without a word. Markers
+inside a code block are fine.
 
 ### Format versions
 
