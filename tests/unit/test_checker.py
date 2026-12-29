@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -23,7 +24,7 @@ if not os.environ.get("AI_SPEC_CHECK_INSTALLED"):  # CI sets this to test the in
 from ai_spec_check.__main__ import main  # noqa: E402
 from ai_spec_check.checker import CRITERION_STATUSES, ConfigError, bundled_schema, check, load_config  # noqa: E402
 from ai_spec_check.history import HistoryError  # noqa: E402
-from ai_spec_check.readers import heading_anchors, parse_tables, parse_yaml  # noqa: E402
+from ai_spec_check.readers import heading_anchors, leftover_conflict, parse_tables, parse_yaml  # noqa: E402
 
 CASES = json.loads((ROOT / "tests/fixtures/checker.cases.json").read_text(encoding="utf-8"))
 
@@ -119,6 +120,102 @@ class FormatTests(ProjectTestCase):
         found, report = self.hints([self.RULE], "own.json")
         self.assertEqual(found, [])
         self.assertEqual([finding.code for finding in report.errors], ["schema"])
+
+
+class FileTests(ProjectTestCase):
+    """ADR-031: records must not vanish because of a leftover conflict marker or a file that nothing reads."""
+
+    TABLE = "| ID | Item |\n| --- | --- |\n| T-1 | one |\n"
+    LEFTOVER = "<<<<<<< HEAD\n| T-2 | ours |\n=======\n| T-2 | theirs |\n>>>>>>> branch\n"
+    RULE = "{id: R-1, kind: rule, status: proposed, title: t, payload: {}}\n"
+    SETS = {
+        "t": {"files": ["docs/t.md"], "table": ["ID", "Item"], "id": {"field": "ID", "pattern": r"T-\d+"}},
+        "r": {"files": ["rules/*.yaml"], "id": {"field": "id", "pattern": r"R-\d+"}, "schema": "document-envelope"},
+    }
+
+    def report(self, files, **settings):
+        self.write({"docs/t.md": self.TABLE, "rules/a.yaml": self.RULE} | files)
+        return check(self.root, {"version": "0.1", "sets": self.SETS} | settings)
+
+    def problems(self, files, **settings):
+        return sorted((finding.code, finding.where) for finding in self.report(files, **settings).errors)
+
+    def test_a_leftover_marker_is_an_error_in_every_file_that_is_read(self):
+        rule = "<<<<<<< HEAD\n" + self.RULE + "=======\n" + self.RULE + ">>>>>>> branch\n"
+        for name, files, where in (
+            ("table", {"docs/t.md": self.TABLE + self.LEFTOVER + "| T-3 | three |\n"}, "docs/t.md:4"),
+            ("only the end is left", {"docs/t.md": self.TABLE + ">>>>>>> branch\n"}, "docs/t.md:4"),
+            ("a marker without a name", {"docs/t.md": self.TABLE + "<<<<<<<\n"}, "docs/t.md:4"),
+            ("YAML, reported once", {"rules/a.yaml": rule}, "rules/a.yaml:1"),
+            ("a YAML comment that looks like a code block", {"rules/a.yaml": "# x\n```\n" + rule}, "rules/a.yaml:3"),
+            ("Windows line ends", {"docs/t.md": (self.TABLE + self.LEFTOVER).replace("\n", "\r\n")}, "docs/t.md:4"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.problems(files), [("merge-conflict", where)])
+        self.write({"docs/note.md": "Text\n" + self.LEFTOVER})
+        self.assertEqual(self.problems({}), [], "nothing reads this file")
+        self.assertEqual(self.problems({}, links={"files": ["docs/note.md"]}), [("merge-conflict", "docs/note.md:2")])
+
+    def test_a_single_leftover_line_is_an_error_in_a_table_and_in_a_document(self):
+        for line in ("=======", "||||||| 1a2b3c4", "||||||| merged common ancestors"):
+            text = self.TABLE + line + "\n| T-2 | two |\n"
+            with self.subTest(line):
+                self.assertEqual(self.problems({"docs/t.md": text}), [("merge-conflict", "docs/t.md:4")])
+                self.assertEqual(
+                    self.problems({"docs/t.md": self.TABLE, "docs/n.md": text}, links={"files": ["docs/n.md"]}),
+                    [("merge-conflict", "docs/n.md:4")],
+                )
+
+    def test_text_that_only_looks_like_a_marker_is_fine(self):
+        for name, text in (
+            ("a code block", "\n```\n" + self.LEFTOVER + "```\n"),
+            ("a heading underlined with seven signs", "\nHeading\n=======\n"),
+            ("in a line", "\nGit writes <<<<<<< HEAD\n"),
+            ("a row of empty cells", "\n| A | B | C | D | E | F |\n|---|---|---|---|---|---|\n|||||||\n||||||| \n"),
+            ("a row with one full cell", "\n| A | B | C | D | E | F | G |\n|---|---|---|---|---|---|---|\n||||||| x |\n"),
+            ("the same row without its last pipe", "\n| A | B | C | D | E | F | G |\n|---|---|---|---|---|---|---|\n| short |\n||||||| x\n"),
+            ("other markers in a code block", "\n```\n| a |\n=======\n||||||| base\n```\n"),
+            ("eight signs", "\n<<<<<<<< HEAD\n"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.problems({"docs/t.md": self.TABLE + text}), [])
+
+    def unread(self, files, **settings):
+        report = self.report(files, **settings)
+        self.assertEqual([*report.errors, *report.warnings], [])
+        return [line for line in report.summary if line.startswith("not read:")]
+
+    def test_files_beside_records_that_nothing_reads_are_listed(self):
+        found = self.unread({"rules/b.yml": self.RULE, "rules/c.json": "{}", "rules/README.md": "x", "other/d.yaml": "a: 1"})
+        self.assertEqual(found, ["not read: 2 files beside your records match no setting: rules/b.yml, rules/c.json"])
+
+    def test_a_long_list_of_unread_files_is_cut(self):
+        found = self.unread({f"rules/{n}.yml": self.RULE for n in range(7)})
+        self.assertIn("7 files beside your records match no setting: rules/0.yml", found[0])
+        self.assertTrue(found[0].endswith("rules/4.yml, and 2 more"), found[0])
+
+    def test_files_with_a_reason_to_be_there_are_not_listed(self):
+        extra = {"rules/b.yml": self.RULE}
+        self.assertEqual(self.unread({}), [])
+        self.assertEqual(self.unread(extra, links={"files": ["rules/*.yml"]}), [], "another setting reads it")
+        self.assertEqual(self.unread(extra, code={"files": ["rules/*.yml"]}), [], "it is code")
+        sets = copy.deepcopy(self.SETS)
+        sets["r"] |= {"files": ["rules/*.y*ml"], "exclude": ["rules/b.yml"]}
+        self.assertEqual(self.unread(extra, sets=sets), [], "it is left out on purpose")
+
+    def test_files_that_the_checker_itself_uses_or_a_record_names_are_not_listed(self):
+        own = {"files": ["own/own.yaml"], "schema": "own/own.json", "fields": {"file": {}}, "paths": [{"field": "file"}]}
+        files = {"own/own.yaml": "{file: own/named.json}", "own/own.json": "{}", "own/named.json": "{}"}
+        self.assertEqual(self.unread(files, sets=self.SETS | {"own": own}), [])
+        self.write({"rules/settings.yaml": yaml.safe_dump({"version": "0.1", "sets": {"r": self.SETS["r"] | {"files": ["rules/a.yaml"]}}})})
+        path = self.root / "rules/settings.yaml"
+        report = check(self.root, load_config(path), config_path=path)
+        self.assertEqual([line for line in report.summary if line.startswith("not read:")], [])
+
+    def test_the_top_folder_is_left_out(self):
+        """It usually has settings of other tools, such as package.json."""
+        sets = {"r": self.SETS["r"] | {"files": ["r.yaml"]}}
+        self.assertEqual(self.unread({"r.yaml": self.RULE, "package.json": "{}"}, sets=sets), [])
 
 
 class LinkTests(ProjectTestCase):
@@ -1992,6 +2089,26 @@ class HistoryTests(ProjectTestCase):
         merge(record, fields)
         return {key: value for key, value in record.items() if value is not None}
 
+    def test_a_leftover_conflict_marker_is_not_a_deletion_and_not_a_clean_comparison(self):
+        self.start(self.RULE)
+        good = (self.root / "spec/rules.json").read_text(encoding="utf-8")
+        self.write({"spec/rules.json": f"<<<<<<< HEAD\n{good}\n>>>>>>> branch\n"})
+        self.assertEqual(self.findings(), [["empty-set", "sets.rules"], ["merge-conflict", "spec/rules.json:1"]])
+        self.commit()
+        self.write({"spec/rules.json": good})
+        self.assertEqual(self.findings("HEAD"), [["not-compared", "spec/rules.json:1"]])
+
+    def test_a_leftover_marker_in_a_table_is_not_a_removed_link(self):
+        table = "| ID | Tests |\n| --- | --- |\n| F-1 | docs/a.md |\n{}| F-2 | docs/a.md |\n"
+        config = {"version": "0.1", "code": {"files": ["docs/a.md"], "linked_by": [{"in": "m", "field": "Tests"}]}, "sets": {
+            "m": {"files": ["m.md"], "table": ["ID", "Tests"], "id": {"field": "ID", "pattern": r"F-\d"}, "paths": [{"field": "Tests"}]},
+        }}
+        self.write({"m.md": table.format(""), "docs/a.md": "x"})
+        self.start(config=config)
+        self.write({"m.md": table.format("=======\n")})
+        self.assertIn(["merge-conflict", "m.md:4"], self.findings())
+        self.assertIn("history: 0 links removed", self.summary)
+
     def test_changes_to_an_approved_record(self):
         edited = [["edited-after-approval", "spec/rules.json R-1"]]
         text = {"payload": {"rule": "Use any format."}}
@@ -2300,6 +2417,16 @@ class ReaderTests(unittest.TestCase):
     def test_yaml_dates_stay_text_and_merges_may_be_overridden(self):
         self.assertEqual(parse_yaml("a: 2026-12-23"), {"a": "2026-12-23"})
         self.assertEqual(parse_yaml("a: &x {k: 1, j: 2}\nb: {<<: *x, k: 3}")["b"], {"k": 3, "j": 2})
+
+    def test_deeply_nested_yaml_is_an_error_and_not_a_crash(self):
+        """ADR-031: the faster C reader accepts this, and ends the whole program if there are many more."""
+        with self.assertRaises((ValueError, RecursionError)):
+            parse_yaml("[" * 2_000 + "]" * 2_000)
+
+    def test_a_long_table_cell_is_scanned_quickly(self):
+        start = time.monotonic()
+        self.assertIsNone(leftover_conflict("||||||| " + "x" * 200_000 + " |\n", markdown=True))
+        self.assertLess(time.monotonic() - start, 2)
 
     def test_heading_anchors(self):
         text = "# A `b` & C\n## Same\n## Same\n```\n# code\n```\n## [Link](x.md)\n<a id=\"own\"></a>\n"

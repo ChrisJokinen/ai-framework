@@ -80,6 +80,25 @@ A configured field that appears in no record is a problem, because a misspelled 
 otherwise switch its check off. If the field really can be absent everywhere, add
 `optional: true`.
 
+### Files that nothing reads
+
+If a folder has YAML or JSON records and also other such files that no setting matches, the summary names those files.
+A record in `5.yml` is easy to miss beside `*.yaml`. It is not a problem. List a file under `exclude` if it belongs there,
+such as a template. The project's top folder is left out, and so are folders without any matched record.
+
+### Parallel changes
+
+Git can merge two branches without a conflict and still leave the records wrong: both added the same new ID, or one
+renamed an ID that the other links to. The checker reports this, but only once both changes are together.
+
+- **Run the checker on the main branch too,** not only on pull requests.
+- **To find out before merging,** require branches to be up to date. GitHub has a branch protection setting for this.
+- **Do not store a "next free ID".** Two branches can take the same one. Look at the records instead.
+
+**`merge-conflict`** means that Git left a marker such as `<<<<<<< HEAD` in a file. The file is not read until
+the merge is finished, because rows after a marker in a Markdown table would otherwise vanish without a word. Markers
+inside a code block are fine.
+
 ### Format versions
 
 With any framework schema, a record's `schema_version` is

@@ -17,7 +17,7 @@ from referencing import Registry
 
 from . import __version__
 from .history import HistoryError, Snapshot, changed_files, tracked_files
-from .readers import heading_anchors, parse_json, parse_tables, parse_yaml, prose_lines
+from .readers import heading_anchors, leftover_conflict, parse_json, parse_tables, parse_yaml, prose_lines
 
 SCHEMAS = {
     "document-envelope": "ai-spec/document-envelope.schema.json",
@@ -69,6 +69,7 @@ NO_CODE = "no code linked"
 NOT_COUNTED = ("inferred", "uncertain", "unknown")  # the confidence of links that are not coverage
 COVERAGE = ("implemented_by", "verified_by", "constrained_by", "satisfies")  # links that --since compares (ADR-029)
 LONGEST_LIMIT = 36500  # days, as in the schema (ADR-028)
+DATA_FILES = (".yaml", ".yml", ".json")
 COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 NO_LOOPS = ("depends_on", "derived_from", "supersedes", "corrects")
 KNOWLEDGE_KINDS = {
@@ -315,6 +316,7 @@ class Checker:
         self.not_known: dict[tuple[str, int], str] = {}
         self.comparisons: dict[tuple[str, str], tuple[str, str]] = {}  # (commit, check ID) -> both reasons
         self.texts: dict[Path, str | None] = {}
+        self.matched: set[Path] = set()  # by any setting, also if excluded
         self.anchors: dict[Path, set[str]] = {}
         self.validate_config()
 
@@ -394,6 +396,7 @@ class Checker:
 
     def files(self, item: dict, where: str) -> list[Path]:
         excluded = {p.resolve() for pattern in item.get("exclude", []) for p in self.root.glob(pattern)}
+        self.matched |= excluded
         found: set[Path] = set()
         for pattern in item["files"]:
             matches = {p for p in self.root.glob(pattern) if p.is_file()}
@@ -404,6 +407,7 @@ class Checker:
                     self.error(where, "outside-project", f"'{self.name(match)}' links outside the project")
                 elif match.resolve() not in excluded:
                     found.add(match.resolve())
+        self.matched |= found
         return sorted(found)
 
     def text(self, path: Path) -> str | None:
@@ -414,6 +418,13 @@ class Checker:
             except (OSError, UnicodeError) as exc:
                 self.texts[path] = None
                 self.error(self.name(path), "unreadable", f"cannot be read: {exc}")
+            line = leftover_conflict(self.texts[path] or "", markdown=path.suffix.lower() not in DATA_FILES)
+            if line:
+                self.texts[path] = None  # what it says is not settled, and records may be missing
+                self.error(
+                    f"{self.name(path)}:{line}", "merge-conflict",
+                    "has a conflict marker that Git left here, so the file was not read; finish the merge",
+                )
         return self.texts[path]
 
     # --- records -----------------------------------------------------------
@@ -452,6 +463,21 @@ class Checker:
                 suffix = f" {label}" if isinstance(label, str) and label else f" [{index}]"
                 records.append(Record(where + (suffix if len(entries) > 1 or label else ""), where, entry))
         return records
+
+    def list_unread(self, config_path: Path | None) -> None:
+        """Name the data files beside the records that no setting matches (ADR-031)."""
+        folders = {(self.root / record.path).parent for records in self.records.values() for record in records
+                   if Path(record.path).suffix.lower() in DATA_FILES} - {self.root}
+        settings = [config_path or self.root / ".ai-spec/checker.yaml", *(self.root / spec.get("schema", "") for spec in self.sets.values())]
+        known = self.matched.union(*self.cited_files.values(), (path.resolve() for path in settings))
+        unread = sorted(
+            self.name(path) for folder in folders for path in folder.iterdir()
+            if path.is_file() and path.suffix.lower() in DATA_FILES and path.resolve() not in known
+        )
+        if unread:
+            more = f", and {len(unread) - 5} more" if len(unread) > 5 else ""
+            text = "1 file beside your records matches" if len(unread) == 1 else f"{len(unread)} files beside your records match"
+            self.report.summary.append(f"not read: {text} no setting: {', '.join(unread[:5])}{more}")
 
     def register(self, name: str, spec: dict) -> None:
         for record in self.records[name]:
@@ -1695,7 +1721,7 @@ class Checker:
                 raise ConfigError(f"cannot compare with '{since}': {exc}") from exc
         self.compared, commit = snapshot.commit, f"{snapshot.commit[:7]}"
         for finding in earlier.report.errors:
-            if finding.code in ("unreadable", "outside-project"):
+            if finding.code in ("unreadable", "merge-conflict", "outside-project"):
                 self.warn(finding.where, "not-compared", f"could not be read at {commit}: {finding.message}")
         current: dict[str, dict[str, Record]] = {}  # schema -> ID -> record
         for schema in COMPARED:
@@ -1704,6 +1730,7 @@ class Checker:
                 if isinstance(record.data.get("id"), str):
                     found.setdefault(record.data["id"], record)
         unreadable = {finding.where for finding in self.report.errors if finding.code == "unreadable"}
+        unreadable |= {finding.where.rpartition(":")[0] for finding in self.report.errors if finding.code == "merge-conflict"}
         counts = dict.fromkeys(COMPARED, 0)
         for schema, old in (
             (schema, record) for schema in COMPARED for name in earlier.sets_with(schema) for record in earlier.records[name]
@@ -1874,6 +1901,7 @@ class Checker:
         self.check_links()
         self.check_coverage()
         self.report_code()
+        self.list_unread(config_path)
         self.check_gates(gates)
         self.accept_warnings()
         return self.report

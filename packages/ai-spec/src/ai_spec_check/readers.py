@@ -76,6 +76,25 @@ def prose_lines(text: str) -> Iterator[tuple[int, str]]:
             fence = None
 
 
+def leftover_conflict(text: str, markdown: bool) -> int | None:
+    """Return the first line with a conflict marker that Git left, outside code blocks in Markdown.
+
+    A '=======' line counts only directly after a table row, because it can underline a heading. A '|||||||' line
+    counts only with a label, which Git adds, and not in a table of seven columns, where it is a valid row.
+    """
+    row, columns = 0, 0  # the last line that looks like a table row, and the size of the first row of its table
+    for number, line in prose_lines(text) if markdown else enumerate(text.splitlines(), 1):
+        in_table = markdown and row and row == number - 1
+        if re.match(r"(<{7}|>{7})( |$)", line) or in_table and line.rstrip() == "=======":
+            return number
+        label = line[8:] if line.startswith("||||||| ") else ""
+        if label.strip() and "|" not in label and not (in_table and columns == 7):
+            return number
+        if line.lstrip().startswith("|"):
+            row, columns = number, columns if in_table else len(_cells(line))
+    return None
+
+
 def heading_anchors(text: str) -> set[str]:
     """Return GitHub-style anchors, including explicit HTML ids."""
     anchors: set[str] = set()
