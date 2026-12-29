@@ -2449,7 +2449,8 @@ class TableTests(unittest.TestCase):
         self.assertEqual(parse_tables(TABLE + "R-2 | b\n| R-3 | c |\n", ["ID"])[1:], [
             (4, {"ID": "R-2", "T": "b"}), (5, {"ID": "R-3", "T": "c"}),
         ])
-        for row in ("**R-2** | b", "-1 | b", "3.5 | b", "#5 | b", "\u0662. | b", "-\u00a0R-2 | b", "<b>R-2</b> | b", "<\u017fection | b", "x \\| y | b"):
+        for row in ("**R-2** | b", "-1 | b", "3.5 | b", "#5 | b", "\u0662. | b", "-\u00a0R-2 | b", "<b>R-2</b> | b", "<\u017fection | b", "<record | b>", "<a =1>| b",
+                    "\u00a0\u00a0\u00a0\u00a0R-2 | b", "x \\| y | b"):
             with self.subTest(row):
                 self.assertEqual(len(self.ids(TABLE + row + "\n")), 2)
 
@@ -2472,12 +2473,12 @@ class TableTests(unittest.TestCase):
 
     def test_another_block_ends_the_table(self):
         for block in ("", "# H | x", "- a | b", "-", "+ a | b", "* a | b", "2. a | b", "3) a | b", "> a | b", "***", "___",
-                      "<!-- a | b -->", "</details>", "<address>a | b", "<b>", "<div>a | b</div>", "    a | b", "\ta | b", "```\na | b\n```"):
+                      "<!-- a | b -->", "</details>", "<address>a | b", "<b>", "</b >", "<br/>", "<x-y a b='|' c=\"|\" d=1 />", "<div>a | b</div>", "    a | b", "\ta | b", "```\na | b\n```"):
             with self.subTest(block):
                 self.assertEqual(self.ids(TABLE + block + "\n"), ["R-1"])
 
     def test_text_directly_after_a_table_is_an_error(self):
-        for text in ("R-2", "Source: a report.", '<a id="x"></a>'):
+        for text in ("R-2", "Source: a report.", '<a id="x"></a>', "<https://example.com>", "<a@b.example>", "one \\| cell"):
             with self.subTest(text), self.assertRaisesRegex(ValueError, "line 4: .*blank line"):
                 self.ids(TABLE + text + "\n")
 
@@ -2485,13 +2486,19 @@ class TableTests(unittest.TestCase):
         self.assertEqual(self.ids("| X |\n| --- |\n| 1 |\nSource: a report.\n\n" + TABLE), ["R-1"])
 
     def test_a_row_that_fell_out_of_its_table_is_an_error(self):
-        for between in ("\n", "\n--- |\n", "\n    # code\n\n", "\n\t# code\n\n", "\n<!--\n# note\n-->\n",
+        for between in ("\n", "\n--- |\n", "\n    # code\n\n", "\n\t# code\n\n", "\n    | X |\n    | --- |\n    | 1 |\n\n",
+                        "\nwords\n\n---\n\n", "\n> quote\n---\n\n", "\nwords\n```\nx\n```\n---\n\n",
+                        "\n-      x\n\n       # code\n\n", "\n- a\n  - b\n\nwords\n\n    # code\n\n", "\n- item\n\n      # code\n\n", "\n- item\n\nwords\n\n    # code\n\n", "\n<!--\n# note\n-->\n",
                         "\n<!--\n| X |\n| --- |\n-->\n", "\n\nSome words.\n\n", "<!-- note -->\n", "***\n", "```\nx\n```\n", "- item\n"):
             with self.subTest(between), self.assertRaisesRegex(ValueError, r"line \d+: .*not part of a table"):
                 self.ids(TABLE + between + "| R-2 | b |\n")
+        with self.assertRaisesRegex(ValueError, "not part of a table"):
+            self.ids(TABLE + "\n| R-2 | b |\n---\n")
 
     def test_only_rows_of_the_table_above_are_looked_for(self):
-        for text in ("\n## Next\n\n| R-2 | b |\n", "\n| X |\n| --- |\n| 1 |\n\n| 2 |\n", "\n```\n| R-2 | b |\n```\n",
+        for text in ("\n## Next\n\n| R-2 | b |\n", "\nNext\n===\n\n| R-2 | b |\n", "\nNext\n---\n\n| R-2 | b |\n",
+                     "\n10. item\n\n       # Next\n\n| R-2 | b |\n", "\n  - item\n\n       # Next\n\n| R-2 | b |\n",
+                     "\n-    item\n\n        # Next\n\n| R-2 | b |\n", "\n- item\n\n  ## Next\n\n| R-2 | b |\n", "\n10. item\n\n    # Next\n\n| R-2 | b |\n", "\n| X |\n| --- |\n| 1 |\n\n| 2 |\n", "\n```\n| R-2 | b |\n```\n",
                      "\n<!--\n| R-2 | b |\n-->\n", "\n<!-- | R-2 | b |\n| R-3 | c | -->\n", "\n    | R-2 | b |\n"):
             with self.subTest(text):
                 self.assertEqual(self.ids(TABLE + text), ["R-1"])
@@ -2515,6 +2522,16 @@ class TableTests(unittest.TestCase):
     def test_a_table_in_a_comment_is_not_read(self):
         self.assertEqual(self.ids(TABLE + "\n<!--\n" + TABLE.replace("R-1", "R-2") + "-->\n\n" + TABLE), ["R-1", "R-1"])
         self.assertEqual(self.ids("    <!--\n\n" + TABLE), ["R-1"])
+        self.assertEqual(self.ids("<!--\n```\n-->\n\n" + TABLE), ["R-1"])
+        self.assertEqual(self.ids("<!-- a -->\n```\n" + TABLE.replace("1", "2") + "```\n\n" + TABLE), ["R-1"])
+        self.assertEqual(self.ids("```\n<!--\n```\n\n" + TABLE), ["R-1"])
+
+    def test_a_table_in_indented_code_is_not_read(self):
+        code = "".join(f"    {line}\n" for line in TABLE.replace("R-1", "R-2").splitlines())
+        self.assertEqual(self.ids(TABLE + "\n" + code), ["R-1"])
+        self.assertEqual(self.ids(TABLE + "\n- item\n\n" + code), ["R-1", "R-2"])
+        self.assertEqual(self.ids(TABLE + "\n- item\n  - nested\n\n" + code), ["R-1", "R-2"])
+        self.assertEqual(self.ids(TABLE + "\n- item\n\nwords\n\n" + code), ["R-1"])
         with self.assertRaisesRegex(ValueError, "line 5: comment"):
             self.ids(TABLE + "\n<!-- note\n\n| R-2 | b |\n")
 

@@ -100,7 +100,8 @@ the file is reported as `unreadable`, with the line:
 | A comment is never closed | Add `-->` |
 
 This covers only tables that have the columns you configured. Rows cut off from their table are looked for up to the next
-heading or table, and only if they start with `|`. Rows inside a comment or code block are ignored.
+heading or table, and only if they start with `|`. Tables and rows inside a comment or code block are ignored, as on
+GitHub.
 
 ### Parallel changes
 
