@@ -1,19 +1,206 @@
 {
   "source": {
     "repository": "https://github.com/ChrisJokinen/OpenApprentice",
-    "revision": "3c957ae40bd5ebe646d79a397fe36960d975e7a1",
+    "revision": "510b8be13b128a53a9c0e19297caaa7f3f3afa76",
     "format": "YAML"
+  },
+  "framework_words": {
+    "schema_version": "The version of the record format.",
+    "kind": "From the file that the record is in."
+  },
+  "fields": {
+    "id": [
+      "id"
+    ],
+    "title": [
+      "title"
+    ],
+    "question": [
+      "question"
+    ],
+    "answer": [
+      "answer"
+    ],
+    "decided_by": [
+      "decided_by"
+    ],
+    "facts.id": [
+      "id"
+    ],
+    "features.id": [
+      "id"
+    ],
+    "name": [
+      "title"
+    ],
+    "features.name": [
+      "title"
+    ],
+    "status": [
+      "status",
+      "payload.status"
+    ],
+    "features.status": [
+      "payload.status"
+    ],
+    "facts.confidence": [
+      "status"
+    ],
+    "severity": [
+      "payload.severity"
+    ],
+    "statement": [
+      "payload.statement"
+    ],
+    "confidence": [
+      "payload.confidence"
+    ],
+    "created": [
+      "payload.created"
+    ],
+    "work_item": [
+      "payload.work_item"
+    ],
+    "approval": [
+      "payload.approval"
+    ],
+    "review": [
+      "payload.review"
+    ],
+    "why": [
+      "payload.why"
+    ],
+    "order": [
+      "payload.order"
+    ],
+    "success_criteria": [
+      "payload.success_criteria"
+    ],
+    "charter_success_criteria": [
+      "payload.charter_success_criteria"
+    ],
+    "design": [
+      "payload.design"
+    ],
+    "out_of_scope": [
+      "payload.out_of_scope"
+    ],
+    "evidence": [
+      "payload.evidence",
+      "evidence.source",
+      "relationships.supported_by"
+    ],
+    "facts.evidence": [
+      "evidence.source"
+    ],
+    "facts.statement": [
+      "evidence.summary"
+    ],
+    "purpose": [
+      "summary"
+    ],
+    "acceptance_criteria.id": [
+      "criteria.id"
+    ],
+    "acceptance_criteria.given": [
+      "criteria.given"
+    ],
+    "acceptance_criteria.when": [
+      "criteria.when"
+    ],
+    "acceptance_criteria.then": [
+      "criteria.then"
+    ],
+    "applicable_rules.business": [
+      "relationships.constrained_by"
+    ],
+    "applicable_rules.security": [
+      "relationships.constrained_by"
+    ],
+    "applicable_rules.architecture": [
+      "relationships.constrained_by"
+    ],
+    "features.applicable_rules": [
+      "relationships.constrained_by"
+    ],
+    "rules": [
+      "relationships.constrained_by"
+    ],
+    "features.rules_confidence": [
+      "relationships.confidence"
+    ],
+    "features.pull_request": [
+      "payload.pull_request"
+    ],
+    "features.specification": [
+      "relationships.derived_from"
+    ],
+    "features.decisions": [
+      "relationships.openapprentice:decision"
+    ],
+    "decisions": [
+      "relationships.openapprentice:decision"
+    ],
+    "dependencies": [
+      "relationships.depends_on"
+    ],
+    "decided_by_questions": [
+      "relationships.openapprentice:decided_by"
+    ],
+    "feature": [
+      "relationships.openapprentice:delivered_by"
+    ],
+    "links.code": [
+      "relationships.implemented_by"
+    ],
+    "links.tests": [
+      "relationships.verified_by"
+    ],
+    "links.confidence": [
+      "payload.traceability_confidence"
+    ],
+    "topic": [
+      "subject"
+    ],
+    "documented": [
+      "conflict.positions"
+    ],
+    "observed": [
+      "conflict.positions"
+    ],
+    "resolution": [
+      "validity_reason"
+    ],
+    "date": [
+      "decided_at"
+    ],
+    "work_025_php_content_layer2_session.id": [
+      "id"
+    ],
+    "work_025_php_content_layer2_session.status": [
+      "payload.session_status"
+    ],
+    "work_025_php_content_layer2_session.branch": [
+      "payload.branch"
+    ],
+    "work_025_php_content_layer2_session.verification": [
+      "payload.report"
+    ],
+    "work_025_php_content_layer2_session.feature": [
+      "relationships.openapprentice:reports_on"
+    ]
   },
   "unmapped": [
     "BUSINESS-001 does not say whether it is implemented, so its status is 'unknown'.",
     "BUSINESS-001's 'confidence: authoritative' has no matching field; it is kept in payload.",
     "F-002's later 'note' is not carried over; under append-only records it would be a superseding record.",
     "FEATURE-046 is an excerpt: its purpose, design, and scope are left out of the source text. So are the report's decisions and list of work done.",
-    "The source does not say which test covers which acceptance criterion, so no 'verified_by' link names any 'criteria'. It does not mean they ran or passed.",
+    "OpenApprentice's records do not say which test covers which acceptance criterion, so FEATURE-046's 'verified_by' links name no 'criteria'. A link does not mean that a test ran or passed.",
     "The verification report cannot be a verification-result record, which must name the commit and the versions it tested (ADR-022). It is an extension kind whose results sit in payload, which the schema does not check.",
     "The envelope requires an implementation status, which a report does not have, so its status is 'unknown'.",
     "The report does not name the commit it tested, who ran it, or a reason for every skipped test.",
-    "FEATURE-046 does not state a version. The format needs one for an approval, so '1' was assigned here."
+    "Neither FEATURE-033 nor FEATURE-046 has a field for who approved it, when, or which version. Only free text says so, so no approval is claimed; the text is kept in payload.",
+    "A decision is a file, not a record, so the link to it uses the project's own type 'openapprentice:decision'."
   ],
   "records": [
     {
@@ -21,6 +208,9 @@
       "preserves": "Progression depends on demonstrated competency, not on lesson completion or time spent alone. Students must not be forced through material they have already demonstrated they understand.",
       "source_text": "- id: BUSINESS-001\n  title: Evidence-based progression\n  severity: critical\n  statement: >\n    Progression depends on demonstrated competency, not on lesson completion or time spent alone. Students must not be forced through material they have already demonstrated they understand.\n  evidence:\n    - docs/PROJECT_CHARTER.md#operating-principles\n    - docs/PROJECT_CHARTER.md#learning-modes\n  confidence: authoritative\n",
       "unmapped": {},
+      "inferred": {
+        "status": "The source does not say whether it is implemented, so 'unknown'."
+      },
       "record": {
         "schema_version": "0.8",
         "kind": "rule",
@@ -45,6 +235,16 @@
       "unmapped": {
         "observed_on": "The file's date for all its facts. This fact gives its own date, kept as 'observed_at'.",
         "how": "Split into 'method', 'procedure', and 'observed_at'."
+      },
+      "inferred": {
+        "subject": "A short name written for the statement.",
+        "classification": "Read as 'known', because the source says how the fact was observed and its file names a commit.",
+        "evidence.surface": "The fact comes from running a command.",
+        "evidence.basis": "Read from 'confidence: observed'.",
+        "evidence.method": "Read from 'how'.",
+        "evidence.procedure": "Read from 'how'.",
+        "evidence.observed_at": "The date in 'how'.",
+        "evidence.revision": "The file's 'base_commit', which covers all its facts. This fact names no commit of its own."
       },
       "record": {
         "schema_version": "0.8",
@@ -71,23 +271,21 @@
       "preserves": "PHP content package, layer 2: relationships and runnable examples",
       "source_text": "# .ai-spec/features/FEATURE-046.yaml\nid: FEATURE-046\nname: \"PHP content package, layer 2: relationships and runnable examples\"\nstatus: implemented\napproval: approved\ncreated: \"2026-12-22\"\nwork_item: WORK-025\nreview: \"Decided by the developer on 2026-12-22: examples are both plain illustrations and demonstrations of surprising behavior; relationships and examples ship in one pull request (1b); each example is a standalone script whose expected output is written in it and checked in the sandbox (2a). Design approved by the developer on 2026-12-22.\"\napplicable_rules:\n  business: [BUSINESS-005, BUSINESS-008, BUSINESS-013]\n  security: [SECURITY-007, SECURITY-009]\n  architecture: [ARCH-005]\nacceptance_criteria:\n  - id: AC-1\n    given: \"content-packages/php 0.2.0\"\n    when: \"apprentice content validate runs\"\n    then: \"it passes, the model validates against the language-knowledge schema, and CI runs it\"\n  - id: AC-2\n    given: \"each relationship\"\n    when: \"it is read\"\n    then: \"it is a documented technical dependency between two modeled entities, cites a php.net page, has an explanation, and lists only snapshots in which both entities are known\"\n  - id: AC-3\n    given: \"the PHP model\"\n    when: \"its examples are inspected\"\n    then: \"every entity has exactly one example for 8.5, licensed CC-BY-4.0 and owned by OpenApprentice contributors, ending in an // Output: comment, citing php-examples-8514 and an official php.net source, with verification status passed and a test reference to the sandbox test\"\n  - id: AC-4\n    given: \"the examples and the pinned PHP 8.5.14 image\"\n    when: \"the sandbox test runs them\"\n    then: \"every example prints exactly its // Output: comment, including any diagnostic it states and no other\"\n  - id: AC-5\n    given: \"the model's scope\"\n    when: \"completeness is reported\"\n    then: \"examples and behavioral verification are no longer not_started, and the notes state that examples verify what they show, not complete semantics\"\n  - id: AC-6\n    given: \"the review record\"\n    when: \"the developer reviews the layer\"\n    then: \"it lists every relationship with its evidence and every example by entity, in batches, and states what was not reviewed\"\n# .ai-spec/traceability/matrix.yaml\nlinks:\n  - feature: FEATURE-046\n    code:\n      - content-packages/php/content-package.json\n      - content-packages/php/knowledge/php.json\n    tests:\n      - tests/unit/test_php_content_package.py\n      - plugins/php/tests/php_examples.py\n      - plugins/php/tests/test_php_examples.py\n      - plugins/php/tests/test_php_example_runs.py\n    status: implemented\n",
       "unmapped": {},
+      "inferred": {
+        "version": "The source has no version. '1' was assigned, because a check needs a version to name."
+      },
       "record": {
         "schema_version": "0.8",
         "kind": "feature",
         "id": "FEATURE-046",
         "version": "1",
         "status": "implemented",
-        "lifecycle": "approved",
-        "approval": {
-          "approved_by": "the developer",
-          "approved_at": "2026-12-22",
-          "rationale": "Decided by the developer on 2026-12-22: examples are both plain illustrations and demonstrations of surprising behavior; relationships and examples ship in one pull request (1b); each example is a standalone script whose expected output is written in it and checked in the sandbox (2a). Design approved by the developer on 2026-12-22.",
-          "version": "1"
-        },
         "title": "PHP content package, layer 2: relationships and runnable examples",
         "payload": {
           "created": "2026-12-22",
-          "work_item": "WORK-025"
+          "work_item": "WORK-025",
+          "approval": "approved",
+          "review": "Decided by the developer on 2026-12-22: examples are both plain illustrations and demonstrations of surprising behavior; relationships and examples ship in one pull request (1b); each example is a standalone script whose expected output is written in it and checked in the sandbox (2a). Design approved by the developer on 2026-12-22."
         },
         "criteria": [
           {
@@ -184,6 +382,16 @@
       "preserves": "pytest -q: 1087 passed, 19 skipped in 564.03s after the review fixes (1080 before) (the new sandbox test skips locally, no runtime here); tests/unit/test_php_content_package.py 40 passed; all 65 examples passed in the pinned PHP 8.5.14 image through host Docker; apprentice content validate valid (php-content@0.2.0); ruff check and format clean (237 files); mypy clean (98 files); check_ai_spec.py and validate_repository.py pass; markdownlint 0 errors; lychee --offline OK.",
       "source_text": "# .ai-spec/execution/current.yaml\nwork_025_php_content_layer2_session:\n  id: work-025-php-content-layer2-2026-12-22\n  branch: feature/work-025-php-relationships-examples\n  feature: FEATURE-046\n  status: done\n  verification: \"pytest -q: 1087 passed, 19 skipped in 564.03s after the review fixes (1080 before) (the new sandbox test skips locally, no runtime here); tests/unit/test_php_content_package.py 40 passed; all 65 examples passed in the pinned PHP 8.5.14 image through host Docker; apprentice content validate valid (php-content@0.2.0); ruff check and format clean (237 files); mypy clean (98 files); check_ai_spec.py and validate_repository.py pass; markdownlint 0 errors; lychee --offline OK.\"\n",
       "unmapped": {},
+      "inferred": {
+        "status": "The source reports on work and has no implementation status, so 'unknown'.",
+        "title": "Written for this record; the source has no title.",
+        "payload.results.check": "Split by hand from the text in 'verification'.",
+        "payload.results.state": "Split by hand from the text in 'verification'.",
+        "payload.results.count": "Split by hand from the text in 'verification'.",
+        "payload.results.quote": "Split by hand from the text in 'verification'.",
+        "payload.results.reason": "Split by hand from the text in 'verification'.",
+        "payload.results.reason_covers": "Split by hand from the text in 'verification'."
+      },
       "record": {
         "schema_version": "0.8",
         "kind": "openapprentice:verification-report",
@@ -260,6 +468,428 @@
           }
         ]
       }
+    },
+    {
+      "schema": "document-envelope",
+      "preserves": "Student records and learning history remain under student control on the student's system. Sharing must be explicitly opt-in. Students are never required to upload their source code.",
+      "source_text": "- id: SECURITY-001\n  title: Student records stay local and under student control\n  severity: critical\n  statement: >\n    Student records and learning history remain under student control on\n    the student's system. Sharing must be explicitly opt-in. Students are\n    never required to upload their source code.\n  evidence:\n    - docs/PROJECT_CHARTER.md#operating-principles\n    - docs/PROJECT_CHARTER.md#explicit-initial-non-goals\n  confidence: authoritative\n",
+      "unmapped": {},
+      "inferred": {
+        "status": "The source does not say whether it is implemented, so 'unknown'."
+      },
+      "record": {
+        "schema_version": "0.8",
+        "kind": "security-requirement",
+        "id": "SECURITY-001",
+        "status": "unknown",
+        "title": "Student records stay local and under student control",
+        "payload": {
+          "severity": "critical",
+          "statement": "Student records and learning history remain under student control on the student's system. Sharing must be explicitly opt-in. Students are never required to upload their source code.",
+          "confidence": "authoritative"
+        },
+        "relationships": [
+          {
+            "type": "supported_by",
+            "target": "docs/PROJECT_CHARTER.md#operating-principles"
+          },
+          {
+            "type": "supported_by",
+            "target": "docs/PROJECT_CHARTER.md#explicit-initial-non-goals"
+          }
+        ]
+      }
+    },
+    {
+      "schema": "document-envelope",
+      "preserves": "CLI and local environment",
+      "source_text": "# .ai-spec/features/index.yaml\nfeatures:\n  - id: FEATURE-004\n    name: CLI and local environment\n    status: delivered\n    pull_request: 4\n    specification: [docs/CLI_SPECIFICATION.md]\n    decisions: [docs/architecture/decisions/0011-initial-cli-and-environment.md]\n    applicable_rules: [BUSINESS-011, BUSINESS-012, SECURITY-001, SECURITY-002, ARCH-001]\n    rules_confidence: inferred\n# .ai-spec/traceability/matrix.yaml\nlinks:\n  - feature: FEATURE-004\n    code: [src/open_apprentice/cli/app.py, src/open_apprentice/cli/_common.py, src/open_apprentice/cli/environment.py, src/open_apprentice/cli/languages.py, src/open_apprentice/environment.py, src/open_apprentice/local.py, src/open_apprentice/interfaces.py]\n    tests: [tests/unit/test_cli.py, tests/unit/test_environment.py, tests/unit/test_local_services.py, tests/unit/test_schemas.py]\n    status: delivered\n    confidence: observed\n",
+      "unmapped": {},
+      "inferred": {
+        "status": "'delivered' means merged. The closest status is 'implemented'; the original is in payload."
+      },
+      "record": {
+        "schema_version": "0.8",
+        "kind": "feature",
+        "id": "FEATURE-004",
+        "status": "implemented",
+        "title": "CLI and local environment",
+        "payload": {
+          "status": "delivered",
+          "pull_request": 4,
+          "traceability_confidence": "observed"
+        },
+        "relationships": [
+          {
+            "type": "constrained_by",
+            "target": "BUSINESS-011",
+            "confidence": "inferred"
+          },
+          {
+            "type": "constrained_by",
+            "target": "BUSINESS-012",
+            "confidence": "inferred"
+          },
+          {
+            "type": "constrained_by",
+            "target": "SECURITY-001",
+            "confidence": "inferred"
+          },
+          {
+            "type": "constrained_by",
+            "target": "SECURITY-002",
+            "confidence": "inferred"
+          },
+          {
+            "type": "constrained_by",
+            "target": "ARCH-001",
+            "confidence": "inferred"
+          },
+          {
+            "type": "derived_from",
+            "target": "docs/CLI_SPECIFICATION.md"
+          },
+          {
+            "type": "openapprentice:decision",
+            "target": "docs/architecture/decisions/0011-initial-cli-and-environment.md"
+          },
+          {
+            "type": "implemented_by",
+            "target": "src/open_apprentice/cli/app.py"
+          },
+          {
+            "type": "implemented_by",
+            "target": "src/open_apprentice/cli/_common.py"
+          },
+          {
+            "type": "implemented_by",
+            "target": "src/open_apprentice/cli/environment.py"
+          },
+          {
+            "type": "implemented_by",
+            "target": "src/open_apprentice/cli/languages.py"
+          },
+          {
+            "type": "implemented_by",
+            "target": "src/open_apprentice/environment.py"
+          },
+          {
+            "type": "implemented_by",
+            "target": "src/open_apprentice/local.py"
+          },
+          {
+            "type": "implemented_by",
+            "target": "src/open_apprentice/interfaces.py"
+          },
+          {
+            "type": "verified_by",
+            "target": "tests/unit/test_cli.py"
+          },
+          {
+            "type": "verified_by",
+            "target": "tests/unit/test_environment.py"
+          },
+          {
+            "type": "verified_by",
+            "target": "tests/unit/test_local_services.py"
+          },
+          {
+            "type": "verified_by",
+            "target": "tests/unit/test_schemas.py"
+          }
+        ]
+      }
+    },
+    {
+      "schema": "document-envelope",
+      "preserves": "Technical relationships in the Go knowledge model",
+      "source_text": "# .ai-spec/features/FEATURE-033.yaml\nid: FEATURE-033\nname: \"Technical relationships in the Go knowledge model\"\nstatus: implemented\napproval: approved          # blocking questions are 0; decided by Q-060, Q-067, Q-068\ncreated: \"2026-12-16\"\nwork_item: WORK-016\n\npurpose: >\n  Add the technical dependencies between Go entities that the specification\n  states, so the knowledge model links more than 10 of its 56 entities\n  (docs/LANGUAGE_KNOWLEDGE.md: concepts and relationships partially\n  represented).\n\ncharter_success_criteria: [4]\n\nblocking_questions: []\nnon_blocking_defaults: []\ndecided_by_questions: [Q-006, Q-060, Q-067, Q-068]\nreview: \"Approved by the maintainer on 2026-12-16 as drafted (docs/reviews/go-knowledge-relationships-1.3.0.md).\"\n\napplicable_rules:\n  business: [BUSINESS-005]\n  security: []\n  architecture: []\n\ndesign: >\n  22 relationships with basis technical_dependency and status documented.\n  Each is tied to a specification section and a phrase from it; a version is\n  included only when both entities are known there and that version's\n  specification section contains the phrase, and the relationship cites that\n  version's specification (Q-068). requires and depends_on edges are\n  cycle-checked by the model. No learning_sequence relationship is added\n  (Q-067), so generated curricula keep the technical dependencies as\n  unresolved relationships for review and get no new prerequisites.\n  Metadata version 1.3.0.\n\nacceptance_criteria:\n  - id: AC-1\n    given: \"each new relationship\"\n    when: \"it is read\"\n    then: \"it is a documented technical dependency whose versions have both entities known and whose evidence is the specification of each of those versions\"\n  - id: AC-2\n    given: \"a curriculum generated for go1.27\"\n    when: \"it is generated from the new model\"\n    then: \"it has no knowledge-derived prerequisites, and the technical dependencies are listed as unresolved\"\n  - id: AC-3\n    given: \"the bundled curricula\"\n    when: \"they are validated against the new model\"\n    then: \"they have no errors\"\n  - id: AC-4\n    given: \"the model's metadata and scope\"\n    when: \"they are read\"\n    then: \"metadata is 1.3.0, and the relationship notes say technical dependencies are not curriculum prerequisites\"\n\nout_of_scope:\n  - \"Learning-sequence relationships, including copying the 0.2.0 prerequisites (Q-067).\"\n  - \"Standard-library and toolchain dependencies, which need package documentation.\"\n  - \"Rescoping the 10 existing relationships.\"\n  - \"New entities (a later WORK-016 slice).\"\n\ndependencies: [FEATURE-021, FEATURE-032]\ndecisions: [docs/architecture/decisions/0014-language-knowledge-model.md]\n# .ai-spec/traceability/matrix.yaml\nlinks:\n  - feature: FEATURE-033\n    code:\n      - src/open_apprentice/knowledge/go.json\n    tests:\n      - tests/unit/test_knowledge_relationships.py\n    status: implemented\n",
+      "unmapped": {},
+      "inferred": {
+        "version": "The source has no version. '1' was assigned, because a check needs a version to name.",
+        "verified_by CHECK-033": "The link to CHECK-033, which was written here. Each test function's name states its criterion, such as 'test_ac1_…', and the test file names FEATURE-033. Nobody has confirmed that each test covers its criterion."
+      },
+      "record": {
+        "schema_version": "0.8",
+        "kind": "feature",
+        "id": "FEATURE-033",
+        "version": "1",
+        "status": "implemented",
+        "title": "Technical relationships in the Go knowledge model",
+        "summary": "Add the technical dependencies between Go entities that the specification states, so the knowledge model links more than 10 of its 56 entities (docs/LANGUAGE_KNOWLEDGE.md: concepts and relationships partially represented).",
+        "payload": {
+          "approval": "approved",
+          "review": "Approved by the maintainer on 2026-12-16 as drafted (docs/reviews/go-knowledge-relationships-1.3.0.md).",
+          "created": "2026-12-16",
+          "work_item": "WORK-016",
+          "charter_success_criteria": [
+            4
+          ],
+          "design": "22 relationships with basis technical_dependency and status documented. Each is tied to a specification section and a phrase from it; a version is included only when both entities are known there and that version's specification section contains the phrase, and the relationship cites that version's specification (Q-068). requires and depends_on edges are cycle-checked by the model. No learning_sequence relationship is added (Q-067), so generated curricula keep the technical dependencies as unresolved relationships for review and get no new prerequisites. Metadata version 1.3.0.",
+          "out_of_scope": [
+            "Learning-sequence relationships, including copying the 0.2.0 prerequisites (Q-067).",
+            "Standard-library and toolchain dependencies, which need package documentation.",
+            "Rescoping the 10 existing relationships.",
+            "New entities (a later WORK-016 slice)."
+          ]
+        },
+        "criteria": [
+          {
+            "id": "AC-1",
+            "given": "each new relationship",
+            "when": "it is read",
+            "then": "it is a documented technical dependency whose versions have both entities known and whose evidence is the specification of each of those versions"
+          },
+          {
+            "id": "AC-2",
+            "given": "a curriculum generated for go1.27",
+            "when": "it is generated from the new model",
+            "then": "it has no knowledge-derived prerequisites, and the technical dependencies are listed as unresolved"
+          },
+          {
+            "id": "AC-3",
+            "given": "the bundled curricula",
+            "when": "they are validated against the new model",
+            "then": "they have no errors"
+          },
+          {
+            "id": "AC-4",
+            "given": "the model's metadata and scope",
+            "when": "they are read",
+            "then": "metadata is 1.3.0, and the relationship notes say technical dependencies are not curriculum prerequisites"
+          }
+        ],
+        "relationships": [
+          {
+            "type": "constrained_by",
+            "target": "BUSINESS-005"
+          },
+          {
+            "type": "depends_on",
+            "target": "FEATURE-021"
+          },
+          {
+            "type": "depends_on",
+            "target": "FEATURE-032"
+          },
+          {
+            "type": "openapprentice:decided_by",
+            "target": "Q-006"
+          },
+          {
+            "type": "openapprentice:decided_by",
+            "target": "Q-060"
+          },
+          {
+            "type": "openapprentice:decided_by",
+            "target": "Q-067"
+          },
+          {
+            "type": "openapprentice:decided_by",
+            "target": "Q-068"
+          },
+          {
+            "type": "openapprentice:decision",
+            "target": "docs/architecture/decisions/0014-language-knowledge-model.md"
+          },
+          {
+            "type": "implemented_by",
+            "target": "src/open_apprentice/knowledge/go.json"
+          },
+          {
+            "type": "verified_by",
+            "target": "tests/unit/test_knowledge_relationships.py"
+          },
+          {
+            "type": "verified_by",
+            "target": "CHECK-033",
+            "criteria": [
+              "AC-1",
+              "AC-2",
+              "AC-3",
+              "AC-4"
+            ],
+            "confidence": "inferred"
+          }
+        ]
+      }
+    },
+    {
+      "schema": "knowledge-record",
+      "preserves": "Which language versions does each new technical relationship apply to?",
+      "source_text": "- id: Q-068\n  category: content\n  question: \"Which language versions does each new technical relationship apply to?\"\n  answer: >-\n    Every modeled version in which both entities are known and that\n    version's specification states the dependency, citing that version's\n    specification.\n  decided_by: developer\n  date: \"2026-12-16\"\n  follow_up: [WORK-016]\n",
+      "unmapped": {
+        "follow_up": "A knowledge record has no field that links to the work that follows from it."
+      },
+      "inferred": {
+        "classification": "The source gives a decision without evidence, so not 'known'.",
+        "status": "In the file of resolved questions, so 'decided'.",
+        "decision": "The answer is also the decision.",
+        "subject": "The source has no subject. Its 'category' is the closest."
+      },
+      "record": {
+        "schema_version": "0.8",
+        "id": "Q-068",
+        "subject": "content",
+        "classification": "uncertain",
+        "status": "decided",
+        "question": "Which language versions does each new technical relationship apply to?",
+        "answer": "Every modeled version in which both entities are known and that version's specification states the dependency, citing that version's specification.",
+        "decision": "Every modeled version in which both entities are known and that version's specification states the dependency, citing that version's specification.",
+        "decided_by": "developer",
+        "decided_at": "2026-12-16"
+      }
+    },
+    {
+      "schema": "knowledge-record",
+      "preserves": "docs/ARCHITECTURE.md exists, as do ADRs 0001-0020 and ten section specifications under docs/.",
+      "source_text": "- id: C-001\n  topic: Development guide says the charter is the only specification\n  documented: \"docs/DEVELOPMENT.md lines 9-13: the charter is the only project specification present; docs/ARCHITECTURE.md and ADRs are not present in this checkout.\"\n  observed: \"docs/ARCHITECTURE.md exists, as do ADRs 0001-0020 and ten section specifications under docs/.\"\n  evidence: [docs/DEVELOPMENT.md, docs/ARCHITECTURE.md, docs/architecture/decisions/README.md]\n  confidence: confirmed\n  severity: high\n  proposed_outcome: update-spec\n  status: resolved\n  question: Q-012\n  resolution: \"DEVELOPMENT.md authority section now names the architecture document, the ADRs, the section specifications, and the AI specification (Q-012).\"\n  resolved_on: \"2026-12-08\"\n",
+      "unmapped": {
+        "confidence": "The scales differ: 'confirmed' says that the conflict is real, not which side is right.",
+        "status": "'resolved' became an expired conflict.",
+        "question": "A knowledge record has no field that links to the question that settled it.",
+        "resolved_on": "There is no field for the date that a conflict ended."
+      },
+      "inferred": {
+        "classification": "Which position held is not stated as a fact, so not 'known'.",
+        "status": "In the file of conflicts.",
+        "validity": "Read from 'status: resolved'.",
+        "evidence.unversioned": "The file gives one base commit for all its conflicts, not a revision for this evidence.",
+        "conflict.impact": "The source has no impact. Its 'severity' is the closest.",
+        "conflict.resolution_path": "Read from 'proposed_outcome'.",
+        "evidence.summary": "The conflict's topic; the source does not say what each file showed."
+      },
+      "record": {
+        "schema_version": "0.8",
+        "id": "C-001",
+        "subject": "Development guide says the charter is the only specification",
+        "classification": "uncertain",
+        "status": "conflicting",
+        "validity": "expired",
+        "validity_reason": "DEVELOPMENT.md authority section now names the architecture document, the ADRs, the section specifications, and the AI specification (Q-012).",
+        "conflict": {
+          "positions": [
+            "docs/DEVELOPMENT.md lines 9-13: the charter is the only project specification present; docs/ARCHITECTURE.md and ADRs are not present in this checkout.",
+            "docs/ARCHITECTURE.md exists, as do ADRs 0001-0020 and ten section specifications under docs/."
+          ],
+          "impact": "high",
+          "resolution_path": "update-spec"
+        },
+        "evidence": [
+          {
+            "source": "docs/DEVELOPMENT.md",
+            "summary": "Development guide says the charter is the only specification",
+            "unversioned": "The conflict names no revision for its evidence."
+          },
+          {
+            "source": "docs/ARCHITECTURE.md",
+            "summary": "Development guide says the charter is the only specification",
+            "unversioned": "The conflict names no revision for its evidence."
+          },
+          {
+            "source": "docs/architecture/decisions/README.md",
+            "summary": "Development guide says the charter is the only specification",
+            "unversioned": "The conflict names no revision for its evidence."
+          }
+        ]
+      }
+    },
+    {
+      "schema": "document-envelope",
+      "preserves": "No assessment definitions ship, so `assessment import` has nothing to import.",
+      "source_text": "- id: WORK-003\n  title: Starter Go assessment catalog\n  why: \"No assessment definitions ship, so `assessment import` has nothing to import.\"\n  success_criteria: [8, 11]\n  rules: [BUSINESS-002, BUSINESS-004, BUSINESS-013]\n  blocked_by: []\n  order: 2\n  feature: FEATURE-019\n  status: done\n",
+      "unmapped": {},
+      "inferred": {
+        "status": "Read from 'done'. The original is in payload."
+      },
+      "record": {
+        "schema_version": "0.8",
+        "kind": "openapprentice:work-item",
+        "id": "WORK-003",
+        "status": "implemented",
+        "title": "Starter Go assessment catalog",
+        "payload": {
+          "why": "No assessment definitions ship, so `assessment import` has nothing to import.",
+          "success_criteria": [
+            8,
+            11
+          ],
+          "order": 2,
+          "status": "done"
+        },
+        "relationships": [
+          {
+            "type": "constrained_by",
+            "target": "BUSINESS-002"
+          },
+          {
+            "type": "constrained_by",
+            "target": "BUSINESS-004"
+          },
+          {
+            "type": "constrained_by",
+            "target": "BUSINESS-013"
+          },
+          {
+            "type": "openapprentice:delivered_by",
+            "target": "FEATURE-019"
+          }
+        ]
+      }
     }
-  ]
+  ],
+  "written_here": {
+    "note": "These two records are not OpenApprentice records. They were written for this sample, to show a check and a real result for one of its features. The tests are its own; its records say nothing about this run. The link from FEATURE-033 to the check is inferred, so a report does not count its criteria as passing.",
+    "records": [
+      {
+        "schema": "document-envelope",
+        "record": {
+          "schema_version": "0.8",
+          "kind": "check",
+          "id": "CHECK-033",
+          "version": "1",
+          "status": "implemented",
+          "title": "Tests named after the criteria of FEATURE-033",
+          "payload": {
+            "method": "test",
+            "procedure": "pytest tests/unit/test_knowledge_relationships.py",
+            "passes_when": "Every test named after a criterion passes, and none is skipped.",
+            "required_evidence": [
+              "Number of tests in each state"
+            ],
+            "affected_by": [
+              "src",
+              "tests",
+              "pyproject.toml"
+            ]
+          }
+        }
+      },
+      {
+        "schema": "verification-result",
+        "record": {
+          "schema_version": "0.8",
+          "id": "RESULT-033",
+          "check": "CHECK-033@1",
+          "specifications": [
+            "FEATURE-033@1#AC-1",
+            "FEATURE-033@1#AC-2",
+            "FEATURE-033@1#AC-3",
+            "FEATURE-033@1#AC-4"
+          ],
+          "commit": "510b8be13b128a53a9c0e19297caaa7f3f3afa76",
+          "state": "passed",
+          "summary": "One test for each criterion. All four passed.",
+          "counts": {
+            "passed": 4
+          },
+          "ran_at": "2026-12-28T13:06:35Z",
+          "ran_by": "Claude Opus 5.6, in Claude Code",
+          "environment": {
+            "python": "3.12.16"
+          }
+        }
+      }
+    ]
+  }
 }

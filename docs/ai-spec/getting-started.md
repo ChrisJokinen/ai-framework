@@ -106,7 +106,7 @@ payload:
   passes_when: Every supported field has the same value after export and import.
   required_evidence: [Counts of passed, failed, and skipped tests]
   limits: [Does not cover files edited by hand]
-  affected_by: ["<source folder>"]
+  affected_by: ["<source folder>", "<test folder>"]
 ```
 
 Elsewhere, write the criterion as `FEATURE-001#AC-1`. The link does not say that the check ran or
@@ -130,7 +130,8 @@ Do not edit a result later. Running the check again adds another record, so the 
 beside a later pass. [ADR-022](../architecture/adr/ADR-022-verification-results.md) has the details.
 
 A result goes out of date when the check or feature gets a new version, or when a file listed in the
-check's `affected_by` changes. `ai-spec-check` says which checks have no current result.
+check's `affected_by` changes. List whole source and test folders at first: a file that is missing from the list can
+change without anyone noticing. `ai-spec-check` says which checks have no current result.
 [ADR-023](../architecture/adr/ADR-023-out-of-date-results.md) has the details. If a check depends on a fact outside
 the project, such as a supplier's confirmation, [say how long an answer
 lasts](../../packages/ai-spec/README.md#facts-outside-the-project).
@@ -222,6 +223,7 @@ same check locally and in CI. [`ai-spec-check`](../../packages/ai-spec/README.md
 this from a small configuration file that describes your own layout. There is no
 `.ai-spec` bootstrap command.
 
+[How OpenApprentice's records fit this format](openapprentice-compatibility.md) shows what fits and what does not.
 For a real-world example of these patterns, see OpenApprentice's
 [`.ai-spec` overview](https://github.com/ChrisJokinen/OpenApprentice/blob/main/.ai-spec/README.md)
 and [workflow](https://github.com/ChrisJokinen/OpenApprentice/blob/main/.ai-spec/WORKFLOW.md).

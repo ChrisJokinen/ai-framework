@@ -62,7 +62,7 @@ Make the records useful for verification and traceability.
 | AF-B08 | Define migration and compatibility behavior | Not started | AF-B05, AF-B06, AF-B07 |
 | AF-B15 | Define requirement-to-component and requirement-to-test links | Done | AF-B02, AF-B06, AF-B07 |
 | AF-B16 | Define coverage queries and reports | Done | AF-B09, AF-B10, AF-B15 |
-| AF-B21 | Validate additive compatibility mapping | Partly done | AF-B08, AF-B15, AF-B16 |
+| AF-B21 | Validate additive compatibility mapping | Done | AF-B08, AF-B15, AF-B16 |
 | AF-B23 | Define evidence gates | Done | AF-B09, AF-B11 |
 | AF-B25 | Define expiring external facts | Done | AF-B03, AF-B11 |
 
@@ -398,10 +398,10 @@ or specification changes.
 
 ### AF-B21: Validate additive compatibility mapping
 
-**Done so far:** a checker configuration for OpenApprentice and four mapped records, including one
-feature with its traceability row and one verification report.
-
-**Remaining:** mapping the rest of its features, traceability, and verification records.
+**Done:** OpenApprentice's records, except its verification reports, were mapped in a separate copy. The
+[compatibility page](../ai-spec/openapprentice-compatibility.md) says what is stated, inferred, or not mapped, and
+[ten records](../../tests/fixtures/README.md#mapped-records) are kept as samples. The past reports
+cannot become results, because they do not name the commit they tested.
 
 Map OpenApprentice's existing project-owned features, rules, traceability,
 evidence, and verification records to the Framework model without changing

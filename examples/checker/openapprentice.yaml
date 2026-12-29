@@ -1,5 +1,5 @@
 # Example: OpenApprentice keeps its records in YAML files under .ai-spec/.
-# Written for https://github.com/ChrisJokinen/OpenApprentice at 3c957ae.
+# Written for https://github.com/ChrisJokinen/OpenApprentice at 510b8be.
 version: "0.1"
 sets:
   manifest:

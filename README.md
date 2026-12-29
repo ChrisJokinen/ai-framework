@@ -70,6 +70,7 @@ This makes OpenApprentice a useful example of applying the ideas—not a runtime
 
 - [OpenApprentice `.ai-spec` overview](https://github.com/ChrisJokinen/OpenApprentice/blob/main/.ai-spec/README.md)
 - [OpenApprentice workflow](https://github.com/ChrisJokinen/OpenApprentice/blob/main/.ai-spec/WORKFLOW.md)
+- [How OpenApprentice's records fit the framework format](docs/ai-spec/openapprentice-compatibility.md)
 - [AI Framework `.ai-spec` getting-started guide](docs/ai-spec/getting-started.md)
 
 ## How it compares with other approaches

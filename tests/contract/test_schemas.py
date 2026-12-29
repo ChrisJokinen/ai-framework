@@ -69,6 +69,22 @@ def leaves(value, key=None):
         yield key, " ".join(str(value).split())
 
 
+def places(value, path=""):
+    """Yield the field and text of each scalar, such as 'criteria.id'. A link's target is under its type."""
+    if isinstance(value, dict):
+        kind = value.get("type") if path == "relationships" else None
+        for name, child in value.items():
+            if kind and name == "target":
+                yield f"{path}.{kind}", child
+            elif not (kind and name == "type"):
+                yield from places(child, f"{path}.{name}" if path else name)
+    elif isinstance(value, list):
+        for child in value:
+            yield from places(child, path)
+    else:
+        yield path, " ".join(str(value).split())
+
+
 class SchemaTests(unittest.TestCase):
     def test_schemas_are_valid_and_identified_by_their_path(self):
         for path in SCHEMAS.values():
@@ -183,6 +199,64 @@ class MappedRecordTests(unittest.TestCase):
                 source = leaves(yaml.safe_load(item["source_text"]))
                 lost = {key for key, value in source if value not in kept}
                 self.assertEqual(lost, set(item["unmapped"]))
+
+    def test_every_mapped_value_is_stated_or_listed_as_inferred(self):
+        """A value is stated if the source has it in a field that 'fields' maps to its place."""
+        mapping = load(FIXTURES / "mapped/openapprentice.json")
+        used = set()
+        for item in mapping["records"]:
+            with self.subTest(item["record"]["id"]):
+                record, listed = copy.deepcopy(item["record"]), set(item["inferred"])
+                links = {f"{link['type']} {link['target']}": link for link in record.get("relationships", [])}
+                for name in listed & set(links):
+                    self.assertEqual(links[name].get("confidence"), "inferred", "or a report would count the link")
+                    record["relationships"].remove(links[name])
+                for kind in {link["type"] for link in record.get("relationships", [])}:
+                    sure = {link.get("confidence") for link in record["relationships"] if link["type"] == kind}
+                    self.assertEqual(len(sure), 1, f"some '{kind}' links lost the confidence that the source gives them")
+                stated = set()
+                for field, value in places(yaml.safe_load(item["source_text"])):
+                    for place in mapping["fields"].get(field, []):
+                        stated.add((place, value))
+                        used |= {(field, place)} if (place, value) in set(places(record)) else set()
+                added = {place for place, value in places(record) if (place, value) not in stated}
+                added -= set(mapping["framework_words"])
+                self.assertEqual(added, listed - set(links))
+                self.assertTrue(all(reason.strip() for reason in item["inferred"].values()))
+        self.assertEqual(used, {(field, place) for field, to in mapping["fields"].items() for place in to})
+
+    def test_mapped_criteria_keep_their_ids_and_wording_together(self):
+        found = 0
+        for item in load(FIXTURES / "mapped/openapprentice.json")["records"]:
+            source = yaml.safe_load(item["source_text"])
+            if isinstance(source, dict) and "acceptance_criteria" in source:
+                found += 1
+                with self.subTest(item["record"]["id"]):
+                    self.assertEqual(item["record"]["criteria"], source["acceptance_criteria"])
+        self.assertEqual(found, 2)
+
+    def test_no_approval_is_inferred(self):
+        """RULE-004: only a person approves, so a mapping may not work one out from other text."""
+        for item in load(FIXTURES / "mapped/openapprentice.json")["records"]:
+            with self.subTest(item["record"]["id"]):
+                for place in item["inferred"]:
+                    self.assertNotIn(place.split(".")[0], ("lifecycle", "approval", "decision_status"))
+
+    def test_framework_records_for_openapprentice_are_kept_apart(self):
+        """The check and result were written here. OpenApprentice does not have them."""
+        mapping = load(FIXTURES / "mapped/openapprentice.json")
+        feature = next(r["record"] for r in mapping["records"] if r["record"]["id"] == "FEATURE-033")
+        check, result = (item["record"] for item in mapping["written_here"]["records"])
+        self.assertEqual(errors("document-envelope", check), [])
+        self.assertEqual(errors("verification-result", result), [])
+        self.assertFalse({check["id"], result["id"]} & {r["record"]["id"] for r in mapping["records"]})
+        link = next(r for r in feature["relationships"] if r["target"] == check["id"])
+        self.assertEqual(result["check"], f"{check['id']}@{check['version']}")
+        self.assertEqual(result["commit"], mapping["source"]["revision"])
+        self.assertEqual(
+            result["specifications"], [f"FEATURE-033@{feature['version']}#{name}" for name in link["criteria"]]
+        )
+        self.assertEqual(link["criteria"], [c["id"] for c in feature["criteria"]])
 
     def test_verification_report_keeps_skipped_checks_apart_from_passes(self):
         records = [r["record"] for r in load(FIXTURES / "mapped/openapprentice.json")["records"]]
