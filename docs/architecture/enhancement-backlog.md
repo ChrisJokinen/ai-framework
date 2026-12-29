@@ -59,7 +59,7 @@ Make the records useful for verification and traceability.
 | ID | Item | Progress | Depends on |
 | --- | --- | --- | --- |
 | AF-B04 | Establish canonical file persistence and derived indexes | Not started | AF-B01, AF-B02, AF-B03 |
-| AF-B08 | Define migration and compatibility behavior | Not started | AF-B05, AF-B06, AF-B07 |
+| AF-B08 | Define migration and compatibility behavior | Done | AF-B05, AF-B06, AF-B07 |
 | AF-B15 | Define requirement-to-component and requirement-to-test links | Done | AF-B02, AF-B06, AF-B07 |
 | AF-B16 | Define coverage queries and reports | Done | AF-B09, AF-B10, AF-B15 |
 | AF-B21 | Validate additive compatibility mapping | Done | AF-B08, AF-B15, AF-B16 |
@@ -222,6 +222,11 @@ approval events; and supersession chains.
 - Withdrawn and deprecated records include a reason and applicable scope.
 
 ### AF-B08: Define migration and compatibility behavior
+
+**Done:** [ADR-030](adr/ADR-030-upgrades-and-conversions.md). People update records, not a tool, and Git keeps the
+originals. A new format never rejects a recorded result, and tests catch a written fix that loses a value.
+[ADR-018](adr/ADR-018-format-versions-and-compatibility.md) covers version numbers, and the
+[OpenApprentice mapping](../ai-spec/openapprentice-compatibility.md) covers a project's own format.
 
 Define version negotiation, migration reporting, unknown-field handling, and
 compatibility mapping for existing project formats.

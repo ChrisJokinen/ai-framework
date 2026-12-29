@@ -85,6 +85,15 @@ def places(value, path=""):
         yield path, " ".join(str(value).split())
 
 
+def positions(value, path=()):
+    """Yield the exact position and text of each scalar, so that two entries of a list are not mixed up."""
+    if isinstance(value, (dict, list)):
+        for key, child in value.items() if isinstance(value, dict) else enumerate(value):
+            yield from positions(child, (*path, key))
+    else:
+        yield path, " ".join(str(value).split())
+
+
 class SchemaTests(unittest.TestCase):
     def test_schemas_are_valid_and_identified_by_their_path(self):
         for path in SCHEMAS.values():
@@ -175,6 +184,32 @@ class ReleasedFormatTests(unittest.TestCase):
                             self.assertEqual(errors(name, patched(case["record"], fixes[key]["fix"])), [])
                             used.add(key)
         self.assertEqual(used, set(fixes), "every fix is still needed")
+
+
+    def test_no_format_rejects_a_result_that_an_earlier_one_accepted(self):
+        """ADR-030: a recorded result cannot be edited, so nobody could apply a fix."""
+        found = 0
+        for release, content in self.RELEASED.items():
+            for case in content["samples"].get("verification-result", []):
+                found += 1
+                with self.subTest(f"{release}: {case['name']}"):
+                    self.assertEqual(errors("verification-result", case["record"]), [])
+        self.assertTrue(found)
+        self.assertNotIn("verification-result", [fix["schema"] for fix in load(FIXTURES / "released/fixes.json")])
+
+    def test_a_fix_says_which_values_it_loses(self):
+        """ADR-030: 'loses' gives each value of the old sample that the fixed one no longer has, and why."""
+        fixes = {(fix["schema"], fix["sample"]): fix for fix in load(FIXTURES / "released/fixes.json")}
+        for release, content in self.RELEASED.items():
+            for name, cases in content["samples"].items():
+                for case in cases:
+                    fix = fixes.get((name, case["name"]))
+                    if fix and errors(name, case["record"]):
+                        with self.subTest(f"{release} {name}: {case['name']}"):
+                            kept = set(positions(patched(case["record"], fix["fix"])))
+                            lost = {value for place, value in positions(case["record"]) if (place, value) not in kept}
+                            self.assertEqual(lost, set(fix.get("loses", {})))
+                            self.assertTrue(all(reason.strip() for reason in fix.get("loses", {}).values()))
 
 
 class MappedRecordTests(unittest.TestCase):

@@ -75,4 +75,5 @@ guide.
 ## Open questions
 
 - From 1.0, how many earlier versions should the checker support?
-- Should there be a tool that updates records? See AF-B08.
+
+Whether a tool should update records is settled by [ADR-030](ADR-030-upgrades-and-conversions.md): it should not.

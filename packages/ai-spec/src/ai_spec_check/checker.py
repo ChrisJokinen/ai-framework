@@ -621,15 +621,26 @@ class Checker:
         codes = {"schema", "unknown-id", "missing-file", "bad-target", "duplicate-link", "self-link", "link-loop",
                  "duplicate-criterion", "unknown-criterion"}
         problems = {finding.where for finding in self.report.errors if finding.code in codes}
+        unfit = {finding.where for finding in self.report.errors if finding.code == "schema"}
+        unstated = 0
         for name, spec in self.sets.items():
             for record in self.records[name] if spec.get("schema") in SCHEMAS else []:
                 version = record.data.get("schema_version")
+                # ADR-030: no new format rejects an old result, so the format cannot be the reason there.
+                if "schema_version" not in record.data and spec["schema"] != "verification-result":
+                    unstated += record.where in unfit
                 if version in OLDER_FORMATS and record.where in problems:
                     self.error(
                         record.where, "older-format",
                         f"is written for format {version}, and the format is now {FORMAT_VERSION}, "
                         f"which may explain its other problems; see what changed at {CHANGES}",
                     )
+        if unstated:
+            text = ("1 record that does not fit its schema states" if unstated == 1 else
+                    f"{unstated} records that do not fit their schema state")
+            self.report.summary.append(
+                f"format: {text} no format version; if written for an older one, see what changed at {CHANGES}"
+            )
 
     # --- relationships -----------------------------------------------------
 

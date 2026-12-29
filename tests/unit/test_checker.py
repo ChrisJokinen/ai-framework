@@ -82,6 +82,45 @@ class CaseTests(ProjectTestCase):
                     self.assertEqual(found, sorted(case.get(kind, [])), kind)
 
 
+class FormatTests(ProjectTestCase):
+    """ADR-030: a record that states no version may be an old one."""
+
+    RULE = {"id": "R-1", "kind": "rule", "status": "proposed", "title": "t", "payload": {}}
+    UNFIT = RULE | {"lifecycle": "approved"}  # without an approval
+
+    def hints(self, records, schema="document-envelope"):
+        self.write({"r.json": json.dumps(records)})
+        spec = {"files": ["r.json"], "id": {"field": "id", "pattern": r"\w-\d+"}, "schema": schema}
+        report = check(self.root, {"version": "0.1", "sets": {"r": spec}})
+        return [line for line in report.summary if "states no format version" in line or "state no format version" in line], report
+
+    def test_records_that_do_not_fit_and_state_no_version_get_one_hint(self):
+        found, report = self.hints([self.UNFIT, self.UNFIT | {"id": "R-2"}, self.RULE | {"id": "R-3"}])
+        self.assertEqual(len(found), 1)
+        self.assertIn("2 records that do not fit their schema state no format version", found[0])
+        self.assertIn("/schemas/README.md", found[0])
+        problems = {(finding.code, finding.where) for finding in [*report.errors, *report.warnings]}
+        self.assertEqual(problems, {("schema", "r.json R-1"), ("schema", "r.json R-2")}, "the hint is not a problem itself")
+        self.assertIn("1 record that does not fit its schema states no format version", self.hints([self.UNFIT])[0][0])
+
+    def test_no_hint_where_the_format_cannot_be_the_reason(self):
+        result = {"id": "V-1", "check": "C-1@1"}
+        for name, record, schema in (
+            ("a record that fits", self.RULE, "document-envelope"),
+            ("the current version", self.UNFIT | {"schema_version": "0.8"}, "document-envelope"),
+            ("an older version, which gets its own message", self.UNFIT | {"schema_version": "0.3"}, "document-envelope"),
+            ("a result, which no new format rejects", result, "verification-result"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.hints([record], schema)[0], [])
+
+    def test_no_hint_for_a_schema_of_the_project(self):
+        self.write({"own.json": json.dumps({"required": ["owner"]})})
+        found, report = self.hints([self.RULE], "own.json")
+        self.assertEqual(found, [])
+        self.assertEqual([finding.code for finding in report.errors], ["schema"])
+
+
 class LinkTests(ProjectTestCase):
     def check_dependencies(self, links):
         records = [

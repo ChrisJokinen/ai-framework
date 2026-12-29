@@ -27,6 +27,20 @@ The checker configuration has its own version. `ai-spec-check` accepts records w
 version if they still fit, and otherwise points here. See
 [ADR-018](../docs/architecture/adr/ADR-018-format-versions-and-compatibility.md).
 
+To update old records without losing data, follow [the
+guide](../packages/ai-spec/README.md#upgrade-or-convert-records).
+
+### When a rule for results must change
+
+A recorded result is never edited, so a new format never rejects one that an earlier format accepted
+([ADR-030](../docs/architecture/adr/ADR-030-upgrades-and-conversions.md)). If results must meet a stricter rule:
+
+1. **Add what is needed as an optional field.** Do not make it required, and do not remove or narrow a field.
+2. **Decide what a result without it counts for.** For example, a review that does not state `independence` still
+   fits, but is reported as `not independent`.
+3. **Say so in the ADR, the changes below, and the release notes,** including what projects will see change.
+4. **Projects run the check again** and record a new result with the new field. The old one stays as it was.
+
 ## Changes in 0.8
 
 Released in `v0.7.0`.
