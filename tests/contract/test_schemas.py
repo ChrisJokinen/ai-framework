@@ -85,6 +85,15 @@ def places(value, path=""):
         yield path, " ".join(str(value).split())
 
 
+def positions(value, path=()):
+    """Yield the exact position and text of each scalar, so that two entries of a list are not mixed up."""
+    if isinstance(value, (dict, list)):
+        for key, child in value.items() if isinstance(value, dict) else enumerate(value):
+            yield from positions(child, (*path, key))
+    else:
+        yield path, " ".join(str(value).split())
+
+
 class SchemaTests(unittest.TestCase):
     def test_schemas_are_valid_and_identified_by_their_path(self):
         for path in SCHEMAS.values():
@@ -197,8 +206,8 @@ class ReleasedFormatTests(unittest.TestCase):
                     fix = fixes.get((name, case["name"]))
                     if fix and errors(name, case["record"]):
                         with self.subTest(f"{release} {name}: {case['name']}"):
-                            kept = set(places(patched(case["record"], fix["fix"])))
-                            lost = {value for place, value in places(case["record"]) if (place, value) not in kept}
+                            kept = set(positions(patched(case["record"], fix["fix"])))
+                            lost = {value for place, value in positions(case["record"]) if (place, value) not in kept}
                             self.assertEqual(lost, set(fix.get("loses", {})))
                             self.assertTrue(all(reason.strip() for reason in fix.get("loses", {}).values()))
 

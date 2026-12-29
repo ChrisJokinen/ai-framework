@@ -102,8 +102,8 @@ Nothing rewrites your records: you change them, and Git keeps the old text. Foll
    a spreadsheet, add a copy.
 2. **Change the records in a commit of their own.** The [schema notes](../../schemas/README.md) say what changed in
    each format. Leave recorded results alone: they always still fit.
-3. **Compare before you commit.** `git diff` shows every value that is gone. `ai-spec-check --since HEAD` reports
-   edits to approved records and results, but not other lost values.
+3. **Compare before you commit.** `git diff HEAD` shows every value that is gone, staged or not.
+   `ai-spec-check --since HEAD` reports edits to approved records and results, but not other lost values.
 4. **Write down what is lost.** If you convert from another format, keep the IDs and the original status. List what
    you left out, what you inferred, and the commit that has the originals. Never infer an approval.
 
