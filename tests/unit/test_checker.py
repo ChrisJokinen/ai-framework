@@ -2459,11 +2459,11 @@ class TableTests(unittest.TestCase):
         self.assertEqual(self.ids(TABLE + "\nID | T\n:-- | --:\nR-2 | b\n"), ["R-1", "R-2"])
 
     def test_text_that_is_not_a_table_header_is_not_one(self):
-        for text in ("ID\n---\nR-2\n", "- ID | T\n--- | ---\nR-2 | b\n", "> ID | T\n--- | ---\nR-2 | b\n",
+        for text in ("ID\n---\nR-2\n", "- ID | T\n--- | ---\nR-2 | b\n", "> ID | T\n--- | ---\nR-2 | b\n", "ID | T\n- | -\nR-2 | b\n",
                      "ID | T\n: | :\nR-2 | b\n", "ID | T\n```\n```\n--- | ---\nR-2 | b\n"):
             with self.subTest(text):
                 self.assertEqual(self.ids(TABLE + "\n" + text), ["R-1"])
-        for text in ("ID\n---\nR-2\n", "- X | ID\n--- | ---\nR-2 | b\n", "ID | T\n```\n```\n--- | ---\nR-2 | b\n"):
+        for text in ("ID\n---\nR-2\n", "ID | T\n- | -\nR-2 | b\n", "- X | ID\n--- | ---\nR-2 | b\n", "ID | T\n```\n```\n--- | ---\nR-2 | b\n"):
             with self.subTest(text), self.assertRaisesRegex(ValueError, "no table has"):
                 parse_tables(text, ["ID"])
 
@@ -2487,7 +2487,7 @@ class TableTests(unittest.TestCase):
 
     def test_a_row_that_fell_out_of_its_table_is_an_error(self):
         for between in ("\n", "\n--- |\n", "\n    # code\n\n", "\n\t# code\n\n", "\n    | X |\n    | --- |\n    | 1 |\n\n",
-                        "\nwords\n\n---\n\n", "\n> quote\n---\n\n", "\nwords\n```\nx\n```\n---\n\n",
+                        "\nwords\n\n---\n\n", "\n> quote\n---\n\n", "\nwords\n    ---\n\n", "\n- item\n\n  words\n---\n\n", "\nwords\n```\nx\n```\n---\n\n",
                         "\n-      x\n\n       # code\n\n", "\n- a\n  - b\n\nwords\n\n    # code\n\n", "\n- item\n\n      # code\n\n", "\n- item\n\nwords\n\n    # code\n\n", "\n<!--\n# note\n-->\n",
                         "\n<!--\n| X |\n| --- |\n-->\n", "\n\nSome words.\n\n", "<!-- note -->\n", "***\n", "```\nx\n```\n", "- item\n"):
             with self.subTest(between), self.assertRaisesRegex(ValueError, r"line \d+: .*not part of a table"):
@@ -2526,14 +2526,39 @@ class TableTests(unittest.TestCase):
         self.assertEqual(self.ids("<!-- a -->\n```\n" + TABLE.replace("1", "2") + "```\n\n" + TABLE), ["R-1"])
         self.assertEqual(self.ids("```\n<!--\n```\n\n" + TABLE), ["R-1"])
 
+        self.assertEqual(self.ids("- item\n\n  <!--\n  x\n\nwords\n\n" + TABLE), ["R-1"])  # the end of the item ends it
+
     def test_a_table_in_indented_code_is_not_read(self):
         code = "".join(f"    {line}\n" for line in TABLE.replace("R-1", "R-2").splitlines())
         self.assertEqual(self.ids(TABLE + "\n" + code), ["R-1"])
         self.assertEqual(self.ids(TABLE + "\n- item\n\n" + code), ["R-1", "R-2"])
         self.assertEqual(self.ids(TABLE + "\n- item\n  - nested\n\n" + code), ["R-1", "R-2"])
         self.assertEqual(self.ids(TABLE + "\n- item\n\nwords\n\n" + code), ["R-1"])
+        self.assertEqual(self.ids(TABLE + "\n- - -\n" + code), ["R-1"])
+        self.assertEqual(self.ids(TABLE + "\n* * *\n" + code), ["R-1"])
+        self.assertEqual(self.ids(TABLE + "\n-\titem\n\n" + code), ["R-1", "R-2"])
+        self.assertEqual(self.ids(TABLE + "\n- - item\n\n" + code), ["R-1", "R-2"])
+        for item, indent, ids in (("-\titem\n", 6, ["R-1", "R-2"]), ("- a\n\t- b\n", 8, ["R-1", "R-2"]), ("- a\n\t-  b\n", 9, ["R-1", "R-2"]), ("    - x\n", 6, ["R-1"]),
+                                  ("-   ", 6, ["R-1"])):
+            with self.subTest(item):
+                self.assertEqual(self.ids(TABLE + "\n" + item + "\n" + code.replace("    ", " " * indent)), ids)
+        self.assertEqual(self.ids(TABLE + "\n- - item\n\n" + code.replace("    ", " " * 7)), ["R-1", "R-2"])
         with self.assertRaisesRegex(ValueError, "line 5: comment"):
             self.ids(TABLE + "\n<!-- note\n\n| R-2 | b |\n")
+
+    def test_a_table_in_a_code_block_is_not_read(self):
+        example = TABLE.replace("R-1", "R-2")
+        for before, indent in (("- item\n\n", 4), ("1. item\n   - nested\n\n", 5), ("-\titem\n\n", 4), ("- ", 2), ("", 0)):
+            lines = f"```\n{example}```\n".splitlines()
+            block = before + "".join(" " * indent * (number > 0 or before[-1:] != " ") + f"{line}\n" for number, line in enumerate(lines))
+            with self.subTest(block):
+                self.assertEqual(self.ids(TABLE + "\n" + block + "\n" + TABLE), ["R-1", "R-1"])
+        self.assertEqual(self.ids("- item\n\n  ```\n  x\n\nwords\n\n" + TABLE), ["R-1"])  # the end of the item ends it
+        self.assertEqual(self.ids("    ```\n\n" + TABLE), ["R-1"])
+        self.assertEqual(self.ids("```\n``` x\n" + example + "```\n" + TABLE), ["R-1"])
+        self.assertEqual(self.ids("```x``` is code\n\n" + TABLE), ["R-1"])
+        self.assertEqual(self.ids("~~~ `x`\n" + example + "~~~\n" + TABLE), ["R-1"])
+        self.assertEqual(self.ids("````\n```\n" + example + "    ````\n" + example + "````\n" + TABLE), ["R-1"])
 
     def test_long_lines_are_read_quickly(self):
         start = time.monotonic()
@@ -2548,6 +2573,7 @@ class TableTests(unittest.TestCase):
         self.assertEqual(self.ids(nested + "\nafter\n"), ["R-1", "R-2"])
         self.assertEqual(self.ids(nested + "- next | item\n"), ["R-1", "R-2"])
         self.assertEqual(self.ids(nested + "after \\| this\n"), ["R-1", "R-2"])
+        self.assertEqual(self.ids(nested + "R-3 | c\n"), ["R-1", "R-2", "R-3"])  # not indented by mistake, so not ignored
         with self.assertRaisesRegex(ValueError, "not part of a table"):
             self.ids(nested + "\n    | R-3 | c |\n")
 

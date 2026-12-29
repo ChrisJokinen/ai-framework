@@ -60,24 +60,64 @@ def parse_json(text: str) -> Any:
     return json.loads(text, object_pairs_hook=_unique)
 
 
-_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_FENCE = re.compile(r"(`{3,}|~{3,})(.*)$")
+_BREAK = re.compile(r"[ \t]*([-*_])[ \t]*(\1[ \t]*){2,}$")
+_LIST_ITEM = re.compile(r"[ \t]*([-+*]|[0-9]{1,9}[.)])([ \t]+|$)")
+
+
+def _indent(line: str) -> int:
+    line = line.expandtabs(4)
+    return len(line) - len(line.lstrip(" "))
+
+
+def _opens_fence(text: str) -> str | None:
+    match = _FENCE.match(text)
+    return match[1] if match and not (match[1][0] == "`" and "`" in match[2]) else None
+
+
+def _lines(text: str) -> Iterator[tuple[int, str, int, int]]:
+    """Yield (line number, line, base, comment) for lines outside fenced code blocks.
+
+    'base' is the indent of what the open list item contains, or 0. Four more columns than that is code. 'comment' is
+    the line where the HTML comment that the line is in starts, or 0.
+    """
+    items: list[int] = []  # the base of each open list item
+    fence, comment = None, 0
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.strip():
+            while items and _indent(line) < items[-1]:
+                items.pop()
+                fence, comment = None, 0  # both end with the list item that they are in
+        base = items[-1] if items else 0
+        code, body = _indent(line) >= base + 4, line.lstrip(" \t")
+        if fence:
+            if not code and body.startswith(fence) and not body.strip(fence[0]).strip():
+                fence = None
+            continue
+        if comment or body.startswith("<!--") and not code:
+            comment = comment or number
+            yield number, line, base, comment
+            comment = 0 if "-->" in line else comment
+            continue
+        if not code and (fence := _opens_fence(body)):
+            continue
+        yield number, line, base, 0
+        start = 0
+        for _ in range(9):  # items can start on one line, as in '- - text', but a long line must not take long
+            item = None if code or _BREAK.match(line, start) else _LIST_ITEM.match(line, start)
+            if not item:
+                break
+            marker, start = len(line[:item.end(1)].expandtabs(4)), item.end()
+            space = len(line[:start].expandtabs(4)) - marker
+            code = space > 4
+            items.append(marker + (space if line[start:] and not code else 1))
+            fence = None if code else _opens_fence(line[start:])
 
 
 def prose_lines(text: str) -> Iterator[tuple[int, str]]:
     """Yield (line number, line) for lines outside fenced code blocks."""
-    fence, comment = None, False
-    for number, line in enumerate(text.splitlines(), 1):
-        if fence is None and (comment or re.match(" {0,3}<!--", line)):  # a fence in a comment is not one
-            comment = "-->" not in line
-            yield number, line
-            continue
-        match = _FENCE.match(line)
-        if fence is None and match:
-            fence = match.group(1)
-        elif fence is None:
-            yield number, line
-        elif match and match.group(1).startswith(fence) and not match.group(2).strip():
-            fence = None
+    for number, line, _, _ in _lines(text):
+        yield number, line
 
 
 def leftover_conflict(text: str, markdown: bool) -> int | None:
@@ -129,17 +169,11 @@ _BLOCK_TAGS = (  # from the GitHub Flavored Markdown specification, section 4.6
     "tbody td textarea tfoot th thead title tr track ul"
 )
 _ATTRIBUTE = r"""[ \t]+[a-z_:][\w.:-]*([ \t]*=[ \t]*([^ \t"'=<>`]+|'[^']*'|"[^"]*"))?"""
-_LIST_ITEM = re.compile(r"[ \t]*([-+*]|[0-9]{1,9}[.)])([ \t]+|$)")
 _OTHER_BLOCK = re.compile(  # heading, quote, list item, thematic break, comment, block tag, any tag on its own
     r"[ \t]*(#{1,6}([ \t]|$)|>|([-+*]|[0-9]{1,9}[.)])([ \t]|$)|([-*_])[ \t]*(\5[ \t]*){2,}$|<[!?]|"
     rf"</?({_BLOCK_TAGS.replace(' ', '|')})([ \t]|/?>|$)|"
     rf"(<[a-z][a-z0-9-]*({_ATTRIBUTE})*[ \t]*/?>|</[a-z][a-z0-9-]*[ \t]*>)[ \t]*$)", re.IGNORECASE | re.ASCII
 )
-
-
-def _indent(line: str) -> int:
-    line = line.expandtabs(4)
-    return len(line) - len(line.lstrip(" "))
 
 
 def _ends_table(line: str, inside: int) -> bool:
@@ -149,17 +183,19 @@ def _ends_table(line: str, inside: int) -> bool:
     """
     if line.lstrip().startswith("|"):
         return False
-    return not line.strip() or bool(_OTHER_BLOCK.match(line)) or not inside <= _indent(line) < inside + 4
+    if not line.strip() or _OTHER_BLOCK.match(line) or _indent(line) >= inside + 4:
+        return True
+    return _indent(line) < inside and not _PIPE.search(line)  # a row there is likely meant for the table
 
 
 def _is_header(line: str, below: str) -> bool:
-    separator = "|" in below and "-" in below and not below.strip(" \t:|-")
+    separator = "|" in below and "-" in below and not below.strip(" \t:|-") and not _LIST_ITEM.match(below)
     return separator and bool(line.strip()) and not _OTHER_BLOCK.match(line)
 
 
-def _is_underlined(line: str, below: str) -> bool:
+def _is_underlined(line: str, below: str, base: int) -> bool:
     text = line.strip() and not line.lstrip().startswith("|") and not _OTHER_BLOCK.match(line)
-    return bool(text and re.fullmatch(r"[ \t]*(=+|-+)[ \t]*", below))
+    return bool(text and base <= _indent(below) < base + 4 and re.fullmatch(r"[ \t]*(=+|-+)[ \t]*", below))
 
 
 def parse_tables(text: str, columns: list[str]) -> list[tuple[int, dict[str, str]]]:
@@ -168,26 +204,20 @@ def parse_tables(text: str, columns: list[str]) -> list[tuple[int, dict[str, str
     A line that looks like a row of such a table but is not in it raises ValueError, because a record may be missing.
     """
     rows: list[tuple[int, dict[str, str]]] = []
-    lines = list(prose_lines(text))
+    lines = list(_lines(text))
     header: list[str] | None = None
     last = 0  # the previous line
-    items: list[int] = []  # the indent of what each open list item contains
-    inside = 0  # the same for the list item with the latest table, or 0
+    inside = 0  # the indent of what the list item with the latest table contains, or 0
     found = in_table = False
-    comment = 0  # the line where an open comment starts
     ended = False  # a table that is read has ended, and no heading or other table came since
     rule = 0  # the line below a header
-    for (number, line), (after, below) in zip(lines, [*lines[1:], (0, "")]):
+    for (number, line, base, comment), (after, below, *_) in zip(lines, [*lines[1:], (0, "")]):
         if in_table and (number != last + 1 or _ends_table(line, inside)):  # a code block leaves a gap
             in_table, ended = False, header is not None
         last = number
-        if not comment and line.strip():
-            while items and _indent(line) < items[-1]:
-                items.pop()
-        code = _indent(line) >= (items[-1] if items else 0) + 4
-        if comment or line.lstrip().startswith("<!--") and not code:
-            comment = 0 if "-->" in line else comment or number
+        if comment:
             continue
+        code = _indent(line) >= base + 4
         names = _cells(line) if after == number + 1 and not code and _is_header(line, below) else []
         wanted = bool(names) and set(columns) <= set(names)
         if in_table and wanted:
@@ -195,7 +225,7 @@ def parse_tables(text: str, columns: list[str]) -> list[tuple[int, dict[str, str
         if wanted and [bool(re.fullmatch(":?-+:?", cell)) for cell in _cells(below)] != [True] * len(names):
             raise ValueError(f"line {after}: separator must have {len(names)} cells of dashes, like the header")
         if names and not in_table:
-            in_table, inside, rule = True, items[-1] if items else 0, after
+            in_table, inside, rule = True, base, after
             header = names if wanted else None
             found = found or wanted
             if header and len(set(header)) != len(header):
@@ -211,15 +241,12 @@ def parse_tables(text: str, columns: list[str]) -> list[tuple[int, dict[str, str
             rows.append((number, dict(zip(header, cells))))
         elif code:
             continue
-        elif item := _LIST_ITEM.match(line):
-            space = len(item[2].expandtabs(4))
-            items.append(_indent(line) + len(item[1]) + (space if 1 <= space <= 4 else 1))
-        elif _HEADING.match(line) or after == number + 1 and _is_underlined(line, below):
+        elif _HEADING.match(line) or after == number + 1 and _is_underlined(line, below, base):
             ended = False
         elif ended and line.lstrip().startswith("|"):
             raise ValueError(f"line {number}: row is not part of a table, because something ended the table above it")
-    if comment:
-        raise ValueError(f"line {comment}: comment never ends, so what follows cannot be read")
+    if lines and lines[-1][3] and "-->" not in lines[-1][1]:
+        raise ValueError(f"line {lines[-1][3]}: comment never ends, so what follows cannot be read")
     if not found:
         raise ValueError(f"no table has the columns {', '.join(columns)}")
     return rows
