@@ -23,7 +23,8 @@ never change. The contract tests require each sample to fit the current schemas,
   [`schemas/README.md`](../../schemas/README.md). A sample result may not need a fix: see [when a rule for results
   must change](../../schemas/README.md#when-a-rule-for-results-must-change).
 - **If you are preparing a release**, set the new version first, then run
-  `python3 tests/store_release.py`. The tests fail until the release is stored.
+  `python3 tests/store_release.py`. The tests fail until the release is stored, and until the install commands in the
+  [guide](../../packages/ai-spec/README.md) name the new version.
 
 ## Mapped records
 
