@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -23,7 +24,7 @@ if not os.environ.get("AI_SPEC_CHECK_INSTALLED"):  # CI sets this to test the in
 from ai_spec_check.__main__ import main  # noqa: E402
 from ai_spec_check.checker import CRITERION_STATUSES, ConfigError, bundled_schema, check, load_config  # noqa: E402
 from ai_spec_check.history import HistoryError  # noqa: E402
-from ai_spec_check.readers import heading_anchors, parse_tables, parse_yaml  # noqa: E402
+from ai_spec_check.readers import heading_anchors, leftover_conflict, parse_tables, parse_yaml  # noqa: E402
 
 CASES = json.loads((ROOT / "tests/fixtures/checker.cases.json").read_text(encoding="utf-8"))
 
@@ -172,6 +173,7 @@ class FileTests(ProjectTestCase):
             ("in a line", "\nGit writes <<<<<<< HEAD\n"),
             ("a row of empty cells", "\n| A | B | C | D | E | F |\n|---|---|---|---|---|---|\n|||||||\n||||||| \n"),
             ("a row with one full cell", "\n| A | B | C | D | E | F | G |\n|---|---|---|---|---|---|---|\n||||||| x |\n"),
+            ("the same row without its last pipe", "\n| A | B | C | D | E | F | G |\n|---|---|---|---|---|---|---|\n| short |\n||||||| x\n"),
             ("other markers in a code block", "\n```\n| a |\n=======\n||||||| base\n```\n"),
             ("eight signs", "\n<<<<<<<< HEAD\n"),
         ):
@@ -2420,6 +2422,11 @@ class ReaderTests(unittest.TestCase):
         """ADR-031: the faster C reader accepts this, and ends the whole program if there are many more."""
         with self.assertRaises((ValueError, RecursionError)):
             parse_yaml("[" * 2_000 + "]" * 2_000)
+
+    def test_a_long_table_cell_is_scanned_quickly(self):
+        start = time.monotonic()
+        self.assertIsNone(leftover_conflict("||||||| " + "x" * 200_000 + " |\n", markdown=True))
+        self.assertLess(time.monotonic() - start, 2)
 
     def test_heading_anchors(self):
         text = "# A `b` & C\n## Same\n## Same\n```\n# code\n```\n## [Link](x.md)\n<a id=\"own\"></a>\n"

@@ -33,7 +33,7 @@ what goes wrong with files:
    guide stays an example.
 3. **A leftover conflict marker is an error** in any record file or document that the checker reads, except inside a
    code block. A `=======` line counts only directly after a table row, because elsewhere it can underline
-   a heading. The file is then not read, as with any unreadable file, so `--since` does not call its records deleted.
+   a heading. In a table of seven columns, a `||||||| base` line is a valid row and is accepted. The file is then not read, as with any unreadable file, so `--since` does not call its records deleted.
 4. **Files that nothing reads are listed.** If a folder has YAML or JSON records and also other such files that no
    setting matches, the summary names those files. It is not a problem, because a template can belong there. A file
    listed under `exclude` is not named. The project's top folder is left out, because other tools keep settings there.
