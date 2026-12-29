@@ -1,4 +1,4 @@
-# Run again for v0.8.0. Do not edit these; add a new result instead (ADR-022).
+# Run again for ADR-030. Do not edit these; add a new result instead (ADR-022).
 - id: RESULT-048
   check: CHECK-001@2
   specifications: ["FEATURE-001@2#AC-1"]
