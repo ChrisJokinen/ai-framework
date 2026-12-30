@@ -5,6 +5,7 @@ import json
 import os.path
 import re
 import tempfile
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -121,15 +122,31 @@ def day_of(value: object) -> date | None:
     return date.fromisoformat(moment[:10]) if moment else None
 
 
-def in_text(patterns: list[str]) -> re.Pattern:
-    """An expression that finds these IDs in text, where '^' and '$' mean the start and end of an ID, not of the text."""
-    start, end = r"(?<![\w-])", r"(?!\w)"
-    meaning = {"^": start, r"\A": start, "$": end, r"\Z": end}
-    parts = []
-    for pattern in patterns:
-        tokens = re.findall(r"\\.|\[\^?\]?(?:\\.|[^\]\\])*\]|.", pattern, re.DOTALL)
-        parts.append("(?:" + "".join(meaning.get(token, token) for token in tokens) + ")")
-    return re.compile(rf"{start}(?:{PROJECT})?(?:{'|'.join(parts)})(?:{VERSION})?{end}")
+ID_START = re.compile(rf"(?<![\w-])(?P<project>{PROJECT})?(?=[^\s/#@:])")
+ID_END = re.compile(r"[^\s/#@:](?!\w)")
+VERSION_AFTER = re.compile(rf"{VERSION}(?!\w)")
+MOST_ENDS = 40  # places where one ID could end, so that a very long line does not take very long
+
+
+def ids_in(line: str, pattern: re.Pattern) -> Iterator[tuple[int, int, str, str | None]]:
+    """Yield where each ID in a line of text starts and ends, the ID with its project if it names one, and its version.
+
+    The pattern judges each possible ID on its own, the longest first, as it does for the ID of a record. So '^', '$',
+    and conditions such as '(?!...)' cannot see the text around it. What starts inside an ID can follow it as another one.
+    """
+    ends = [match.end() for match in ID_END.finditer(line)]
+    breaks = [match.start() for match in RESERVED.finditer(line)] + [len(line)]
+    for match in ID_START.finditer(line):
+        for start, project in ((match.end(), match["project"] or ""), (match.start(), "")):
+            first = bisect_right(ends, start)
+            last = bisect_right(ends, breaks[bisect_left(breaks, start)])
+            fits = (end for end in reversed(ends[first:min(last, first + MOST_ENDS)]) if pattern.fullmatch(line[start:end]))
+            end = next(fits, None)
+            if end:
+                version = VERSION_AFTER.match(line, end)
+                after = version.end() if version else end
+                yield match.start(), after, project + line[start:end], version[0] if version else None
+                break
 
 
 class ConfigError(Exception):
@@ -1613,27 +1630,23 @@ class Checker:
     def check_mentions(self) -> None:
         for item in self.config.get("mentions", []):
             defined = set().union(*(self.ids[name] for name in item["sets"]))
-            pattern = in_text([self.sets[name]["id"]["pattern"] for name in item["sets"]])
-            for name in item["sets"]:
-                alone = in_text([self.sets[name]["id"]["pattern"]])
-                if self.ids[name] and not any(alone.search(f" {identifier} ") for identifier in self.ids[name]):
-                    raise ConfigError(f"mentions: the id pattern of set '{name}' cannot find its IDs in text")
+            pattern = re.compile("|".join(f"(?:{self.sets[name]['id']['pattern']})" for name in item["sets"]))
             total = 0
             for path in self.files(item, "mentions"):
                 for number, line in enumerate((self.text(path) or "").splitlines(), 1):
-                    end = 0
-                    for match in pattern.finditer(line):
-                        if match.start() < end:
-                            continue  # the criterion of the ID before it
+                    after = 0
+                    for start, end, identifier, version in ids_in(line, pattern):
+                        if start < after:
+                            continue  # part of the ID before it, or its criterion
                         total += 1
-                        where, (identifier, at, version) = f"{self.name(path)}:{number}", match.group().partition("@")
-                        criterion = self.mentioned_criterion(identifier, line[match.end():])
-                        end = match.end() + len(criterion)
+                        where = f"{self.name(path)}:{number}"
+                        criterion = self.mentioned_criterion(identifier, line[end:])
+                        after = end + len(criterion)
                         if ":" in identifier:
-                            self.warn(where, "unchecked", f"{match.group()} is in another project and was not checked")
+                            self.warn(where, "unchecked", f"{identifier}{version or ''} is in another project and was not checked")
                         elif identifier not in defined:
                             self.error(where, "unknown-id", f"{identifier} is not defined")
-                        elif self.check_version(where, identifier, at + version or None):
+                        elif self.check_version(where, identifier, version):
                             if criterion:
                                 self.check_criterion(where, identifier, criterion[1:])
             self.report.summary.append(f"mentions: {total} IDs in text")

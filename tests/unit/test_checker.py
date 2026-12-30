@@ -2035,13 +2035,11 @@ class ReadingTests(ProjectTestCase):
         other = {**self.SET, "files": ["q.md"], "id": {"field": "ID", "pattern": r"Q-\d"}}
         files = {"c.md": "See R-1, R-9 and Q-9.\n", "q.md": self.TABLE.format("a").replace("R-1", "Q-1")}
         expected = [("unknown-id", "Q-9 is not defined"), ("unknown-id", "R-9 is not defined")]
-        for pattern in (r"R-\d", r"^R-\d$", r"\AR-\d\Z", r"^R-\d", r"R-\d$", r"^(R|S)-\d$", r"^S-\d$|^R-\d$", r"(^R-\d$)", r"\bR-\d\b", r"R-[^$^]"):
+        for pattern in (r"R-\d", r"^R-\d$", r"\AR-\d\Z", r"^R-\d", r"R-\d$", r"^(R|S)-\d$", r"^S-\d$|^R-\d$", r"(^R-\d$)", r"\bR-\d\b", r"R-[^$^,]",
+                        r"R-\d(?# no $ suffix)", r"^(?!.*8$)R-\d$", r"(?<!.)R-\d", r"^R$|R-\d"):
             with self.subTest(pattern):
                 spec = {**self.SET, "id": {"field": "ID", "pattern": pattern}}
                 self.assertEqual(self.found(files, sets={"s": spec, "q": other}, mentions=mentions), expected)
-        spec = {**self.SET, "id": {"field": "ID", "pattern": r"(?<!.)R-\d"}}
-        with self.assertRaisesRegex(ConfigError, "set 's' cannot find its IDs"):
-            self.found(files, sets={"s": spec, "q": other}, mentions=mentions)
 
     def test_anchors_inside_conditions_keep_their_meaning(self):
         for pattern in (r"^(?!R-0+$)R-\d+$", r"\A(?!R-0+\Z)R-\d+\Z", r"(?!$)(?!R-0+$)R-\d+"):
@@ -2049,6 +2047,46 @@ class ReadingTests(ProjectTestCase):
                 spec = {**self.SET, "id": {"field": "ID", "pattern": pattern}}
                 found = self.found({"c.md": "R-1, R-002, R-000 and R-30.\n"}, sets={"s": spec}, mentions=[{"files": ["c.md"], "sets": ["s"]}])
                 self.assertEqual(found, [("unknown-id", "R-002 is not defined"), ("unknown-id", "R-30 is not defined")])
+
+    def test_ids_in_text(self):
+        """Each is found on its own: neither a longer word nor the rest of the line decides."""
+        spec = {**self.SET, "id": {"field": "ID", "pattern": r"R-\d(?:\.\d)?"}}
+        for text, expected in (
+            ("(R-2), R-3.4. R-5.x `R-6`/R-7 é R-8", ["R-2", "R-3.4", "R-5", "R-6", "R-7", "R-8"]),
+            ("xR-2 R-33 -R-2 R-2é R-2_ x-R-2", []),
+            ("R-2-3 R-2:3", ["R-2", "R-2"]),
+            ("R-2" + "," * 5000 + "R-3", ["R-2", "R-3"]),
+            ("x:R-2 X:R-3 https://R-4", ["R-3", "R-4"]),  # the first is in another project
+            ("x:y R-2@3é R-3@", ["R-2", "R-3"]),
+        ):
+            with self.subTest(text[:20]):
+                found = self.found({"c.md": text + "\n"}, sets={"s": spec}, mentions=[{"files": ["c.md"], "sets": ["s"]}])
+                self.assertEqual([m for code, m in found if code == "unknown-id"], [f"{i} is not defined" for i in dict.fromkeys(expected)])
+
+    def test_a_long_line_is_searched_for_ids_quickly(self):
+        for text in ("a," * 20_000, "R-1," * 10_000, "a-" * 20_000, "R" * 40_000, "a.b:" * 10_000):
+            with self.subTest(text[:4]):
+                start = time.monotonic()
+                self.found({"c.md": text + "\n"}, mentions=[{"files": ["c.md"], "sets": ["s"]}])
+                self.assertLess(time.monotonic() - start, 4)
+
+    def test_unusual_ids_in_text(self):
+        for pattern, text, expected in (
+            (r"(?:X\.)?R-\d", "X.R-2 R-1", ["X.R-2 is not defined"]),  # the R-2 in it is not another one
+            (r"[rR]-\d", "r-2:x", ["r-2 is not defined"]),  # not a project
+            (r"R-\d.*", "R-2 and more", ["R-2 is not defined"]),  # an ID has no spaces
+            (r"R-\d", "R-2@R-3", ["R-2 is not defined"]),  # R-3 is the version
+            (r"R-\d", "R-1@3é", []),  # not a version
+        ):
+            with self.subTest(text):
+                spec = {**self.SET, "id": {"field": "ID", "pattern": pattern}}
+                found = self.found({"c.md": text + "\n"}, sets={"s": spec}, mentions=[{"files": ["c.md"], "sets": ["s"]}])
+                self.assertEqual([message for _, message in found], expected)
+
+    def test_a_condition_does_not_see_the_rest_of_the_line(self):
+        spec = {**self.SET, "id": {"field": "ID", "pattern": r"^(?!.*000$)R-\d+$"}}
+        found = self.found({"c.md": "See R-9 and R-000.\n"}, sets={"s": spec}, mentions=[{"files": ["c.md"], "sets": ["s"]}])
+        self.assertEqual(found, [("unknown-id", "R-9 is not defined")])
 
     def test_a_file_named_twice_is_read_once_for_its_sections(self):
         sections = [{"set": "s", "field": "F", "heading": r"## (\d+)\.", "files": ["c.md"],
@@ -2579,7 +2617,7 @@ class ReaderTests(unittest.TestCase):
     def test_html_blocks_have_no_headings(self):
         for text, expected in (
             ("<pre>\n\nPhantom\n---\n# Phantom\n</pre>\nOwn\n---\n", {"own"}),
-            ("<SCRIPT src='x'>\n\n# Phantom\n</script>\n# Own\n", {"own"}),
+            ("<SCRIPT src='x'>\n\n# Phantom\n</Script>\n# Own\n", {"own"}),
             ("<style>a</style>\n# Own\n", {"own"}),
             ("<?x\n\n# Phantom\n?>\n# Own\n", {"own"}),
             ("<!DOCTYPE\n\n# Phantom\n>\n# Own\n", {"own"}),
