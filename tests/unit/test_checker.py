@@ -2551,12 +2551,24 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(heading_anchors("# foxtrot-1\n# foxtrot\n# foxtrot\n"), {"foxtrot-1", "foxtrot", "foxtrot-2"})
 
     def test_a_long_line_is_searched_for_anchors_quickly(self):
-        self.assertEqual(heading_anchors("# [![a](b)](c) d [e](f)\n<a class='x' id='y'><b name=\"z\">\n"), {"ac-d-e", "y", "z"})
-        for text in ("<" * 20_000, "# " + "[" * 20_000, "# " + "[a" * 20_000):
+        self.assertEqual(heading_anchors("# [![a](b)](c) d [e](f(g).md 'h')\n<a class='x' id='y'><b name=\"z\">\n"), {"ac-d-e", "y", "z"})
+        for text in ("<" * 20_000, "# " + "[" * 20_000, "# " + "[a" * 20_000, "# " + "[](" * 20_000, "# " + "[](a" * 20_000, "# " + "[]((a)" * 20_000):
             with self.subTest(text[:4]):
                 start = time.monotonic()
                 heading_anchors(text)
                 self.assertLess(time.monotonic() - start, 2)
+
+    def test_front_matter_has_no_headings(self):
+        for text, expected in (
+            ("---\ntitle: Limits\n---\n# Own\n", {"own"}),
+            ("---\n# a comment\nlist:\n- a\n```: b\n---\nOwn\n---\n", {"own"}),
+            ("---\nnot: [closed\n---\n# Own\n", {"own"}),
+            ("---\nNext\n---\n", {"next"}),  # not a mapping, so a heading between two lines
+            ("\n---\ntitle: Limits\n---\n", {"title-limits"}),  # not at the start
+            ("---\ntitle: x\n\n# Own\n", {"own"}),  # never closed
+        ):
+            with self.subTest(text):
+                self.assertEqual(heading_anchors(text), expected)
 
     def test_underlined_headings_have_anchors(self):
         for text, expected in (
@@ -2583,6 +2595,8 @@ class ReaderTests(unittest.TestCase):
             ("    code\nNext\n---\n", {"next"}),
             ("Text\n    ---\nMore\n---\n", set()),
             ("One\n    two\n===\nNext\n===\n", {"next"}),
+            ("Text\n<!-- note -->\nNext\n---\n", {"next"}),
+            ("Text\n<!-- a\nnote -->\nNext\n---\n", {"next"}),
             ("> Quote\ntext\n---\n", set()),
             ("One\ntwo\n---\n", set()),  # a title of two lines is not read
         ):

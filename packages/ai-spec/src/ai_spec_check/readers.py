@@ -190,7 +190,7 @@ def heading_anchors(text: str) -> set[str]:
         anchors.update(re.findall(r"<[^<>]+\b(?:id|name)=[\"']([^\"']+)[\"']", line))
         if title is None:
             continue
-        title = re.sub(r"!?\[([^\[\]]*)\]\([^)]*\)", r"\1", title)
+        title = re.sub(r"!?\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)", r"\1", title)
         slug = anchor = re.sub(r"[^\w\- ]", "", title.strip().lower()).replace(" ", "-")
         while anchor in seen:  # also if another heading is written like that, such as 'Part 1' after two of 'Part'
             seen[slug] += 1
@@ -200,12 +200,22 @@ def heading_anchors(text: str) -> set[str]:
     return anchors
 
 
+def _without_front_matter(text: str) -> str:
+    """Leave out the YAML settings that a document can start with. GitHub shows them as a table."""
+    match = re.match(r"---[ \t]*\n(.*?)^---[ \t]*$", text, re.DOTALL | re.MULTILINE)
+    try:
+        settings = bool(match) and isinstance(parse_yaml(match[1]), dict)
+    except (ValueError, RecursionError):  # GitHub shows an error in their place
+        settings = True
+    return text[match.end():] if settings else text
+
+
 def _titles(text: str) -> Iterator[tuple[str, str | None]]:
     """Yield each line outside fenced code blocks, with its text if it is a heading.
 
     A heading that is underlined and has more than one line is not found.
     """
-    lines = list(_lines(text))
+    lines = list(_lines(_without_front_matter(text)))
     before = "blank"  # what the previous line was
     last = underline = 0
     for (number, line, base, comment), (after, below, *_) in zip(lines, [*lines[1:], (0, "")]):
@@ -220,7 +230,7 @@ def _titles(text: str) -> Iterator[tuple[str, str | None]]:
         code = not item and _indent(line) >= base + 4
         start = len(line[:item.end()].expandtabs(4)) if item else base  # of what the line below must line up with
         if comment or not words.strip():
-            before = "blank" if not words.strip() else before
+            before = "blank"
         elif (before == "text" or not code) and after == number + 1 and _is_underlined(words, below, start):
             yield line, words if item or before == "blank" else None
             underline = after

@@ -1500,7 +1500,10 @@ class Checker:
         target = f"{path_text}#{fragment}" if fragment else path_text
         try:
             path = (base / path_text).resolve() if path_text else base
-            exists = path.exists()
+            path.stat()  # not exists(), which hides other errors in some versions of Python
+            exists = True
+        except (FileNotFoundError, NotADirectoryError):
+            exists = False
         except (OSError, ValueError):  # such as a name that is too long
             gone(where, code, f"'{path_text[:100]}' cannot be a file name")
             return None
