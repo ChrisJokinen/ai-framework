@@ -190,7 +190,7 @@ def heading_anchors(text: str) -> set[str]:
         anchors.update(re.findall(r"<[^<>]+\b(?:id|name)=[\"']([^\"']+)[\"']", line))
         if title is None:
             continue
-        title = re.sub(r"!?\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)", r"\1", title)
+        title = re.sub(r"!?\[([^\[\]]*)\]\((?:\\.|[^()\\]|\((?:\\.|[^()\\])*\))*\)", r"\1", title)
         slug = anchor = re.sub(r"[^\w\- ]", "", title.strip().lower()).replace(" ", "-")
         while anchor in seen:  # also if another heading is written like that, such as 'Part 1' after two of 'Part'
             seen[slug] += 1
@@ -198,6 +198,23 @@ def heading_anchors(text: str) -> set[str]:
         seen[anchor] = 0
         anchors.add(anchor)
     return anchors
+
+
+_BLANK = re.compile(r"\s*$")
+
+
+def _end_of_html(words: str, in_text: bool) -> re.Pattern | None:
+    """If a line starts an HTML block, return what the last line of the block matches (GitHub's specification, 4.6)."""
+    words = words.lstrip()
+    if re.match(r"<(pre|script|style|textarea)(\s|>|$)", words, re.IGNORECASE):
+        return re.compile(r".*</(pre|script|style|textarea)>", re.IGNORECASE)
+    for start, end in ((r"<\?", r".*\?>"), (r"<!\[CDATA\[", r".*\]\]>"), (r"<![a-zA-Z]", r".*>")):
+        if re.match(start, words):
+            return re.compile(end)
+    if not words.startswith("<") or not _OTHER_BLOCK.match(words):
+        return None
+    interrupts = _BLOCK_TAG.match(words) and not re.match(r"</(pre|script|style|textarea)\b", words, re.IGNORECASE)
+    return _BLANK if interrupts or not in_text else None
 
 
 def _without_front_matter(text: str) -> str:
@@ -218,18 +235,29 @@ def _titles(text: str) -> Iterator[tuple[str, str | None]]:
     lines = list(_lines(_without_front_matter(text)))
     before = "blank"  # what the previous line was
     last = underline = 0
+    html, html_base = None, 0  # what the last line of the open HTML block matches, and the indent of its list item
     for (number, line, base, comment), (after, below, *_) in zip(lines, [*lines[1:], (0, "")]):
         before, last = before if number == last + 1 else "blank", number
+        item = _LIST_ITEM.match(line)
+        words = line[item.end():] if item else line
+        code = not item and _indent(line) >= base + 4
+        if html and base < html_base:
+            html = None
+        if not (html or comment or code):
+            html = _end_of_html(words, before == "text" and not item)
+            html_base = len(line[:item.end()].expandtabs(4)) if item else base
+        if html or comment:
+            yield line, None
+            html = None if html and html.match(line) else html
+            before = "blank"
+            continue
         match = re.match(r"^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$", line)
         if match or number == underline:
             yield line, match[1] if match else None
             before = "blank"
             continue
-        item = _LIST_ITEM.match(line)
-        words = line[item.end():] if item else line
-        code = not item and _indent(line) >= base + 4
         start = len(line[:item.end()].expandtabs(4)) if item else base  # of what the line below must line up with
-        if comment or not words.strip():
+        if not words.strip():
             before = "blank"
         elif (before == "text" or not code) and after == number + 1 and _is_underlined(words, below, start):
             yield line, words if item or before == "blank" else None
@@ -254,6 +282,7 @@ _BLOCK_TAGS = (  # from the GitHub Flavored Markdown specification, section 4.6
     "main menu menuitem nav noframes ol optgroup option p param pre script search section source style summary table "
     "tbody td textarea tfoot th thead title tr track ul"
 )
+_BLOCK_TAG = re.compile(rf"</?({_BLOCK_TAGS.replace(' ', '|')})([ \t]|/?>|$)", re.IGNORECASE)
 _ATTRIBUTE = r"""[ \t]+[a-z_:][\w.:-]*([ \t]*=[ \t]*([^ \t"'=<>`]+|'[^']*'|"[^"]*"))?"""
 _OTHER_BLOCK = re.compile(  # heading, quote, list item, thematic break, comment, block tag, any tag on its own
     r"[ \t]*(#{1,6}([ \t]|$)|>|([-+*]|[0-9]{1,9}[.)])([ \t]|$)|([-*_])[ \t]*(\5[ \t]*){2,}$|<[!?]|"

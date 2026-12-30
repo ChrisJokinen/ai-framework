@@ -2039,9 +2039,24 @@ class ReadingTests(ProjectTestCase):
             with self.subTest(pattern):
                 spec = {**self.SET, "id": {"field": "ID", "pattern": pattern}}
                 self.assertEqual(self.found(files, sets={"s": spec, "q": other}, mentions=mentions), expected)
-        spec = {**self.SET, "id": {"field": "ID", "pattern": r"(?!$)R-\d"}}
+        spec = {**self.SET, "id": {"field": "ID", "pattern": r"(?<!.)R-\d"}}
         with self.assertRaisesRegex(ConfigError, "set 's' cannot find its IDs"):
             self.found(files, sets={"s": spec, "q": other}, mentions=mentions)
+
+    def test_anchors_inside_conditions_keep_their_meaning(self):
+        for pattern in (r"^(?!R-0+$)R-\d+$", r"\A(?!R-0+\Z)R-\d+\Z", r"(?!$)(?!R-0+$)R-\d+"):
+            with self.subTest(pattern):
+                spec = {**self.SET, "id": {"field": "ID", "pattern": pattern}}
+                found = self.found({"c.md": "R-1, R-002, R-000 and R-30.\n"}, sets={"s": spec}, mentions=[{"files": ["c.md"], "sets": ["s"]}])
+                self.assertEqual(found, [("unknown-id", "R-002 is not defined"), ("unknown-id", "R-30 is not defined")])
+
+    def test_a_file_named_twice_is_read_once_for_its_sections(self):
+        sections = [{"set": "s", "field": "F", "heading": r"## (\d+)\.", "files": ["c.md"],
+                     "citation": r"(?P<id>R-\d) §(?P<section>\d+)(?:\((?P<occurrence>\d+)\))?"}]
+        spec = {**self.SET, "paths": [{"field": "F", "separator": ","}]}
+        files = {"t.md": self.TABLE.format("a.md#1-one, ./a.md#2-two"), "a.md": "## 1. One\n## 2. Two\n", "c.md": "R-1 §1, R-1 §2(2)\n"}
+        self.assertEqual(self.found(files, sets={"s": spec}, numbered_sections=sections),
+                         [("missing-section", "R-1 has 1 sections numbered 2, not 2")])
 
     def test_an_escaped_anchor_is_part_of_the_id(self):
         spec = {**self.SET, "id": {"field": "ID", "pattern": r"R-\d\$"}}
@@ -2557,6 +2572,33 @@ class ReaderTests(unittest.TestCase):
                 start = time.monotonic()
                 heading_anchors(text)
                 self.assertLess(time.monotonic() - start, 2)
+
+    def test_escaped_brackets_in_the_link_of_a_heading(self):
+        self.assertEqual(heading_anchors("# [Open](n/o\\(.md)\n# [Close](n/(c\\)).md) it\n"), {"open", "close-it"})
+
+    def test_html_blocks_have_no_headings(self):
+        for text, expected in (
+            ("<pre>\n\nPhantom\n---\n# Phantom\n</pre>\nOwn\n---\n", {"own"}),
+            ("<SCRIPT src='x'>\n\n# Phantom\n</script>\n# Own\n", {"own"}),
+            ("<style>a</style>\n# Own\n", {"own"}),
+            ("<?x\n\n# Phantom\n?>\n# Own\n", {"own"}),
+            ("<!DOCTYPE\n\n# Phantom\n>\n# Own\n", {"own"}),
+            ("<![CDATA[\n\n# Phantom\n]]>\n# Own\n", {"own"}),
+            ("<!--\n# Phantom\n-->\n# Own\n", {"own"}),
+            ("<div>\n# Phantom\n\n# Own\n</div>\n", {"own"}),
+            ("<b>\n# Phantom\n\n# Own\n", {"own"}),
+            ("Text\n<b>\n# Own\n", {"own"}),  # part of the text
+            ("Text\n<div>\n# Phantom\n", set()),
+            ("Text\n</pre>\n# Own\n", {"own"}),
+            ("<https://example.com>\n# Own\n", {"own"}),
+            ("<b> x\n# Own\n", {"own"}),
+            ("    <pre>\n# Own\n", {"own"}),
+            ("- <pre>\n\n  x\n\n# Own\n", {"own"}),  # the block ends with its list item
+            ("- <pre>\n\n# Own\n", {"own"}),
+            ("<div>\n<a id='x'></a>\n", {"x"}),
+        ):
+            with self.subTest(text):
+                self.assertEqual(heading_anchors(text), expected)
 
     def test_front_matter_has_no_headings(self):
         for text, expected in (

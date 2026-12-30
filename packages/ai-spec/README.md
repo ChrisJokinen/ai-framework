@@ -66,7 +66,7 @@ links: {files: ["docs/**/*.md"]}
 | `registered_files` | Every file in a folder is listed in a register |
 | `numbered_sections` | Citations such as `E023 §9` match a numbered heading |
 | `numbered_sections.marker` | Every use of a symbol such as `§` is a complete citation, so shorthand like `E010 §6, §99` is reported |
-| `mentions` | IDs written in documents are defined. `^` and `$` in an ID pattern are ignored here |
+| `mentions` | IDs written in documents are defined. `^` and `$` in an ID pattern mean the start and end of an ID here |
 | `links` | Relative Markdown links and their headings resolve |
 
 Records can be YAML, JSON, or Markdown tables (`table: [column, ...]`). Every option is

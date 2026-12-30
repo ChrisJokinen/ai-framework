@@ -122,12 +122,14 @@ def day_of(value: object) -> date | None:
 
 
 def in_text(patterns: list[str]) -> re.Pattern:
-    """An expression that finds these IDs in text. It leaves out '^' and '$', which only fit an ID on its own."""
+    """An expression that finds these IDs in text, where '^' and '$' mean the start and end of an ID, not of the text."""
+    start, end = r"(?<![\w-])", r"(?!\w)"
+    meaning = {"^": start, r"\A": start, "$": end, r"\Z": end}
     parts = []
     for pattern in patterns:
         tokens = re.findall(r"\\.|\[\^?\]?(?:\\.|[^\]\\])*\]|.", pattern, re.DOTALL)
-        parts.append("(?:" + "".join(token for token in tokens if token not in ("^", "$", r"\A", r"\Z")) + ")")
-    return re.compile(rf"(?<![\w-])(?:{PROJECT})?(?:{'|'.join(parts)})(?:{VERSION})?(?!\w)")
+        parts.append("(?:" + "".join(meaning.get(token, token) for token in tokens) + ")")
+    return re.compile(rf"{start}(?:{PROJECT})?(?:{'|'.join(parts)})(?:{VERSION})?{end}")
 
 
 class ConfigError(Exception):
@@ -1559,16 +1561,17 @@ class Checker:
             sections: dict[str, Counter[str]] = {}
             for identifier, record in self.ids[item["set"]].items():
                 counts: Counter[str] = Counter()
+                named: set[Path] = set()  # each file once, even if several of its headings are named
                 for value in select(record.data, item["field"].split(".")):
                     for locator in (part for written in self.locators(value) for part in split(written, spec)):
-                        if locator in spec.get("none", []):
-                            continue
                         path = self.inside(f"{spec.get('base', '.')}/{str(locator).partition('#')[0]}")
-                        text = self.text(path) if path and path.is_file() else None
-                        for _, line in prose_lines(text or ""):
-                            match = re.match(item["heading"], line)
-                            if match:
-                                counts[match.group(1)] += 1
+                        if path and path.is_file() and locator not in spec.get("none", []):
+                            named.add(path)
+                for path in named:
+                    for _, line in prose_lines(self.text(path) or ""):
+                        match = re.match(item["heading"], line)
+                        if match:
+                            counts[match.group(1)] += 1
                 sections[identifier] = counts
             total = 0
             for path in self.files(item, "numbered_sections"):
