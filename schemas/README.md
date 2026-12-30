@@ -43,7 +43,7 @@ A recorded result is never edited, so a new format never rejects one that an ear
 
 ## Changes in 0.9
 
-Not released yet.
+Released in `v0.10.0`.
 
 **Knowledge record.** Records that were valid before and are now rejected:
 
