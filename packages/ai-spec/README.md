@@ -14,8 +14,8 @@ files and changes nothing, uses no network, and calls no AI provider.
 It needs Python 3.10 or newer:
 
 ```bash
-uv tool install git+https://github.com/ChrisJokinen/ai-framework@v0.9.0
-# or: pipx install git+https://github.com/ChrisJokinen/ai-framework@v0.9.0
+uv tool install git+https://github.com/ChrisJokinen/ai-framework@v0.10.0
+# or: pipx install git+https://github.com/ChrisJokinen/ai-framework@v0.10.0
 
 ai-spec-check                       # uses .ai-spec/checker.yaml in the current folder
 ai-spec-check path/to/project --config path/to/checker.yaml
