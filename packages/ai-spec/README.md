@@ -66,7 +66,7 @@ links: {files: ["docs/**/*.md"]}
 | `registered_files` | Every file in a folder is listed in a register |
 | `numbered_sections` | Citations such as `E023 §9` match a numbered heading |
 | `numbered_sections.marker` | Every use of a symbol such as `§` is a complete citation, so shorthand like `E010 §6, §99` is reported |
-| `mentions` | IDs written in documents are defined |
+| `mentions` | IDs written in documents are defined. `^` and `$` in an ID pattern are ignored here |
 | `links` | Relative Markdown links and their headings resolve |
 
 Records can be YAML, JSON, or Markdown tables (`table: [column, ...]`). Every option is
@@ -519,6 +519,8 @@ install in CI.
 
 ## What a result means
 
+- Links and headings are read as GitHub shows them, with one known limit: a heading that is underlined and has more than
+  one line is not found, so a link to it is reported as broken.
 - A file that cannot be read, a pattern that matches no files, or a table that has lost a
   column is a problem, never a silent pass. Rows cut off from a [table](#markdown-tables) are too, with the limits
   listed there.

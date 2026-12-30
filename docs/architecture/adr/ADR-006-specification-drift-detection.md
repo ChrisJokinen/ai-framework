@@ -75,7 +75,7 @@ Each candidate ends in exactly one outcome, recorded as a `decided` record that 
 | `update-spec` | The code is right and the specification is out of date | A change to `.ai-spec`, reviewed like a code change |
 | `fix-code` | The specification is right and the code drifted | A follow-up change to code; the candidate stays open until it lands |
 | `accept-divergence` | The divergence is intentional for now | Recorded with a reason and an expiry condition; it comes back as a candidate when that condition is met |
-| `dismiss` | False positive | Recorded with the evidence that refutes the candidate |
+| `dismiss` | False positive | Recorded with the evidence that refutes the candidate, which the schema requires |
 
 Accepted drift is recorded back into `.ai-spec` only through a reviewed change. The system may propose the change but never applies it silently.
 

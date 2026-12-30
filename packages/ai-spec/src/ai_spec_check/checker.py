@@ -17,7 +17,7 @@ from referencing import Registry
 
 from . import __version__
 from .history import HistoryError, Snapshot, changed_files, tracked_files
-from .readers import heading_anchors, leftover_conflict, parse_json, parse_tables, parse_yaml, prose_lines
+from .readers import heading_anchors, leftover_conflict, link_targets, parse_json, parse_tables, parse_yaml, prose_lines
 
 SCHEMAS = {
     "document-envelope": "ai-spec/document-envelope.schema.json",
@@ -25,8 +25,8 @@ SCHEMAS = {
     "change-contract": "semantic/change-contract.schema.json",
     "verification-result": "ai-spec/verification-result.schema.json",
 }
-FORMAT_VERSION = "0.8"  # of the record schemas; see ADR-018 for when it changes
-OLDER_FORMATS = ("0.2", "0.3", "0.4", "0.5", "0.6", "0.7")  # released before it, oldest first
+FORMAT_VERSION = "0.9"  # of the record schemas; see ADR-018 for when it changes
+OLDER_FORMATS = ("0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8")  # released before it, oldest first
 CHANGES = f"https://github.com/ChrisJokinen/ai-framework/blob/v{__version__}/schemas/README.md"
 CONFIG_VERSIONS = ("0.1",)
 CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
@@ -121,6 +121,15 @@ def day_of(value: object) -> date | None:
     return date.fromisoformat(moment[:10]) if moment else None
 
 
+def in_text(patterns: list[str]) -> re.Pattern:
+    """An expression that finds these IDs in text. It leaves out '^' and '$', which only fit an ID on its own."""
+    parts = []
+    for pattern in patterns:
+        tokens = re.findall(r"\\.|\[\^?\]?(?:\\.|[^\]\\])*\]|.", pattern, re.DOTALL)
+        parts.append("(?:" + "".join(token for token in tokens if token not in ("^", "$", r"\A", r"\Z")) + ")")
+    return re.compile(rf"(?<![\w-])(?:{PROJECT})?(?:{'|'.join(parts)})(?:{VERSION})?(?!\w)")
+
+
 class ConfigError(Exception):
     """The configuration cannot be used, so nothing was checked."""
 
@@ -181,6 +190,11 @@ def same(first: Any, second: Any) -> bool:
     if isinstance(first, list):
         return len(first) == len(second) and all(map(same, first, second))
     return first == second
+
+
+def equal(first: Any, second: Any) -> bool:
+    """Equal as in JSON Schema, where 1 is 1.0 but not true."""
+    return first == second and isinstance(first, bool) == isinstance(second, bool)
 
 
 def select(value: Any, parts: list[str]) -> Iterator[Any]:
@@ -552,7 +566,7 @@ class Checker:
                 if not values and rule.get("required"):
                     self.error(record.where, "missing-field", f"'{field_name}' is required")
                 for value in values:
-                    if "values" in rule and value not in rule["values"]:
+                    if "values" in rule and not any(equal(value, allowed) for allowed in rule["values"]):
                         self.error(record.where, "bad-value", f"'{field_name}' is {value!r}, not one of {rule['values']}")
                     if "pattern" in rule and not re.fullmatch(rule["pattern"], str(value)):
                         self.error(record.where, "bad-value", f"'{field_name}' {value!r} does not match {rule['pattern']}")
@@ -1477,13 +1491,23 @@ class Checker:
 
         'gone' reports a missing file or heading, as an error unless given.
         """
-        gone = gone or self.error
         path_text, _, fragment = target.partition("#")
-        path = (base / path_text).resolve() if path_text else base
+        return self.check_file(where, base, path_text, fragment, code, gone or self.error)
+
+    def check_file(
+        self, where: str, base: Path, path_text: str, fragment: str, code: str, gone: Callable[[str, str, str], None]
+    ) -> Path | None:
+        target = f"{path_text}#{fragment}" if fragment else path_text
+        try:
+            path = (base / path_text).resolve() if path_text else base
+            exists = path.exists()
+        except (OSError, ValueError):  # such as a name that is too long
+            gone(where, code, f"'{path_text[:100]}' cannot be a file name")
+            return None
         if path != self.root and self.root not in path.parents:
             self.error(where, code, f"'{target}' is outside the project")
             return None
-        if not path.exists():
+        if not exists:
             gone(where, code, f"'{path_text}' does not exist")
             return None
         if fragment and path.suffix.lower() == ".md" and path.is_file():
@@ -1533,7 +1557,9 @@ class Checker:
             for identifier, record in self.ids[item["set"]].items():
                 counts: Counter[str] = Counter()
                 for value in select(record.data, item["field"].split(".")):
-                    for locator in self.locators(value):
+                    for locator in (part for written in self.locators(value) for part in split(written, spec)):
+                        if locator in spec.get("none", []):
+                            continue
                         path = self.inside(f"{spec.get('base', '.')}/{str(locator).partition('#')[0]}")
                         text = self.text(path) if path and path.is_file() else None
                         for _, line in prose_lines(text or ""):
@@ -1581,8 +1607,11 @@ class Checker:
     def check_mentions(self) -> None:
         for item in self.config.get("mentions", []):
             defined = set().union(*(self.ids[name] for name in item["sets"]))
-            patterns = "|".join(f"(?:{self.sets[name]['id']['pattern']})" for name in item["sets"])
-            pattern = re.compile(rf"(?<![\w-])(?:{PROJECT})?(?:{patterns})(?:{VERSION})?(?!\w)")
+            pattern = in_text([self.sets[name]["id"]["pattern"] for name in item["sets"]])
+            for name in item["sets"]:
+                alone = in_text([self.sets[name]["id"]["pattern"]])
+                if self.ids[name] and not any(alone.search(f" {identifier} ") for identifier in self.ids[name]):
+                    raise ConfigError(f"mentions: the id pattern of set '{name}' cannot find its IDs in text")
             total = 0
             for path in self.files(item, "mentions"):
                 for number, line in enumerate((self.text(path) or "").splitlines(), 1):
@@ -1622,15 +1651,14 @@ class Checker:
         for path in self.files(self.config["links"], "links"):
             for number, line in prose_lines(self.text(path) or ""):
                 line = CODE_SPAN.sub("", line)
-                targets = re.findall(r"\]\(\s*(?:<([^>]*)>|([^\s)]+))", line)
-                targets += re.findall(r"^ {0,3}\[[^\]]+\]:\s*(?:<([^>]*)>|(\S+))", line)
-                for bracketed, plain in targets:
-                    target = unquote(bracketed or plain)
+                for target in link_targets(line):
                     if re.match(r"[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("//"):
                         continue
                     total += 1
-                    base = path if target.startswith("#") else path.parent
-                    self.check_target(f"{self.name(path)}:{number}", base, target, "broken-link")
+                    written, _, fragment = target.partition("#")
+                    written = unquote(written.partition("?")[0])  # only now, because %23 and %3F are part of a name
+                    base = path.parent if written else path
+                    self.check_file(f"{self.name(path)}:{number}", base, written, unquote(fragment), "broken-link", self.error)
         self.report.summary.append(f"links: {total} relative links (external links are not checked)")
 
     def check_coverage(self) -> None:

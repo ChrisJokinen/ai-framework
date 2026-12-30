@@ -139,19 +139,95 @@ def leftover_conflict(text: str, markdown: bool) -> int | None:
     return None
 
 
+_LINK = re.compile(r"\]\(\s*|^ {0,3}\[[^\]]+\]:\s*")
+_ESCAPED = re.compile(r"\\([!-/:-@\[-`{-~])")
+_IN_ANGLES = re.compile(r"<((?:\\.|[^<>\\])*)>")
+_NESTING = 32  # brackets in brackets, the limit that GitHub has
+
+
+def link_targets(line: str) -> list[str]:
+    """Return the target of each Markdown link in a line, as written but without the backslashes that escape."""
+    found, end = [], 0
+    for match in _LINK.finditer(line):
+        start = match.end()
+        if start < end:
+            continue  # inside the target before it
+        angles = _IN_ANGLES.match(line, start)
+        if angles:
+            target, end = angles[1], angles.end()
+        else:
+            end = _end_of_target(line, start) if match[0].startswith("]") else re.compile(r"\S*").match(line, start).end()
+            target = line[start:end]
+        if target:
+            found.append(_ESCAPED.sub(r"\1", target))
+    return found
+
+
+def _end_of_target(line: str, start: int) -> int:
+    """Find where the target of a link ends. If nothing closes the link, that is at its first closing bracket."""
+    depth, first, position = 0, None, start
+    while position < len(line) and not line[position].isspace():
+        if line[position] == "\\":
+            position += 1
+        elif line[position] == "(":
+            depth += 1
+            if depth > _NESTING:
+                break
+        elif line[position] == ")":
+            if not depth:
+                return position
+            depth, first = depth - 1, position if first is None else first
+        position += 1
+    has_title = re.compile(r"\s+[\"'()]").match(line, position)
+    return min(position, len(line)) if has_title or first is None else first
+
+
 def heading_anchors(text: str) -> set[str]:
     """Return GitHub-style anchors, including explicit HTML ids."""
     anchors: set[str] = set()
     seen: Counter[str] = Counter()
-    for _, line in prose_lines(text):
-        anchors.update(re.findall(r"<[^>]+\b(?:id|name)=[\"']([^\"']+)[\"']", line))
-        match = re.match(r"^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$", line)
-        if match:
-            title = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", match.group(1))
-            slug = re.sub(r"[^\w\- ]", "", title.strip().lower()).replace(" ", "-")
-            anchors.add(f"{slug}-{seen[slug]}" if seen[slug] else slug)
+    for line, title in _titles(text):
+        anchors.update(re.findall(r"<[^<>]+\b(?:id|name)=[\"']([^\"']+)[\"']", line))
+        if title is None:
+            continue
+        title = re.sub(r"!?\[([^\[\]]*)\]\([^)]*\)", r"\1", title)
+        slug = anchor = re.sub(r"[^\w\- ]", "", title.strip().lower()).replace(" ", "-")
+        while anchor in seen:  # also if another heading is written like that, such as 'Part 1' after two of 'Part'
             seen[slug] += 1
+            anchor = f"{slug}-{seen[slug]}"
+        seen[anchor] = 0
+        anchors.add(anchor)
     return anchors
+
+
+def _titles(text: str) -> Iterator[tuple[str, str | None]]:
+    """Yield each line outside fenced code blocks, with its text if it is a heading.
+
+    A heading that is underlined and has more than one line is not found.
+    """
+    lines = list(_lines(text))
+    before = "blank"  # what the previous line was
+    last = underline = 0
+    for (number, line, base, comment), (after, below, *_) in zip(lines, [*lines[1:], (0, "")]):
+        before, last = before if number == last + 1 else "blank", number
+        match = re.match(r"^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$", line)
+        if match or number == underline:
+            yield line, match[1] if match else None
+            before = "blank"
+            continue
+        item = _LIST_ITEM.match(line)
+        words = line[item.end():] if item else line
+        code = not item and _indent(line) >= base + 4
+        start = len(line[:item.end()].expandtabs(4)) if item else base  # of what the line below must line up with
+        if comment or not words.strip():
+            before = "blank" if not words.strip() else before
+        elif (before == "text" or not code) and after == number + 1 and _is_underlined(words, below, start):
+            yield line, words if item or before == "blank" else None
+            underline = after
+            continue
+        else:
+            before = "blank" if (before == "blank" if code else _BREAK.match(line)) else "text"
+        yield line, None
 
 
 def _cells(line: str) -> list[str]:

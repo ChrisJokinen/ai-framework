@@ -24,7 +24,7 @@ if not os.environ.get("AI_SPEC_CHECK_INSTALLED"):  # CI sets this to test the in
 from ai_spec_check.__main__ import main  # noqa: E402
 from ai_spec_check.checker import CRITERION_STATUSES, ConfigError, bundled_schema, check, load_config  # noqa: E402
 from ai_spec_check.history import HistoryError  # noqa: E402
-from ai_spec_check.readers import heading_anchors, leftover_conflict, parse_tables, parse_yaml  # noqa: E402
+from ai_spec_check.readers import heading_anchors, leftover_conflict, link_targets, parse_tables, parse_yaml  # noqa: E402
 
 CASES = json.loads((ROOT / "tests/fixtures/checker.cases.json").read_text(encoding="utf-8"))
 
@@ -108,7 +108,7 @@ class FormatTests(ProjectTestCase):
         result = {"id": "V-1", "check": "C-1@1"}
         for name, record, schema in (
             ("a record that fits", self.RULE, "document-envelope"),
-            ("the current version", self.UNFIT | {"schema_version": "0.8"}, "document-envelope"),
+            ("the current version", self.UNFIT | {"schema_version": "0.9"}, "document-envelope"),
             ("an older version, which gets its own message", self.UNFIT | {"schema_version": "0.3"}, "document-envelope"),
             ("a result, which no new format rejects", result, "verification-result"),
         ):
@@ -2004,6 +2004,84 @@ class ConfigTests(ProjectTestCase):
                 load_config(path)
 
 
+class ReadingTests(ProjectTestCase):
+    """Text that GitHub or JSON Schema reads in one way is not read in another way here."""
+
+    TABLE = "| ID | F |\n| --- | --- |\n| R-1 | {} |\n"
+    SET = {"files": ["t.md"], "table": ["ID"], "id": {"field": "ID", "pattern": r"R-\d"}}
+
+    def found(self, files, **config):
+        self.write({"t.md": self.TABLE.format("a"), **files})
+        report = check(self.root, {"version": "0.1", "sets": {"s": self.SET}, **config})
+        return sorted((finding.code, finding.message) for finding in report.errors | report.warnings)
+
+    def test_a_number_is_not_true_or_false(self):
+        self.write({"a.yaml": "- {a: 1, b: 2}\n- {a: 0, b: 2.0}\n- {a: true, b: 2}\n"})
+        sets = {"s": {"files": ["a.yaml"], "fields": {"a": {"values": [True, False]}, "b": {"values": [2]}}}}
+        report = check(self.root, {"version": "0.1", "sets": sets})
+        self.assertEqual([(f.where, f.code) for f in sorted(report.errors)], [("a.yaml [0]", "bad-value"), ("a.yaml [1]", "bad-value")])
+
+    def test_numbered_sections_in_a_list_of_files(self):
+        sections = [{"set": "s", "field": "F", "heading": r"## (\d+)\.", "files": ["c.md"],
+                     "citation": r"(?P<id>R-\d) §(?P<section>\d+)"}]
+        spec = {**self.SET, "paths": [{"field": "F", "separator": ",", "none": ["n/a"]}]}
+        files = {"t.md": self.TABLE.format("a.md, b.md#2-y, n/a"), "a.md": "## 1. X\n", "b.md": "## 2. Y\n", "n/a": "## 3. Z\n",
+                 "c.md": "R-1 §1, R-1 §2, R-1 §3\n"}
+        self.assertEqual(self.found(files, sets={"s": spec}, numbered_sections=sections),
+                         [("missing-section", "R-1 has no section 3")])
+
+    def test_an_id_pattern_with_anchors_still_finds_mentions(self):
+        mentions = [{"files": ["c.md"], "sets": ["s", "q"]}]
+        other = {**self.SET, "files": ["q.md"], "id": {"field": "ID", "pattern": r"Q-\d"}}
+        files = {"c.md": "See R-1, R-9 and Q-9.\n", "q.md": self.TABLE.format("a").replace("R-1", "Q-1")}
+        expected = [("unknown-id", "Q-9 is not defined"), ("unknown-id", "R-9 is not defined")]
+        for pattern in (r"R-\d", r"^R-\d$", r"\AR-\d\Z", r"^R-\d", r"R-\d$", r"^(R|S)-\d$", r"^S-\d$|^R-\d$", r"(^R-\d$)", r"\bR-\d\b", r"R-[^$^]"):
+            with self.subTest(pattern):
+                spec = {**self.SET, "id": {"field": "ID", "pattern": pattern}}
+                self.assertEqual(self.found(files, sets={"s": spec, "q": other}, mentions=mentions), expected)
+        spec = {**self.SET, "id": {"field": "ID", "pattern": r"(?!$)R-\d"}}
+        with self.assertRaisesRegex(ConfigError, "set 's' cannot find its IDs"):
+            self.found(files, sets={"s": spec, "q": other}, mentions=mentions)
+
+    def test_an_escaped_anchor_is_part_of_the_id(self):
+        spec = {**self.SET, "id": {"field": "ID", "pattern": r"R-\d\$"}}
+        files = {"t.md": self.TABLE.format("a").replace("R-1", "R-1$"), "c.md": "R-1$ and R-2$ and R-3\n"}
+        self.assertEqual(self.found(files, sets={"s": spec}, mentions=[{"files": ["c.md"], "sets": ["s"]}]),
+                         [("unknown-id", "R-2$ is not defined")])
+
+    def links(self, text, **files):
+        return sorted(message for _, message in self.found({"c.md": text, **files}, links={"files": ["c.md"]}))
+
+    def test_brackets_in_a_link(self):
+        for name in ("n/r(d).md", "n/a(b(c)).md", "n/o(.md", "n/c).md", "n/p q.md", "n/p](q.md"):
+            self.write({name: "# X\n"})
+        fine = r"""[a](n/r(d).md) [b](n/r\(d\).md#x) [c](n/a(b(c)).md "a (b)") ([d](t.md)) [e](n/o\(.md) [f](n/c\).md) [g](<n/o(.md>)
+[h]: n/r(d).md
+[i]: <n/p q.md> "title"
+[m](<n/p](q.md>)
+[j](n/p%20q.md) [k](<n/r\(d\).md>) [![l](n/r(d).md)](n/r(d).md)
+"""
+        self.assertEqual(self.links(fine), [])
+        self.assertEqual(self.links("[a](n/r(e).md) [b](n/a(b(c)).md#y) [c](gone(.md) [d](t.md)\n"), [
+            "'gone(.md' does not exist", "'n/a(b(c)).md' has no heading '#y'", "'n/r(e).md' does not exist"])
+
+    def test_a_link_that_cannot_be_a_file_name_is_reported(self):
+        self.assertEqual(self.links(f"[a]({'x' * 5000}) [b](a%00b)\n"), ["'a\x00b' cannot be a file name", f"'{'x' * 100}' cannot be a file name"])
+
+    def test_a_long_line_of_brackets_is_read_quickly(self):
+        for text in ("](" * 10_000, "](" + "(" * 20_000, "](a" * 10_000, "](\\" * 10_000, "](<" * 10_000, "]((a)" * 10_000):
+            with self.subTest(text[:6]):
+                start = time.monotonic()
+                link_targets(text)
+                self.assertLess(time.monotonic() - start, 3)
+
+    def test_a_link_with_a_query(self):
+        self.write({"g.md": "# Limits\n", "q?.md": "", "h#.md": "# Y\n"})
+        self.assertEqual(self.links("# Own\n[a](g.md?plain=1#limits) [b](?plain=1#own) [c](q%3F.md) [d](h%23.md#y) [e](g.md#l%69mits)\n"), [])
+        self.assertEqual(self.links("[a](g.md?plain=1#x) [b](x.md?plain=1) [c](?a=1#x) [d](h%23.md#z)\n"), [
+            "'c.md' has no heading '#x'", "'g.md' has no heading '#x'", "'h#.md' has no heading '#z'", "'x.md' does not exist"])
+
+
 class CommandTests(ProjectTestCase):
     def run_main(self, *arguments):
         output = io.StringIO()
@@ -2191,7 +2269,7 @@ class HistoryTests(ProjectTestCase):
             ("the summary", {"summary": "Fine."}, edited),
             ("output removed", {"output": None}, edited),
             ("a new field", {"counts": {"failed": 2}}, edited),
-            ("the format version", {"schema_version": "0.8"}, edited),
+            ("the format version", {"schema_version": "0.9"}, edited),
             ("the summary, redacted", {"summary": "Failed.", **note}, []),
             ("output and environment, redacted", {"output": None, "environment": {"host": "removed"}, **note}, []),
             ("the state, with a redaction", {"state": "passed", **note}, edited),
@@ -2465,6 +2543,51 @@ class ReaderTests(unittest.TestCase):
     def test_heading_anchors(self):
         text = "# A `b` & C\n## Same\n## Same\n```\n# code\n```\n## [Link](x.md)\n<a id=\"own\"></a>\n"
         self.assertEqual(heading_anchors(text), {"a-b--c", "same", "same-1", "link", "own"})
+
+    def test_repeated_headings_get_the_anchors_that_github_gives(self):
+        """The expected values are from the fixtures of github-slugger, which are taken from GitHub."""
+        self.assertEqual(heading_anchors("# echo\n# echo\n# echo 1\n# echo-1\n# echo\n"),
+                         {"echo", "echo-1", "echo-1-1", "echo-1-2", "echo-2"})
+        self.assertEqual(heading_anchors("# foxtrot-1\n# foxtrot\n# foxtrot\n"), {"foxtrot-1", "foxtrot", "foxtrot-2"})
+
+    def test_a_long_line_is_searched_for_anchors_quickly(self):
+        self.assertEqual(heading_anchors("# [![a](b)](c) d [e](f)\n<a class='x' id='y'><b name=\"z\">\n"), {"ac-d-e", "y", "z"})
+        for text in ("<" * 20_000, "# " + "[" * 20_000, "# " + "[a" * 20_000):
+            with self.subTest(text[:4]):
+                start = time.monotonic()
+                heading_anchors(text)
+                self.assertLess(time.monotonic() - start, 2)
+
+    def test_underlined_headings_have_anchors(self):
+        for text, expected in (
+            ("Limits\n------\n\nThe `top`\n===\n# Limits\n", {"limits", "the-top", "limits-1"}),
+            ("text\n\n   Two\n  -\n", {"two"}),
+            ("# A\nB\n---\n", {"a", "b"}),
+            ("- Item\n\n  Part\n  ---\n", {"part"}),
+            ("- Item\n  ---\n", {"item"}),
+            ("- Item\n---\n", set()),  # a line across the page
+            ("Text\n\n---\n", set()),
+            ("    code\n---\n", set()),
+            ("```\nCode\n---\n```\n", set()),
+            ("<!--\nHidden\n---\n-->\n", set()),
+            ("> Quote\n---\n", set()),
+            ("| A |\n| --- |\n| x |\n---\n", set()),
+            ("A | B\n--- | ---\nx | y\n---\n", set()),
+            ("Top\n===\nNext\n---\nLast\n===\n", {"top", "next", "last"}),
+            ("---\nNext\n---\n", {"next"}),
+            ("<div>\nText\n---\n", set()),
+            ("<!--\n\nHidden\n---\n-->\n", set()),
+            ("Text\n```\n```\n---\n", set()),
+            ("Text\n```\n```\nNext\n---\n", {"next"}),
+            ("Text\n- Item\n  ---\n", {"item"}),
+            ("    code\nNext\n---\n", {"next"}),
+            ("Text\n    ---\nMore\n---\n", set()),
+            ("One\n    two\n===\nNext\n===\n", {"next"}),
+            ("> Quote\ntext\n---\n", set()),
+            ("One\ntwo\n---\n", set()),  # a title of two lines is not read
+        ):
+            with self.subTest(text):
+                self.assertEqual(heading_anchors(text), expected)
 
     def test_table_cells_keep_escaped_pipes(self):
         self.assertEqual(parse_tables("| A | B |\n|---|---|\n| x \\| y | `z` |\n", ["A"]), [(3, {"A": "x | y", "B": "z"})])

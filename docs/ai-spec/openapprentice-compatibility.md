@@ -1,7 +1,7 @@
 # OpenApprentice compatibility
 
 [OpenApprentice](https://github.com/ChrisJokinen/OpenApprentice) is a separate project with its own `.ai-spec`
-format. This page says how well its records fit the framework's provisional record format, version 0.8.
+format. This page says how well its records fit the framework's provisional record format, version 0.9.
 
 - **Version tested:** commit `510b8be`, on 2026-12-28.
 - **Result:** its rules, features, questions, facts, conflicts, and work items fit without a change to the
