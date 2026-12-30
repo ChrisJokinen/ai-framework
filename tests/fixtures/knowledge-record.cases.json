@@ -126,6 +126,34 @@
       }
     },
     {
+      "name": "decision based on evidence, with its origin alongside",
+      "record": {
+        "id": "K-002",
+        "subject": "export format",
+        "classification": "uncertain",
+        "status": "decided",
+        "question": "Which format is required?",
+        "answer": "JSON.",
+        "decision": "Export as JSON.",
+        "decision_basis": "evidence",
+        "evidence": [
+          {
+            "source": "./notes.md",
+            "summary": "Where the idea came from.",
+            "role": "origin",
+            "unversioned": "working notes, not under version control"
+          },
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured",
+            "role": "support"
+          }
+        ]
+      }
+    },
+    {
       "name": "drift resolved by fixing code",
       "record": {
         "id": "K-009",
@@ -138,6 +166,29 @@
         "supersedes": "K-008",
         "decided_by": "Maintainer",
         "outcome": "fix-code"
+      }
+    },
+    {
+      "name": "drift dismissed with evidence",
+      "record": {
+        "id": "K-009",
+        "subject": "export format",
+        "classification": "uncertain",
+        "status": "decided",
+        "question": "Which format is required?",
+        "answer": "JSON.",
+        "decision": "Dismiss it: the export is JSON.",
+        "supersedes": "K-008",
+        "decided_by": "Maintainer",
+        "outcome": "dismiss",
+        "evidence": [
+          {
+            "source": "src/export.py",
+            "summary": "Export writes every supported field.",
+            "revision": "77048ab",
+            "basis": "measured"
+          }
+        ]
       }
     },
     {
@@ -766,6 +817,48 @@
             "procedure": "pytest -q tests/export",
             "collected_by": "Maintainer",
             "redacted": "The user names in the output, because they are personal data."
+          }
+        ]
+      }
+    },
+    {
+      "name": "decision based only on where the idea came from",
+      "base": "decision based on evidence",
+      "change": {
+        "evidence": [
+          {
+            "source": "./notes.md",
+            "summary": "Where the idea came from.",
+            "role": "origin",
+            "unversioned": "working notes, not under version control"
+          }
+        ]
+      }
+    },
+    {
+      "name": "drift dismissed without evidence",
+      "base": "drift dismissed with evidence",
+      "change": {
+        "evidence": null
+      }
+    },
+    {
+      "name": "drift dismissed with an empty list of evidence",
+      "base": "drift dismissed with evidence",
+      "change": {
+        "evidence": []
+      }
+    },
+    {
+      "name": "drift dismissed only with where the idea came from",
+      "base": "drift dismissed with evidence",
+      "change": {
+        "evidence": [
+          {
+            "source": "./notes.md",
+            "summary": "Where the idea came from.",
+            "role": "origin",
+            "unversioned": "working notes, not under version control"
           }
         ]
       }

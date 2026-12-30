@@ -212,7 +212,7 @@
         "status": "The source does not say whether it is implemented, so 'unknown'."
       },
       "record": {
-        "schema_version": "0.8",
+        "schema_version": "0.9",
         "kind": "rule",
         "id": "BUSINESS-001",
         "status": "unknown",
@@ -247,7 +247,7 @@
         "evidence.revision": "The file's 'base_commit', which covers all its facts. This fact names no commit of its own."
       },
       "record": {
-        "schema_version": "0.8",
+        "schema_version": "0.9",
         "id": "F-002",
         "subject": "Bundled Go curriculum",
         "classification": "known",
@@ -275,7 +275,7 @@
         "version": "The source has no version. '1' was assigned, because a check needs a version to name."
       },
       "record": {
-        "schema_version": "0.8",
+        "schema_version": "0.9",
         "kind": "feature",
         "id": "FEATURE-046",
         "version": "1",
@@ -393,7 +393,7 @@
         "payload.results.reason_covers": "Split by hand from the text in 'verification'."
       },
       "record": {
-        "schema_version": "0.8",
+        "schema_version": "0.9",
         "kind": "openapprentice:verification-report",
         "id": "work-025-php-content-layer2-2026-12-22",
         "status": "unknown",
@@ -478,7 +478,7 @@
         "status": "The source does not say whether it is implemented, so 'unknown'."
       },
       "record": {
-        "schema_version": "0.8",
+        "schema_version": "0.9",
         "kind": "security-requirement",
         "id": "SECURITY-001",
         "status": "unknown",
@@ -509,7 +509,7 @@
         "status": "'delivered' means merged. The closest status is 'implemented'; the original is in payload."
       },
       "record": {
-        "schema_version": "0.8",
+        "schema_version": "0.9",
         "kind": "feature",
         "id": "FEATURE-004",
         "status": "implemented",
@@ -610,7 +610,7 @@
         "verified_by CHECK-033": "The link to CHECK-033, which was written here. Each test function's name states its criterion, such as 'test_ac1_…', and the test file names FEATURE-033. Nobody has confirmed that each test covers its criterion."
       },
       "record": {
-        "schema_version": "0.8",
+        "schema_version": "0.9",
         "kind": "feature",
         "id": "FEATURE-033",
         "version": "1",
@@ -728,7 +728,7 @@
         "subject": "The source has no subject. Its 'category' is the closest."
       },
       "record": {
-        "schema_version": "0.8",
+        "schema_version": "0.9",
         "id": "Q-068",
         "subject": "content",
         "classification": "uncertain",
@@ -760,7 +760,7 @@
         "evidence.summary": "The conflict's topic; the source does not say what each file showed."
       },
       "record": {
-        "schema_version": "0.8",
+        "schema_version": "0.9",
         "id": "C-001",
         "subject": "Development guide says the charter is the only specification",
         "classification": "uncertain",
@@ -803,7 +803,7 @@
         "status": "Read from 'done'. The original is in payload."
       },
       "record": {
-        "schema_version": "0.8",
+        "schema_version": "0.9",
         "kind": "openapprentice:work-item",
         "id": "WORK-003",
         "status": "implemented",
@@ -844,7 +844,7 @@
       {
         "schema": "document-envelope",
         "record": {
-          "schema_version": "0.8",
+          "schema_version": "0.9",
           "kind": "check",
           "id": "CHECK-033",
           "version": "1",
@@ -868,7 +868,7 @@
       {
         "schema": "verification-result",
         "record": {
-          "schema_version": "0.8",
+          "schema_version": "0.9",
           "id": "RESULT-033",
           "check": "CHECK-033@1",
           "specifications": [

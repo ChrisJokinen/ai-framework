@@ -22,7 +22,7 @@ approval really gave it.
 
 ## Versions
 
-All record schemas share one format version, now 0.8. Write it as `schema_version` in your records.
+All record schemas share one format version, now 0.9. Write it as `schema_version` in your records.
 The checker configuration has its own version. `ai-spec-check` accepts records written for an older
 version if they still fit, and otherwise points here. See
 [ADR-018](../docs/architecture/adr/ADR-018-format-versions-and-compatibility.md).
@@ -40,6 +40,19 @@ A recorded result is never edited, so a new format never rejects one that an ear
    fits, but is reported as `not independent`.
 3. **Say so in the ADR, the changes below, and the release notes,** including what projects will see change.
 4. **Projects run the check again** and record a new result with the new field. The old one stays as it was.
+
+## Changes in 0.9
+
+Not released yet.
+
+**Knowledge record.** Records that were valid before and are now rejected:
+
+| Record | How to fix it |
+| --- | --- |
+| `decision_basis: evidence` where every piece of evidence has `role: origin` | Add evidence that supports the decision, or use `owner-direction` if the owner chose without any |
+| `outcome: dismiss` without evidence that supports it | Add the evidence that shows the drift candidate was wrong ([ADR-006](../docs/architecture/adr/ADR-006-specification-drift-detection.md)). If there is none, do not dismiss it |
+
+Evidence without a `role` counts as support. The other schemas did not change.
 
 ## Changes in 0.8
 

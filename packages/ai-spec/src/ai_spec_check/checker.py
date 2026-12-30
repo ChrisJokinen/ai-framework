@@ -5,6 +5,7 @@ import json
 import os.path
 import re
 import tempfile
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -17,7 +18,7 @@ from referencing import Registry
 
 from . import __version__
 from .history import HistoryError, Snapshot, changed_files, tracked_files
-from .readers import heading_anchors, leftover_conflict, parse_json, parse_tables, parse_yaml, prose_lines
+from .readers import heading_anchors, leftover_conflict, link_targets, parse_json, parse_tables, parse_yaml, prose_lines
 
 SCHEMAS = {
     "document-envelope": "ai-spec/document-envelope.schema.json",
@@ -25,8 +26,8 @@ SCHEMAS = {
     "change-contract": "semantic/change-contract.schema.json",
     "verification-result": "ai-spec/verification-result.schema.json",
 }
-FORMAT_VERSION = "0.8"  # of the record schemas; see ADR-018 for when it changes
-OLDER_FORMATS = ("0.2", "0.3", "0.4", "0.5", "0.6", "0.7")  # released before it, oldest first
+FORMAT_VERSION = "0.9"  # of the record schemas; see ADR-018 for when it changes
+OLDER_FORMATS = ("0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8")  # released before it, oldest first
 CHANGES = f"https://github.com/ChrisJokinen/ai-framework/blob/v{__version__}/schemas/README.md"
 CONFIG_VERSIONS = ("0.1",)
 CONFIG_SCHEMA = "ai-spec/checker-config.schema.json"
@@ -121,6 +122,38 @@ def day_of(value: object) -> date | None:
     return date.fromisoformat(moment[:10]) if moment else None
 
 
+ID_START = re.compile(rf"(?<![\w-])(?P<project>{PROJECT})?(?=[^\s/#@:])")
+ID_END = re.compile(r"[^\s/#@:](?!\w)")
+VERSION_AFTER = re.compile(rf"{VERSION}(?!\w)")
+MOST_TRIES = 200_000  # possible IDs in one line, so that a very long one does not take very long
+
+
+def ids_in(line: str, pattern: re.Pattern) -> Iterator[tuple[int, int, str, str | None]]:
+    """Yield where each ID in a line of text starts and ends, the ID with its project if it names one, and its version.
+
+    The pattern judges each possible ID on its own, the longest first, as it does for the ID of a record. So '^', '$',
+    and conditions such as '(?!...)' cannot see the text around it. What starts inside an ID can follow it as another one.
+    Raise ValueError for a line with too many possible IDs.
+    """
+    ends = [match.end() for match in ID_END.finditer(line)]
+    breaks = [match.start() for match in RESERVED.finditer(line)] + [len(line)]
+    tries = 0
+    for match in ID_START.finditer(line):
+        for start, project in ((match.end(), match["project"] or ""), (match.start(), "")):
+            first = bisect_right(ends, start)
+            last = bisect_right(ends, breaks[bisect_left(breaks, start)])
+            tries += last - first
+            if tries > MOST_TRIES:
+                raise ValueError("the line is too long to look for IDs in it")
+            fits = (end for end in reversed(ends[first:last]) if pattern.fullmatch(line[start:end]))
+            end = next(fits, None)
+            if end:
+                version = VERSION_AFTER.match(line, end)
+                after = version.end() if version else end
+                yield match.start(), after, project + line[start:end], version[0] if version else None
+                break
+
+
 class ConfigError(Exception):
     """The configuration cannot be used, so nothing was checked."""
 
@@ -181,6 +214,11 @@ def same(first: Any, second: Any) -> bool:
     if isinstance(first, list):
         return len(first) == len(second) and all(map(same, first, second))
     return first == second
+
+
+def equal(first: Any, second: Any) -> bool:
+    """Equal as in JSON Schema, where 1 is 1.0 but not true."""
+    return first == second and isinstance(first, bool) == isinstance(second, bool)
 
 
 def select(value: Any, parts: list[str]) -> Iterator[Any]:
@@ -552,7 +590,7 @@ class Checker:
                 if not values and rule.get("required"):
                     self.error(record.where, "missing-field", f"'{field_name}' is required")
                 for value in values:
-                    if "values" in rule and value not in rule["values"]:
+                    if "values" in rule and not any(equal(value, allowed) for allowed in rule["values"]):
                         self.error(record.where, "bad-value", f"'{field_name}' is {value!r}, not one of {rule['values']}")
                     if "pattern" in rule and not re.fullmatch(rule["pattern"], str(value)):
                         self.error(record.where, "bad-value", f"'{field_name}' {value!r} does not match {rule['pattern']}")
@@ -1477,13 +1515,26 @@ class Checker:
 
         'gone' reports a missing file or heading, as an error unless given.
         """
-        gone = gone or self.error
         path_text, _, fragment = target.partition("#")
-        path = (base / path_text).resolve() if path_text else base
+        return self.check_file(where, base, path_text, fragment, code, gone or self.error)
+
+    def check_file(
+        self, where: str, base: Path, path_text: str, fragment: str, code: str, gone: Callable[[str, str, str], None]
+    ) -> Path | None:
+        target = f"{path_text}#{fragment}" if fragment else path_text
+        try:
+            path = (base / path_text).resolve() if path_text else base
+            path.stat()  # not exists(), which hides other errors in some versions of Python
+            exists = True
+        except (FileNotFoundError, NotADirectoryError):
+            exists = False
+        except (OSError, ValueError):  # such as a name that is too long
+            gone(where, code, f"'{path_text[:100]}' cannot be a file name")
+            return None
         if path != self.root and self.root not in path.parents:
             self.error(where, code, f"'{target}' is outside the project")
             return None
-        if not path.exists():
+        if not exists:
             gone(where, code, f"'{path_text}' does not exist")
             return None
         if fragment and path.suffix.lower() == ".md" and path.is_file():
@@ -1532,14 +1583,17 @@ class Checker:
             sections: dict[str, Counter[str]] = {}
             for identifier, record in self.ids[item["set"]].items():
                 counts: Counter[str] = Counter()
+                named: set[Path] = set()  # each file once, even if several of its headings are named
                 for value in select(record.data, item["field"].split(".")):
-                    for locator in self.locators(value):
+                    for locator in (part for written in self.locators(value) for part in split(written, spec)):
                         path = self.inside(f"{spec.get('base', '.')}/{str(locator).partition('#')[0]}")
-                        text = self.text(path) if path and path.is_file() else None
-                        for _, line in prose_lines(text or ""):
-                            match = re.match(item["heading"], line)
-                            if match:
-                                counts[match.group(1)] += 1
+                        if path and path.is_file() and locator not in spec.get("none", []):
+                            named.add(path)
+                for path in named:
+                    for _, line in prose_lines(self.text(path) or ""):
+                        match = re.match(item["heading"], line)
+                        if match:
+                            counts[match.group(1)] += 1
                 sections[identifier] = counts
             total = 0
             for path in self.files(item, "numbered_sections"):
@@ -1581,24 +1635,28 @@ class Checker:
     def check_mentions(self) -> None:
         for item in self.config.get("mentions", []):
             defined = set().union(*(self.ids[name] for name in item["sets"]))
-            patterns = "|".join(f"(?:{self.sets[name]['id']['pattern']})" for name in item["sets"])
-            pattern = re.compile(rf"(?<![\w-])(?:{PROJECT})?(?:{patterns})(?:{VERSION})?(?!\w)")
+            pattern = re.compile("|".join(f"(?:{self.sets[name]['id']['pattern']})" for name in item["sets"]))
             total = 0
             for path in self.files(item, "mentions"):
                 for number, line in enumerate((self.text(path) or "").splitlines(), 1):
-                    end = 0
-                    for match in pattern.finditer(line):
-                        if match.start() < end:
-                            continue  # the criterion of the ID before it
+                    after = 0
+                    try:
+                        found = list(ids_in(line, pattern))
+                    except ValueError as exc:
+                        self.warn(f"{self.name(path)}:{number}", "unchecked", str(exc))
+                        continue
+                    for start, end, identifier, version in found:
+                        if start < after:
+                            continue  # part of the ID before it, or its criterion
                         total += 1
-                        where, (identifier, at, version) = f"{self.name(path)}:{number}", match.group().partition("@")
-                        criterion = self.mentioned_criterion(identifier, line[match.end():])
-                        end = match.end() + len(criterion)
+                        where = f"{self.name(path)}:{number}"
+                        criterion = self.mentioned_criterion(identifier, line[end:])
+                        after = end + len(criterion)
                         if ":" in identifier:
-                            self.warn(where, "unchecked", f"{match.group()} is in another project and was not checked")
+                            self.warn(where, "unchecked", f"{identifier}{version or ''} is in another project and was not checked")
                         elif identifier not in defined:
                             self.error(where, "unknown-id", f"{identifier} is not defined")
-                        elif self.check_version(where, identifier, at + version or None):
+                        elif self.check_version(where, identifier, version):
                             if criterion:
                                 self.check_criterion(where, identifier, criterion[1:])
             self.report.summary.append(f"mentions: {total} IDs in text")
@@ -1622,15 +1680,14 @@ class Checker:
         for path in self.files(self.config["links"], "links"):
             for number, line in prose_lines(self.text(path) or ""):
                 line = CODE_SPAN.sub("", line)
-                targets = re.findall(r"\]\(\s*(?:<([^>]*)>|([^\s)]+))", line)
-                targets += re.findall(r"^ {0,3}\[[^\]]+\]:\s*(?:<([^>]*)>|(\S+))", line)
-                for bracketed, plain in targets:
-                    target = unquote(bracketed or plain)
+                for target in link_targets(line):
                     if re.match(r"[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("//"):
                         continue
                     total += 1
-                    base = path if target.startswith("#") else path.parent
-                    self.check_target(f"{self.name(path)}:{number}", base, target, "broken-link")
+                    written, _, fragment = target.partition("#")
+                    written = unquote(written.partition("?")[0])  # only now, because %23 and %3F are part of a name
+                    base = path.parent if written else path
+                    self.check_file(f"{self.name(path)}:{number}", base, written, unquote(fragment), "broken-link", self.error)
         self.report.summary.append(f"links: {total} relative links (external links are not checked)")
 
     def check_coverage(self) -> None:
