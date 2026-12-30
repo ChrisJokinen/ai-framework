@@ -2055,13 +2055,27 @@ class ReadingTests(ProjectTestCase):
             ("(R-2), R-3.4. R-5.x `R-6`/R-7 é R-8", ["R-2", "R-3.4", "R-5", "R-6", "R-7", "R-8"]),
             ("xR-2 R-33 -R-2 R-2é R-2_ x-R-2", []),
             ("R-2-3 R-2:3", ["R-2", "R-2"]),
-            ("R-2" + "," * 5000 + "R-3", ["R-2", "R-3"]),
+            ("R-2" + "," * 300 + "R-3", ["R-2", "R-3"]),
             ("x:R-2 X:R-3 https://R-4", ["R-3", "R-4"]),  # the first is in another project
             ("x:y R-2@3é R-3@", ["R-2", "R-3"]),
         ):
             with self.subTest(text[:20]):
                 found = self.found({"c.md": text + "\n"}, sets={"s": spec}, mentions=[{"files": ["c.md"], "sets": ["s"]}])
                 self.assertEqual([m for code, m in found if code == "unknown-id"], [f"{i} is not defined" for i in dict.fromkeys(expected)])
+
+    def test_an_id_of_many_parts_is_found(self):
+        for pattern in (r"R-(?:\d-){40}\d", r"R-[\d-]+", r"R-[\d-]+\d"):
+            with self.subTest(pattern):
+                spec = {**self.SET, "id": {"field": "ID", "pattern": pattern}}
+                good, bad = "R-" + "1-" * 40 + "1", "R-" + "1-" * 40 + "2"
+                files = {"t.md": self.TABLE.format("a").replace("R-1", good), "c.md": f"See {good} and {bad}.\n"}
+                self.assertEqual(self.found(files, sets={"s": spec}, mentions=[{"files": ["c.md"], "sets": ["s"]}]),
+                                 [("unknown-id", f"{bad} is not defined")])
+
+    def test_a_line_that_is_not_searched_is_reported(self):
+        found = self.found({"c.md": "a," * 20_000 + "\nR-2\n"}, mentions=[{"files": ["c.md"], "sets": ["s"]}])
+        self.assertEqual([code for code, _ in found], ["unchecked", "unknown-id"])
+        self.assertIn("too long to look for IDs", found[0][1])
 
     def test_a_long_line_is_searched_for_ids_quickly(self):
         for text in ("a," * 20_000, "R-1," * 10_000, "a-" * 20_000, "R" * 40_000, "a.b:" * 10_000):

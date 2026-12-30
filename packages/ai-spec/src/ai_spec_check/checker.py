@@ -125,7 +125,7 @@ def day_of(value: object) -> date | None:
 ID_START = re.compile(rf"(?<![\w-])(?P<project>{PROJECT})?(?=[^\s/#@:])")
 ID_END = re.compile(r"[^\s/#@:](?!\w)")
 VERSION_AFTER = re.compile(rf"{VERSION}(?!\w)")
-MOST_ENDS = 40  # places where one ID could end, so that a very long line does not take very long
+MOST_TRIES = 200_000  # possible IDs in one line, so that a very long one does not take very long
 
 
 def ids_in(line: str, pattern: re.Pattern) -> Iterator[tuple[int, int, str, str | None]]:
@@ -133,14 +133,19 @@ def ids_in(line: str, pattern: re.Pattern) -> Iterator[tuple[int, int, str, str 
 
     The pattern judges each possible ID on its own, the longest first, as it does for the ID of a record. So '^', '$',
     and conditions such as '(?!...)' cannot see the text around it. What starts inside an ID can follow it as another one.
+    Raise ValueError for a line with too many possible IDs.
     """
     ends = [match.end() for match in ID_END.finditer(line)]
     breaks = [match.start() for match in RESERVED.finditer(line)] + [len(line)]
+    tries = 0
     for match in ID_START.finditer(line):
         for start, project in ((match.end(), match["project"] or ""), (match.start(), "")):
             first = bisect_right(ends, start)
             last = bisect_right(ends, breaks[bisect_left(breaks, start)])
-            fits = (end for end in reversed(ends[first:min(last, first + MOST_ENDS)]) if pattern.fullmatch(line[start:end]))
+            tries += last - first
+            if tries > MOST_TRIES:
+                raise ValueError("the line is too long to look for IDs in it")
+            fits = (end for end in reversed(ends[first:last]) if pattern.fullmatch(line[start:end]))
             end = next(fits, None)
             if end:
                 version = VERSION_AFTER.match(line, end)
@@ -1635,7 +1640,12 @@ class Checker:
             for path in self.files(item, "mentions"):
                 for number, line in enumerate((self.text(path) or "").splitlines(), 1):
                     after = 0
-                    for start, end, identifier, version in ids_in(line, pattern):
+                    try:
+                        found = list(ids_in(line, pattern))
+                    except ValueError as exc:
+                        self.warn(f"{self.name(path)}:{number}", "unchecked", str(exc))
+                        continue
+                    for start, end, identifier, version in found:
                         if start < after:
                             continue  # part of the ID before it, or its criterion
                         total += 1
