@@ -10,6 +10,8 @@ from pathlib import Path
 from . import __version__
 from .checker import ConfigError, check, load_config
 
+NOT_READ = ("merge-conflict", "unreadable")  # their records are missing, which causes other problems
+
 
 def parse_day(text: str | None) -> date | None:
     try:
@@ -70,7 +72,14 @@ def main(argv: list[str] | None = None) -> int:
     for title, findings in (("Warnings", report.warnings), ("Problems", report.errors)):
         if findings:
             print(f"\n{title}: {len(findings)}")
-            for finding in sorted(findings):
+            unread = sorted(finding for finding in findings if finding.code in NOT_READ)
+            for finding in unread:
+                print(f"  {finding.where}: {finding.message} [{finding.code}]")
+            if unread and len(unread) < len(findings):
+                count = len({f.where.rpartition(":")[0] if f.code == "merge-conflict" else f.where for f in unread})
+                text = "1 file was" if count == 1 else f"{count} files were"
+                print(f"  ({text} not read, so some of the problems below may only be caused by that)")
+            for finding in sorted(findings - set(unread)):
                 print(f"  {finding.where}: {finding.message} [{finding.code}]")
     failed = bool(report.errors or (options.strict and report.warnings))
     print(

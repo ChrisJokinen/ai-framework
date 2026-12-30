@@ -2023,6 +2023,40 @@ class CommandTests(ProjectTestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("FAILED", output)
 
+    def test_a_file_that_was_not_read_is_listed_before_what_it_causes(self):
+        table = "| ID | T |\n| --- | --- |\n| REQ-1 | a |\n"
+        self.write({
+            ".ai-spec/checker.yaml": "version: '0.1'\nsets:\n  reqs: {files: [z/*.md], table: [ID], id: {field: ID, pattern: 'REQ-\\d'}}\n"
+                                     "mentions: [{files: ['*.md'], sets: [reqs]}]\n",
+            "a.md": "REQ-1 and REQ-2\n", "z/reqs.md": table, "z/more.md": table.replace("REQ-1", "REQ-2"),
+        })
+        code, output = self.run_main()
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("not read", output)
+        for name, broken in (("reqs", "<<<<<<< HEAD\n" + table), ("more", "| ID | T |\n| --- |\n")):
+            before = (self.root / f"z/{name}.md").read_text()
+            self.write({f"z/{name}.md": broken})
+            code, output = self.run_main()
+            listed = output.partition("Problems: ")[2].splitlines()
+            with self.subTest(name):
+                self.assertEqual(code, 1)
+                self.assertIn(f"z/{name}.md", listed[1])
+                self.assertIn("1 file was not read", listed[2])
+                self.assertIn("REQ-", listed[3])
+                self.assertEqual(output.count(listed[1]), 1)
+            self.write({f"z/{name}.md": before})
+        self.write({"z/reqs.md": "<<<<<<< HEAD\n", "z/more.md": "x\n"})
+        self.assertIn("2 files were not read", self.run_main()[1])
+        more = {"z/re:a.md": "<<<<<<< HEAD\n", "z/re:b.md": "<<<<<<< HEAD\n", "z/re:c.md": "x\n", "z/re:d.md": "x\n"}
+        self.write(more)
+        self.assertIn("6 files were not read", self.run_main()[1])  # a name can contain a colon
+        for name in more:
+            (self.root / name).unlink()
+        self.write({"a.md": "Nothing.\n"})
+        code, output = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertNotIn("not read, so", output)  # nothing else to explain
+
     def test_strict_fails_on_warnings_unless_accepted(self):
         self.write({**CASES["files"], "notes/a.md": "## 1. First\n## 1. Again\n# A\n"})
         self.config()

@@ -344,6 +344,16 @@ class DocumentTests(unittest.TestCase):
             with self.subTest(str(path.relative_to(ROOT))):
                 self.assertEqual(set(re.findall(r"\bRULE-\d{3}\b", text)) - defined, set())
 
+    def test_install_commands_name_this_release(self):
+        """The guide tells readers to pin a release, so its own commands do. Change them with the version."""
+        found = 0
+        for path, text in self.markdown():
+            for pin in re.findall(r"install \S*git\+https://github\.com/ChrisJokinen/ai-framework(\S*)", text):
+                found += 1
+                with self.subTest(str(path.relative_to(ROOT))):
+                    self.assertEqual(pin, f"@v{__version__}")
+        self.assertGreaterEqual(found, 2)
+
     def test_relative_links_resolve(self):
         for path, text in self.markdown():
             for link in re.findall(r"\]\(([^)#\s]+)", text):

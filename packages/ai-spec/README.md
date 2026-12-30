@@ -7,14 +7,15 @@ transformation are not. The public `.ai-spec` standard is not finalized.
 
 ## `ai-spec-check`
 
-A local command that checks the structure of a project's specification records. It reads
+A local command that checks the structure of a project's specification records. It can also read recorded
+check results, report the status of each acceptance criterion, and apply gates. It runs no checks itself. It reads
 files and changes nothing, uses no network, and calls no AI provider.
 
 It needs Python 3.10 or newer:
 
 ```bash
-uv tool install git+https://github.com/ChrisJokinen/ai-framework
-# or: pipx install git+https://github.com/ChrisJokinen/ai-framework
+uv tool install git+https://github.com/ChrisJokinen/ai-framework@v0.9.0
+# or: pipx install git+https://github.com/ChrisJokinen/ai-framework@v0.9.0
 
 ai-spec-check                       # uses .ai-spec/checker.yaml in the current folder
 ai-spec-check path/to/project --config path/to/checker.yaml
@@ -519,7 +520,10 @@ install in CI.
 ## What a result means
 
 - A file that cannot be read, a pattern that matches no files, or a table that has lost a
-  column is a problem, never a silent pass.
+  column is a problem, never a silent pass. Rows cut off from a [table](#markdown-tables) are too, with the limits
+  listed there.
+- Files that could not be read are listed first. Their records are missing, so one such file can cause many other
+  problems. Fix it before you look at the rest.
 - Things it could not check, such as external links and non-Markdown locators in evidence
   fields, are listed as `unchecked` warnings. External links in documents are not checked or
   listed.
